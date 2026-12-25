@@ -1139,7 +1139,7 @@ private fun SettingsHubPage(
                 destination = SettingsDestination.ICON_CREATOR_STUDIO
             ),
             SettingsSearchEntry(
-                title = "Watch Party",
+                title = "Birlikte İzle",
                 breadcrumb = "Social • Join Friends with a 6-Character Party Code & Live Chat",
                 keywords = "watch party room code friends chat sync stream relay",
                 icon = Icons.Outlined.Group,
@@ -1188,7 +1188,7 @@ private fun SettingsHubPage(
                 destination = SettingsDestination.APP_LAYOUT
             ),
             SettingsSearchEntry(
-                title = "App UI Editor Studio",
+                title = "Arayüz Düzenleme Stüdyosu",
                 breadcrumb = "Studio • Live Resizable Header, Editable Text, Angled Posters & Dock",
                 keywords = "app ui editor studio garage modify redesign header resize corner roundness angled poster tilt text position dock home layout",
                 icon = Icons.Outlined.DesignServices,
@@ -1223,7 +1223,7 @@ private fun SettingsHubPage(
                 destination = SettingsDestination.PLUGIN_DOWNLOAD
             ),
             SettingsSearchEntry(
-                title = "Addons",
+                title = "Eklentiler",
                 breadcrumb = "Sources • Stremio addons",
                 keywords = "stremio addons manifest install catalog",
                 icon = Icons.Outlined.Extension,
@@ -1237,7 +1237,7 @@ private fun SettingsHubPage(
                 destination = SettingsDestination.MANGA_NOVEL_HUB
             ),
             SettingsSearchEntry(
-                title = "Universal Scraper",
+                title = "Evrensel Tarayıcı",
                 breadcrumb = "Sources • Scrape any website link inside Kizaku without ads",
                 keywords = "universal scraper website link scrape html animesalt bollyflix animedekho 4khdhub adblock",
                 icon = Icons.Outlined.Language,
@@ -1328,7 +1328,7 @@ private fun SettingsHubPage(
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Settings",
+                        text = "Ayarlar",
                         fontSize = 28.sp,
                         lineHeight = 32.sp,
                         fontWeight = FontWeight.Bold,
@@ -1497,7 +1497,7 @@ private fun SettingsHubPage(
                 OledGroupedRow(
                     position = GroupRowPosition.TOP,
                     icon = Icons.Outlined.DesignServices,
-                    title = "App UI Editor Studio",
+                    title = "Arayüz Düzenleme Stüdyosu",
                     subtitle = summary.studioSummary,
                     onClick = onOpenStudio
                 )
@@ -1560,7 +1560,7 @@ private fun SettingsHubPage(
                 OledGroupedRow(
                     position = GroupRowPosition.MIDDLE,
                     icon = Icons.Outlined.Extension,
-                    title = "Addons",
+                    title = "Eklentiler",
                     subtitle = summary.addonsSummary,
                     onClick = onOpenAddons
                 )
@@ -1578,7 +1578,7 @@ private fun SettingsHubPage(
                 OledGroupedRow(
                     position = GroupRowPosition.MIDDLE,
                     icon = Icons.Outlined.Language,
-                    title = "Universal Scraper",
+                    title = "Evrensel Tarayıcı",
                     subtitle = "Scrape any website via link inside DreamTV without ads or redirects",
                     onClick = onOpenScraper
                 )
@@ -1634,7 +1634,7 @@ private fun SettingsHubPage(
                 OledGroupedRow(
                     position = GroupRowPosition.TOP,
                     icon = Icons.Outlined.Group,
-                    title = "Watch Party",
+                    title = "Birlikte İzle",
                     subtitle = "Join friends with a party code • Sync playback & live chat",
                     onClick = onOpenWatchParty
                 )
@@ -1786,7 +1786,7 @@ private fun PlayerSettingsPage(
         item(key = "player_volume_booster_card") {
             PlayerGlassToggleFeatureCard(
                 headerIcon = Icons.Outlined.VolumeUp,
-                headerLabel = "Volume booster",
+                headerLabel = "Ses yükseltici",
                 title = "Boost quiet audio",
                 subtitle = "Turns the volume up to 200% for films with quiet dialogue",
                 checked = playerCustomization.volumeBoosterEnabled,
@@ -1798,8 +1798,8 @@ private fun PlayerSettingsPage(
         item(key = "player_subtitles_default_card") {
             PlayerGlassToggleFeatureCard(
                 headerIcon = Icons.Outlined.Subtitles,
-                headerLabel = "Subtitles",
-                title = "Subtitles on by default",
+                headerLabel = "Altyazılar",
+                title = "Altyazılar varsayılan açık",
                 subtitle = "Automatically show subtitles when a video opens.",
                 checked = playerCustomization.subtitlesOnByDefault,
                 onCheckedChange = onSetSubtitlesOnByDefault
@@ -2276,7 +2276,7 @@ private fun AddonsPage(
         flingBehavior = rememberKestrelFling()
     ) {
         item(key = "addons_header") {
-            OledSubPageHeader(title = "Addons", onBack = onBack)
+            OledSubPageHeader(title = "Eklentiler", onBack = onBack)
         }
 
         if (!state.actions.bannerMessage.isNullOrBlank()) {
@@ -2303,7 +2303,7 @@ private fun AddonsPage(
                 ) {
                     OverviewStatColumn(
                         value = addons.size.toString(),
-                        label = "Addons",
+                        label = "Eklentiler",
                         modifier = Modifier.weight(1f)
                     )
                     Box(
@@ -2325,7 +2325,7 @@ private fun AddonsPage(
                     )
                     OverviewStatColumn(
                         value = typeCount.toString(),
-                        label = "Types",
+                        label = "Türler",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -2351,7 +2351,7 @@ private fun AddonsPage(
                         onSubmit = onInstallAddon
                     )
                     OledCrimsonButton(
-                        text = "Install Addon",
+                        text = "Eklentiyi Kur",
                         enabled = addonInput.isNotBlank() && !state.actions.isAddingAddon,
                         busy = state.actions.isAddingAddon,
                         onClick = onInstallAddon
@@ -2435,7 +2435,7 @@ private fun AddonsPage(
                                 } else {
                                     Icon(
                                         imageVector = Icons.Outlined.Refresh,
-                                        contentDescription = "Refresh addon",
+                                        contentDescription = "Eklentiyi yenile",
                                         tint = CrimsonAccent
                                     )
                                 }
@@ -2453,7 +2453,7 @@ private fun AddonsPage(
                                 } else {
                                     Icon(
                                         imageVector = Icons.Outlined.Settings,
-                                        contentDescription = "Addon settings",
+                                        contentDescription = "Eklenti ayarları",
                                         tint = Color(0xFFFFB4B4)
                                     )
                                 }
@@ -2461,7 +2461,7 @@ private fun AddonsPage(
                             IconButton(onClick = { onDeleteAddon(addon.repoId) }) {
                                 Icon(
                                     imageVector = Icons.Outlined.DeleteOutline,
-                                    contentDescription = "Remove addon",
+                                    contentDescription = "Eklentiyi kaldır",
                                     tint = Color(0xFFFB7185)
                                 )
                             }
@@ -2476,7 +2476,7 @@ private fun AddonsPage(
                             MetadataPill(if (addon.isEnabled) "Active" else "Disabled")
                             MetadataPill("v${addon.version}")
                             if (addon.id in state.configurablePluginIds || addon.repoType == RepoType.STREMIO) {
-                                MetadataPill("Configurable")
+                                MetadataPill("Ayarlanabilir")
                             }
                             addon.tvTypes.take(3).forEach { typeTag ->
                                 MetadataPill(typeTag)
@@ -3115,7 +3115,7 @@ private fun PlaybackAndServersPage(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     OledSwitchRow(
-                        title = "Search all installed extensions",
+                        title = "Tüm kurulu eklentilerde ara",
                         subtitle = if (s.searchAllInstalled) {
                             "Every enabled source across all installed ecosystems is queried"
                         } else {
@@ -3424,7 +3424,7 @@ private fun PlaybackAndServersPage(
                     )
 
                     OledSwitchRow(
-                        title = "Ask where to play",
+                        title = "Nerede oynatılacağını sor",
                         subtitle = if (s.askWhereToPlay) {
                             "On — Ask before searching all servers vs origin only"
                         } else {
@@ -3437,7 +3437,7 @@ private fun PlaybackAndServersPage(
                     HorizontalDivider(color = DividerLine)
 
                     Text(
-                        text = "Default playback speed",
+                        text = "Varsayılan oynatma hızı",
                         style = MaterialTheme.typography.titleMedium,
                         color = InkPrimary
                     )
@@ -3954,7 +3954,7 @@ private fun OledBanner(
         Spacer(modifier = Modifier.width(8.dp))
         Icon(
             imageVector = Icons.Outlined.Close,
-            contentDescription = "Dismiss",
+            contentDescription = "Kapat",
             tint = InkSecondary,
             modifier = Modifier.size(18.dp)
         )

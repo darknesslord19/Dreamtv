@@ -249,7 +249,7 @@ fun SnapshotArchiveAtelierPage(
                                     modifier = Modifier.weight(1f)
                                 )
                                 VaultStatChip(
-                                    label = "Repos",
+                                    label = "Depolar",
                                     value = "${metrics.streamRepoCount + metrics.mangaRepoCount}",
                                     accent = accent,
                                     modifier = Modifier.weight(1f)
@@ -445,7 +445,7 @@ fun SnapshotArchiveAtelierPage(
                                     )
                                 }
                                 TextButton(onClick = { showGistDialog = true }) {
-                                    Text(if (isConnected) "Manage" else "Connect", color = accent, fontWeight = FontWeight.Bold)
+                                    Text(if (isConnected) "Manage" else "Bağlan", color = accent, fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -759,7 +759,7 @@ private fun GithubGistConfigDialog(
                     if (verifying) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = onAccent)
                     } else {
-                        Text("Connect", fontWeight = FontWeight.Bold)
+                        Text("Bağlan", fontWeight = FontWeight.Bold)
                     }
                 }
             }

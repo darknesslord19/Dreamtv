@@ -84,12 +84,12 @@ enum class TvSettingsCategory(
     val icon: ImageVector
 ) {
     PROFILE("Profiles", "Manage active Kizaku profile and startup picker", Icons.Outlined.PersonOutline),
-    APPEARANCE("Appearance", "Choose your color theme, OLED mode, font and language", Icons.Outlined.Palette),
+    APPEARANCE("Görünüm", "Choose your color theme, OLED mode, font and language", Icons.Outlined.Palette),
     LAYOUT("Layout", "Adjust home layout, content visibility, details and poster behavior", Icons.Outlined.DashboardCustomize),
     CONTENT("Repository & Plugins", "Add-ons, plugins, manga & novel, universal scraper and servers", Icons.Outlined.Extension),
     PLAYBACK("Playback", "Configure video playback, audio, subtitles and buffers", Icons.Outlined.PlayCircle),
     CUSTOMIZE("Customize", "Search bar style, player HUD and TV scaling", Icons.Outlined.Tune),
-    ABOUT("About", "Kizaku TV info & disclaimer", Icons.Outlined.Info),
+    ABOUT("Hakkında", "Kizaku TV info & disclaimer", Icons.Outlined.Info),
     ADVANCED("Advanced", "Performance, navigation, cache and diagnostics", Icons.Outlined.Settings)
 }
 
@@ -229,7 +229,7 @@ fun TvSettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Settings",
+                            text = "Ayarlar",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
@@ -392,7 +392,7 @@ fun TvSettingsScreen(
                             TvSettingsCategory.PROFILE -> {
                                 item(key = "tv_profile_card") {
                                     TvSettingActionRow(
-                                        title = activeProfile?.name ?: "Guest",
+                                        title = activeProfile?.name ?: "Misafir",
                                         subtitle = "Local DreamTV profile • Switch, create, or edit profiles",
                                         trailingText = "Switch >",
                                         rowBg = rowBg,
@@ -561,7 +561,7 @@ fun TvSettingsScreen(
 
                                 item(key = "tv_app_ui_scale") {
                                     TvScaleSettingCard(
-                                        title = "Application UI Scale",
+                                        title = "Arayüz Ölçeği",
                                         subtitle = "Adjust global text, card spacing, and menu scale cleanly",
                                         value = state.appAppearance.appUiScale,
                                         rowBg = rowBg,
@@ -741,7 +741,7 @@ fun TvSettingsScreen(
                                 }
                                 item(key = "tv_manga_summary") {
                                     TvSettingActionRow(
-                                        title = "Manga & Novel",
+                                        title = "Manga ve Roman",
                                         subtitle = "Manage Aniyomi & Keiyoushi repositories • $mangaRepoCount repos • $mangaInstalledCount installed",
                                         trailingText = "Open >",
                                         rowBg = rowBg,
@@ -750,7 +750,7 @@ fun TvSettingsScreen(
                                 }
                                 item(key = "tv_universal_scraper_summary") {
                                     TvSettingActionRow(
-                                        title = "Universal Scraper",
+                                        title = "Evrensel Tarayıcı",
                                         subtitle = "Scrape any website via link inside DreamTV without ads or redirects",
                                         trailingText = "Open >",
                                         rowBg = rowBg,

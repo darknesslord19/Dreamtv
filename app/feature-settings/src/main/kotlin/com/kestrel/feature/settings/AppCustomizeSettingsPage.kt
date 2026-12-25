@@ -376,7 +376,7 @@ internal fun AppCustomizePage(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Aura Glass (Default)",
+                        text = "Aura Glass (Varsayılan)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = inkPrimary
@@ -828,7 +828,7 @@ internal fun AppCustomizePage(
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Bottom Edge Distance", color = inkPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    Text("Alt Kenar Mesafesi", color = inkPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                     Text("${settings.navBottomMarginDp.coerceIn(0, 32)} dp", color = accentColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Slider(
@@ -844,7 +844,7 @@ internal fun AppCustomizePage(
                 )
                 val barScalePct = (settings.navBarScale.coerceIn(0.75f, 1.35f) * 100f).roundToInt()
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Navigation Bar Size", color = inkPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    Text("Gezinme Çubuğu Boyutu", color = inkPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                     Text("$barScalePct%", color = accentColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Slider(

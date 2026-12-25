@@ -135,7 +135,7 @@ internal data class TvShellItemModel(
     val supportsSettings: Boolean = false,
     val supportsToggleEnabled: Boolean = true,
     val supportsUninstall: Boolean = true,
-    val openButtonLabel: String = "Settings"
+    val openButtonLabel: String = "Ayarlar"
 )
 
 /**
@@ -151,7 +151,7 @@ internal fun TvRepositoryPluginsShell(
     exploreSubtitle: String,
     installedSubtitle: String,
     headerIcon: ImageVector = Icons.Outlined.Extension,
-    reposTabLabel: String = "Repositories",
+    reposTabLabel: String = "Depolar",
     installedTabLabel: String = "Plugins",
     itemsHeadingLabel: String = "Plugins",
     installedHeadingLabel: String = "Installed Plugins",
@@ -1262,7 +1262,7 @@ internal fun TvRepositoryPluginsShell(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Dismiss",
+                        contentDescription = "Kapat",
                         tint = if (bannerIsError) Color.White else colors.textSecondary,
                         modifier = Modifier.size(13.dp)
                     )

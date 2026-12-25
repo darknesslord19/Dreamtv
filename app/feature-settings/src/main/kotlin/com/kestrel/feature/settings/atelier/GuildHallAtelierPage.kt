@@ -273,7 +273,7 @@ fun GuildHallAtelierPage(
             .navigationBarsPadding()
     ) {
         AnisuFrostedTopBar(
-            title = "DreamTV Community",
+            title = "DreamTV Topluluğu",
             subtitle = "Badges, Badge Shop, Recommendations, Standings & Community Options",
             onBack = onBack,
             blurSettings = settings.frostedBlur
@@ -831,7 +831,7 @@ fun GuildHallAtelierPage(
                                                     shape = RoundedCornerShape(12.dp),
                                                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
                                                 ) {
-                                                    Text("Apply", fontWeight = FontWeight.Bold)
+                                                    Text("Uygula", fontWeight = FontWeight.Bold)
                                                 }
                                             }
                                             if (customUrlError != null) {

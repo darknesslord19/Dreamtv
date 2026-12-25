@@ -1044,7 +1044,7 @@ internal fun LazyListScope.tvPlaybackSettingsItems(
     // 4. Subtitles
     item(key = "play_sec_subtitles") {
         TvExpandableSectionCard(
-            title = "Subtitles",
+            title = "Altyazılar",
             subtitle = "Language, text size, vertical offset, outline, and colors",
             expanded = expandedSection == "subtitles",
             rowBg = rowBg,

@@ -201,11 +201,11 @@ internal fun TvMangaSourcesScreen(
     }
 
     TvRepositoryPluginsShell(
-        title = "Manga & Novel",
+        title = "Manga ve Roman",
         exploreSubtitle = "Explore & install Manga and Light Novel repositories",
         installedSubtitle = "Manage your installed Manga & Novel sources",
         headerIcon = Icons.Outlined.MenuBook,
-        reposTabLabel = "Repositories",
+        reposTabLabel = "Depolar",
         installedTabLabel = "Sources",
         itemsHeadingLabel = "Extensions",
         installedHeadingLabel = "Installed Sources",

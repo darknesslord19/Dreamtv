@@ -121,7 +121,7 @@ internal fun TvAddonsScreen(
             supportsSettings = true,
             supportsToggleEnabled = true,
             supportsUninstall = true,
-            openButtonLabel = "Settings"
+            openButtonLabel = "Ayarlar"
         )
     }
 

@@ -125,7 +125,7 @@ fun AiCuratorPage(
     ) {
         // Fixed Header — title gets weight(1f), compact "For You" pill NEVER squishes!
         KestrelSubPageHeader(
-            title = "AI Curator",
+            title = "Yapay Zekâ Küratörü",
             subtitle = "${activeConfig.provider.displayName} • ${activeConfig.model}",
             headerTextColor = headerTextColor,
             headerSubtextColor = headerSubtextColor,

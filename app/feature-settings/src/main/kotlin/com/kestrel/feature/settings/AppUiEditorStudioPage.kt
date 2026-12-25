@@ -177,7 +177,7 @@ fun AppUiEditorStudioPage(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "App UI Editor Studio",
+                            text = "Arayüz Düzenleme Stüdyosu",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
@@ -1196,7 +1196,7 @@ private fun LiveInteractiveHomeHeaderPreview(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = studio.customBrandTitle.ifBlank { "Kizaku" },
+                                            text = studio.customBrandTitle.ifBlank { "DreamTV" },
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color.White,

@@ -87,7 +87,7 @@ enum class KestrelAtelierRoute {
 fun KestrelAtelierHubScreen(
     settings: AnisuUiRedesignSettings,
     catalogRows: List<CatalogRow> = emptyList(),
-    activeProviderName: String = "Active Provider",
+    activeProviderName: String = "Etkin Kaynak",
     downloadManager: HighSpeedDownloadManager? = null,
     profileDisplayName: String = "Kestrel Pilot",
     profileAvatarUrl: String? = null,
@@ -299,7 +299,7 @@ private fun CraftHubRoot(
                     AtelierCardGroup {
                         AtelierNavigationRow(
                             icon = Icons.Rounded.Palette,
-                            title = "Chroma & Sky Studio",
+                            title = "Renk ve Gökyüzü Stüdyosu",
                             subtitle = "Sky backdrop, gallery wallpaper, OLED, bloom, film grain & launch emblem motion",
                             accent = accent,
                             badgeText = if (atelier.chroma.useBundledSkyBackdrop) "Sky" else atelier.chroma.themePolarity.displayLabel,
@@ -308,7 +308,7 @@ private fun CraftHubRoot(
                         AtelierRowDivider()
                         AtelierNavigationRow(
                             icon = Icons.Rounded.DashboardCustomize,
-                            title = "Dock & Interface Forge",
+                            title = "Dock ve Arayüz Atölyesi",
                             subtitle = "Add Extensions, IPTV & Music nav tabs, icon shapes, capsule dock & fullscreen",
                             accent = accent,
                             badgeText = if (optionalTabCount > 0) "+$optionalTabCount Tabs" else "5 Tabs",
@@ -317,7 +317,7 @@ private fun CraftHubRoot(
                         AtelierRowDivider()
                         AtelierNavigationRow(
                             icon = Icons.Rounded.Style,
-                            title = "Poster Frame Tuner",
+                            title = "Afiş Çerçevesi Ayarı",
                             subtitle = "Live $activeProviderName poster cards, 5 presets, aspect ratio, 16:9 & title lines",
                             accent = accent,
                             badgeText = atelier.posterShowcase.cardPreset.displayLabel,
@@ -326,7 +326,7 @@ private fun CraftHubRoot(
                         AtelierRowDivider()
                         AtelierNavigationRow(
                             icon = Icons.Rounded.Layers,
-                            title = "Detail Stage Designer",
+                            title = "Ayrıntı Sahnesi Tasarımcısı",
                             subtitle = "Live provider title studio: drag layout, tab order, icon size & shape, backdrop blur",
                             accent = accent,
                             badgeText = if (atelier.titleStage.customStageActive) "Custom" else "${atelier.titleStage.blurAmountPx}px",
@@ -341,7 +341,7 @@ private fun CraftHubRoot(
                     AtelierCardGroup {
                         AtelierNavigationRow(
                             icon = Icons.Rounded.SlowMotionVideo,
-                            title = "Playback HUD Studio",
+                            title = "Oynatıcı Arayüz Stüdyosu",
                             subtitle = "HUD themes, JSON skins, touch zones, swipe indicators, auto-skip & button layout",
                             accent = accent,
                             badgeText = atelier.cinemaDeck.hudPreset.displayLabel,

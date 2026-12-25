@@ -332,7 +332,7 @@ internal fun NovelsAndMangaInstallsPage(
                                         color = style.textPrimary
                                     )
                                     Text(
-                                        text = "Repositories",
+                                        text = "Depolar",
                                         fontSize = 12.sp,
                                         color = style.textSecondary
                                     )
@@ -1490,7 +1490,7 @@ private fun NovelsBannerCard(
             IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "Dismiss",
+                    contentDescription = "Kapat",
                     tint = style.textSecondary,
                     modifier = Modifier.size(16.dp)
                 )

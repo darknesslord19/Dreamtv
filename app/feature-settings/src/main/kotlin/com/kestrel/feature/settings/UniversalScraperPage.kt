@@ -127,7 +127,7 @@ fun UniversalScraperPage(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Dismiss",
+                                        contentDescription = "Kapat",
                                         tint = style.textSecondary,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -436,7 +436,7 @@ fun UniversalScraperPage(
         }
 
         AnisuFrostedTopBar(
-            title = "Universal Scraper",
+            title = "Evrensel Tarayıcı",
             onBack = onBack,
             blurSettings = blur
         )
@@ -450,9 +450,9 @@ fun UniversalScraperPage(
             AuraPluginInfoOverlay(
                 info = AuraPluginInfoModel(
                     name = liveInfoSite.name,
-                    ecosystem = "Universal Scraper",
+                    ecosystem = "Evrensel Tarayıcı",
                     version = liveInfoSite.engineType,
-                    tags = liveInfoSite.categories.map { it.name }.ifEmpty { listOf("Web Scraper", liveInfoSite.engineType) },
+                    tags = liveInfoSite.categories.map { it.name }.ifEmpty { listOf("Web Tarayıcı", liveInfoSite.engineType) },
                     language = "MULTI",
                     description = "Custom web scraper connected to ${liveInfoSite.baseUrl}. Strips redirects and ad scripts automatically while integrating catalog rows and streams directly into Kizaku.",
                     repoName = liveInfoSite.baseUrl,

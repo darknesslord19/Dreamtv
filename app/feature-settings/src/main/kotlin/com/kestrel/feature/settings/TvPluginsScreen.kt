@@ -171,7 +171,7 @@ internal fun TvPluginsScreen(
             supportsSettings = canOpenSettings,
             supportsToggleEnabled = true,
             supportsUninstall = true,
-            openButtonLabel = if (canOpenSettings) "Settings" else "Open"
+            openButtonLabel = if (canOpenSettings) "Ayarlar" else "Open"
         )
     }
 
@@ -200,7 +200,7 @@ internal fun TvPluginsScreen(
         exploreSubtitle = "Explore & install repositories and plugins",
         installedSubtitle = "Manage your installed plugins & provider settings",
         headerIcon = Icons.Outlined.Extension,
-        reposTabLabel = "Repositories",
+        reposTabLabel = "Depolar",
         installedTabLabel = "Plugins",
         itemsHeadingLabel = "Plugins",
         installedHeadingLabel = "Installed Plugins",

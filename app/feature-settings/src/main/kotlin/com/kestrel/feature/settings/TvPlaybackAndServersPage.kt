@@ -145,7 +145,7 @@ internal fun TvPlaybackAndServersPage(
 
         item(key = "tv_srv_search_all") {
             TvServerSwitchRow(
-                title = "Search all installed extensions",
+                title = "Tüm kurulu eklentilerde ara",
                 subtitle = if (s.searchAllInstalled) {
                     "All enabled providers across every family are searched"
                 } else {
@@ -407,7 +407,7 @@ internal fun TvPlaybackAndServersPage(
 
         item(key = "tv_srv_always_list") {
             TvServerSwitchRow(
-                title = "Always show server list",
+                title = "Sunucu listesini hep göster",
                 subtitle = if (s.alwaysShowServerList) {
                     "Pick a stream quality manually before playing"
                 } else {
@@ -421,7 +421,7 @@ internal fun TvPlaybackAndServersPage(
 
         item(key = "tv_srv_ask_where") {
             TvServerSwitchRow(
-                title = "Ask where to play",
+                title = "Nerede oynatılacağını sor",
                 subtitle = if (s.askWhereToPlay) {
                     "On — Ask before searching all servers vs origin only"
                 } else {
@@ -444,7 +444,7 @@ internal fun TvPlaybackAndServersPage(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Default playback speed",
+                    text = "Varsayılan oynatma hızı",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White

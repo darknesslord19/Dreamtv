@@ -381,7 +381,7 @@ fun BrowseRepositoryPage(
         }
 
         AnisuFrostedTopBar(
-            title = "Browse Repository",
+            title = "Depolara Gözat",
             onBack = onBack,
             blurSettings = blur,
             trailing = {
@@ -784,7 +784,7 @@ private fun BrowseBannerCard(
             Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Outlined.Close,
-                contentDescription = "Dismiss",
+                contentDescription = "Kapat",
                 tint = style.textSecondary,
                 modifier = Modifier.size(16.dp)
             )

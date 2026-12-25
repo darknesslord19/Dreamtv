@@ -102,7 +102,7 @@ fun CanvasDockWorkbenchPage(
             .navigationBarsPadding()
     ) {
         AnisuFrostedTopBar(
-            title = "Dock & Interface Forge",
+            title = "Dock ve Arayüz Atölyesi",
             subtitle = "Navigation tabs (Extensions, IPTV, Music), shapes & glass depth",
             onBack = onBack,
             blurSettings = settings.frostedBlur
@@ -173,7 +173,7 @@ fun CanvasDockWorkbenchPage(
                                 ) {
                                     Icon(
                                         Icons.Rounded.ArrowUpward,
-                                        "Move up",
+                                        "Yukarı taşı",
                                         tint = if (idx > 0) KestrelTheme.colors.textPrimary else KestrelTheme.colors.textMuted,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -193,7 +193,7 @@ fun CanvasDockWorkbenchPage(
                                 ) {
                                     Icon(
                                         Icons.Rounded.ArrowDownward,
-                                        "Move down",
+                                        "Aşağı taşı",
                                         tint = if (idx < dock.visibleTabs.lastIndex) KestrelTheme.colors.textPrimary else KestrelTheme.colors.textMuted,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -306,7 +306,7 @@ fun CanvasDockWorkbenchPage(
                         AtelierRowDivider()
                         AtelierNavigationRow(
                             icon = Icons.Rounded.Style,
-                            title = "Poster Frame Tuner",
+                            title = "Afiş Çerçevesi Ayarı",
                             subtitle = "Live provider posters, card presets, scale & aspect ratio",
                             accent = accent,
                             onClick = onOpenPosterShowcase
@@ -314,7 +314,7 @@ fun CanvasDockWorkbenchPage(
                         AtelierRowDivider()
                         AtelierNavigationRow(
                             icon = Icons.Rounded.Layers,
-                            title = "Detail Stage Designer",
+                            title = "Ayrıntı Sahnesi Tasarımcısı",
                             subtitle = "Drag layout, tab order, action icon size & shape, backdrop blur",
                             accent = accent,
                             onClick = onOpenTitleStage

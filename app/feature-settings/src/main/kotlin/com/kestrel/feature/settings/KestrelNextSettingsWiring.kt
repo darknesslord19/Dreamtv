@@ -22,12 +22,12 @@ enum class KestrelNextSettingsFolder(
     val icon: ImageVector
 ) {
     BROWSE_REPOSITORY(
-        title = "Browse Repository",
+        title = "Depolara Gözat",
         subtitle = "Auto-find & download CS3, Nuvio, Stremio, Sora, AnymeX & Legado repos",
         icon = Icons.Outlined.Explore
     ),
     HOME_SERVERS(
-        title = "Home Servers",
+        title = "Ev Sunucuları",
         subtitle = "Jellyfin, Emby, Plex, Komga/Kavita & WebDAV with LAN scan & setup guide",
         icon = Icons.Outlined.Dns
     ),
@@ -37,7 +37,7 @@ enum class KestrelNextSettingsFolder(
         icon = Icons.Outlined.Sync
     ),
     AI_CURATOR(
-        title = "AI Curator",
+        title = "Yapay Zekâ Küratörü",
         subtitle = "Multi-AI chat for latest releases & proactive 'Maybe you'll like' picks",
         icon = Icons.Outlined.AutoAwesome
     )

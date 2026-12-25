@@ -144,7 +144,7 @@ fun CinemaDeckAtelierPage(
             .navigationBarsPadding()
     ) {
         AnisuFrostedTopBar(
-            title = "Playback HUD Studio",
+            title = "Oynatıcı Arayüz Stüdyosu",
             subtitle = "HUD themes, JSON skins, touch zones, auto-skip & button layout",
             onBack = onBack,
             blurSettings = settings.frostedBlur
@@ -858,7 +858,7 @@ private fun CustomJsonPlayerThemeDialog(
                 ) {
                     Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Apply", fontWeight = FontWeight.Bold)
+                    Text("Uygula", fontWeight = FontWeight.Bold)
                 }
             }
         }

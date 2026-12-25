@@ -328,7 +328,7 @@ class SettingsViewModel @Inject constructor(
             }.ifEmpty { listOf("Origin only") }
             "Multi-server search: ${fams.joinToString(", ")}"
         }
-        val orientLabel = if (s.playerOrientationMode == PlayerOrientationMode.LANDSCAPE) "Landscape" else "Adaptive (Auto)"
+        val orientLabel = if (s.playerOrientationMode == PlayerOrientationMode.LANDSCAPE) "Yatay" else "Adaptive (Auto)"
         val speedLabel = if (s.defaultPlaybackSpeed == 1.0f) "1x" else "${s.defaultPlaybackSpeed}x"
         val boostBadge = if (playerCustom.volumeBoosterEnabled) "200% Boost" else "100% Vol"
         val qualityBadge = playerCustom.defaultPlaybackQuality.displayName
@@ -2052,7 +2052,7 @@ class SettingsViewModel @Inject constructor(
         roomName: String = "",
         isPublic: Boolean = false
     ) {
-        val active = profile ?: UserProfile(id = "guest", name = "Guest")
+        val active = profile ?: UserProfile(id = "guest", name = "Misafir")
         watchPartySyncManager.configureRelayUrl(watchPartyRelayUrl.value)
         watchPartySyncManager.createParty(
             profile = active,
@@ -2062,7 +2062,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun joinWatchPartyFromSettings(code: String, profile: UserProfile?) {
-        val active = profile ?: UserProfile(id = "guest", name = "Guest")
+        val active = profile ?: UserProfile(id = "guest", name = "Misafir")
         watchPartySyncManager.configureRelayUrl(watchPartyRelayUrl.value)
         val normalized = code.trim().uppercase()
         val matchedPublic = watchPartySyncManager.state.value.publicRooms.firstOrNull {

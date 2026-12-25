@@ -185,7 +185,7 @@ fun HomeServersPage(
         ) {
             item(key = "hs_header") {
                 KestrelSubPageHeader(
-                    title = "Home Servers",
+                    title = "Ev Sunucuları",
                     subtitle = "Stream directly from Jellyfin, Emby, Plex, Komga, Kavita & WebDAV",
                     headerTextColor = headerTextColor,
                     headerSubtextColor = headerSubtextColor,
@@ -205,7 +205,7 @@ fun HomeServersPage(
                 KestrelStatsSplitCard(
                     leftIcon = Icons.Outlined.Dns,
                     leftValue = servers.size.toString(),
-                    leftLabel = "Home Servers",
+                    leftLabel = "Ev Sunucuları",
                     leftTint = colors.accent,
                     rightIcon = Icons.Outlined.VideoLibrary,
                     rightValue = totalLibraries.toString(),

@@ -255,7 +255,7 @@ private val SOURCE_ECOSYSTEM_SPECS: List<SourceEcosystemSpec> = listOf(
     ),
     SourceEcosystemSpec(
         type = RepoType.STREMIO,
-        title = "Stremio Addons",
+        title = "Stremio Eklentileri",
         subtitle = "Manifest v3 community streaming addons",
         group = "MEDIA & SELF-HOSTED",
         icon = Icons.Outlined.Extension
@@ -1221,7 +1221,7 @@ private fun EcosystemRepositoriesContent(
         pendingUninstallPlugin?.let { target ->
             KestrelDeleteConfirmDialog(
                 title = "Delete plugin?",
-                message = "Are you sure you want to delete ${target.displayName}?",
+                message = "${target.displayName} silinsin mi?",
                 onConfirm = {
                     pendingUninstallPlugin = null
                     onUninstallPlugin(target.id)
@@ -1487,7 +1487,7 @@ internal fun RepoDetailPage(
         pendingUninstallPlugin?.let { target ->
             KestrelDeleteConfirmDialog(
                 title = "Delete plugin?",
-                message = "Are you sure you want to delete ${target.displayName}?",
+                message = "${target.displayName} silinsin mi?",
                 onConfirm = {
                     pendingUninstallPlugin = null
                     onUninstallPlugin(target.id)
@@ -1677,7 +1677,7 @@ internal fun PluginDownloadPage(
         pendingUninstallPlugin?.let { target ->
             KestrelDeleteConfirmDialog(
                 title = "Delete plugin?",
-                message = "Are you sure you want to delete ${target.displayName}?",
+                message = "${target.displayName} silinsin mi?",
                 onConfirm = {
                     pendingUninstallPlugin = null
                     onUninstallPlugin(target.id)
@@ -1768,7 +1768,7 @@ internal fun PluginMetadata.toAuraPluginInfo(repoName: String): AuraPluginInfoMo
     name = displayName,
     ecosystem = repoType.ecosystemAppName,
     version = version.toString(),
-    tags = tvTypes.ifEmpty { listOf("Movies", "Series") },
+    tags = tvTypes.ifEmpty { listOf("Filmler", "Series") },
     language = language.uppercase(Locale.US).ifBlank { "EN" },
     description = description,
     repoName = repoName.ifBlank { repoType.ecosystemAppName },
@@ -2659,7 +2659,7 @@ private fun RepoBannerCard(
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
-                Icon(Icons.Outlined.Close, "Dismiss", tint = KestrelTheme.colors.textSecondary, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.Close, "Kapat", tint = KestrelTheme.colors.textSecondary, modifier = Modifier.size(16.dp))
             }
         }
     }

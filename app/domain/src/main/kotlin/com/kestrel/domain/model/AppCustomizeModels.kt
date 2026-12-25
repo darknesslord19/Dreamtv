@@ -207,8 +207,9 @@ enum class TvAppLanguage(
     val displayName: String,
     val languageTag: String
 ) {
-    SYSTEM("System default", ""),
+    SYSTEM("Sistem varsayılanı", ""),
     ENGLISH("English", "en"),
+    TURKISH("Türkçe", "tr"),
     BENGALI("বাংলা (Bengali)", "bn"),
     HINDI("हिन्दी (Hindi)", "hi"),
     SPANISH("Español", "es"),

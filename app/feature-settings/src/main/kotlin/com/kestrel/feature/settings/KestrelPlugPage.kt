@@ -567,7 +567,7 @@ private fun PlugPackCard(
                     }
                     isDownloaded -> {
                         Text(
-                            text = "Apply",
+                            text = "Uygula",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = KestrelTheme.colors.textPrimary

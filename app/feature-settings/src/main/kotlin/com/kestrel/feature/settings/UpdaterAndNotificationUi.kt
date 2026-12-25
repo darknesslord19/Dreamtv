@@ -576,7 +576,7 @@ internal fun NotificationsSettingsPage(
                     )
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Dismiss",
+                        contentDescription = "Kapat",
                         tint = colors.textSecondary,
                         modifier = Modifier.size(16.dp)
                     )

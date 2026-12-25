@@ -196,7 +196,7 @@ internal fun AppAppearancePage(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "App UI Style",
+                                text = "Uygulama Arayüz Stili",
                                 color = colors.textPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
@@ -410,7 +410,7 @@ internal fun AppAppearancePage(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Application UI Scale",
+                                        text = "Arayüz Ölçeği",
                                         color = colors.textPrimary,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 15.sp

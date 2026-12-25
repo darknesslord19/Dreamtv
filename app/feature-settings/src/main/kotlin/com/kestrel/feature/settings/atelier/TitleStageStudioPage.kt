@@ -192,7 +192,7 @@ fun TitleStageStudioPage(
             ) {
                 item {
                     AnisuFrostedTopBar(
-                        title = "Detail Stage Designer",
+                        title = "Ayrıntı Sahnesi Tasarımcısı",
                         subtitle = if (activeProviderName.isNotBlank()) "Live from $activeProviderName" else "Real Details screen preview",
                         onBack = onBack,
                         blurSettings = settings.frostedBlur,
@@ -577,7 +577,7 @@ fun TitleStageStudioPage(
                                 ) {
                                     Icon(
                                         Icons.Rounded.ArrowUpward,
-                                        "Move up",
+                                        "Yukarı taşı",
                                         tint = if (idx > 0) accent else Color.White.copy(alpha = 0.22f)
                                     )
                                 }
@@ -594,7 +594,7 @@ fun TitleStageStudioPage(
                                 ) {
                                     Icon(
                                         Icons.Rounded.ArrowDownward,
-                                        "Move down",
+                                        "Aşağı taşı",
                                         tint = if (idx < stage.detailSectionOrder.lastIndex) accent else Color.White.copy(alpha = 0.22f)
                                     )
                                 }

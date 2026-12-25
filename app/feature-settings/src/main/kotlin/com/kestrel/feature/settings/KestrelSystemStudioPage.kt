@@ -1603,7 +1603,7 @@ private fun ChromaSurfaceDeckView(
                             colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Apply")
+                            Text("Uygula")
                         }
                     }
                 }
@@ -2887,7 +2887,7 @@ private fun DockTabOrderDialog(
                             },
                             enabled = idx > 0
                         ) {
-                            Icon(Icons.Outlined.ArrowUpward, "Move up", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Outlined.ArrowUpward, "Yukarı taşı", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                         }
                         IconButton(
                             onClick = {
@@ -2900,7 +2900,7 @@ private fun DockTabOrderDialog(
                             },
                             enabled = idx < activeTabs.lastIndex
                         ) {
-                            Icon(Icons.Outlined.ArrowDownward, "Move down", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Outlined.ArrowDownward, "Aşağı taşı", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                         }
                         IconButton(
                             onClick = {

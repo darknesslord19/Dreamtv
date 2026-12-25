@@ -751,7 +751,7 @@ fun KestrelCinemaConsolePage(
 
         if (onBack != null) {
             AnisuFrostedTopBar(
-                title = "Cinema Console",
+                title = "Sinema Konsolu",
                 onBack = onBack,
                 blurSettings = blurSettings
             )

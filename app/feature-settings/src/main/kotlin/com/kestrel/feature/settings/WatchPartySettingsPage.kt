@@ -604,7 +604,7 @@ fun WatchPartySettingsPage(
         }
 
         AnisuFrostedTopBar(
-            title = "Watch Party",
+            title = "Birlikte İzle",
             onBack = onBack,
             blurSettings = blur
         )

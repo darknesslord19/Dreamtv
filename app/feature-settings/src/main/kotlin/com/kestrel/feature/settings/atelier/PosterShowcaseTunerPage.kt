@@ -100,7 +100,7 @@ fun PosterShowcaseTunerPage(
             .navigationBarsPadding()
     ) {
         AnisuFrostedTopBar(
-            title = "Poster Frame Tuner",
+            title = "Afiş Çerçevesi Ayarı",
             subtitle = "Live preview from $activeProviderName",
             onBack = onBack,
             blurSettings = settings.frostedBlur

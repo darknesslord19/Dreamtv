@@ -160,7 +160,7 @@ fun ChromaBackdropAtelierPage(
             .navigationBarsPadding()
     ) {
         AnisuFrostedTopBar(
-            title = "Chroma & Sky Studio",
+            title = "Renk ve Gökyüzü Stüdyosu",
             subtitle = "Sky backdrop, palette, bloom, grain & launch emblem motion",
             onBack = onBack,
             blurSettings = settings.frostedBlur

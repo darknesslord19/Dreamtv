@@ -434,7 +434,7 @@ internal fun KestrelBannerAlert(
         Spacer(Modifier.width(8.dp))
         Icon(
             imageVector = Icons.Outlined.Close,
-            contentDescription = "Dismiss",
+            contentDescription = "Kapat",
             tint = KestrelTheme.colors.textSecondary,
             modifier = Modifier.size(16.dp)
         )

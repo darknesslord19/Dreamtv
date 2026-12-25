@@ -96,7 +96,7 @@ fun AppUiStyleFolderPage(
 
         Column(modifier = Modifier.fillMaxSize()) {
             AnisuFrostedTopBar(
-                title = "App UI Style",
+                title = "Uygulama Arayüz Stili",
                 onBack = onBack,
                 blurSettings = blurSettings
             )

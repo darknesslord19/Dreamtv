@@ -146,7 +146,7 @@ internal fun TvUniversalScraperScreen(
             supportsSettings = true,
             supportsToggleEnabled = true,
             supportsUninstall = true,
-            openButtonLabel = "Settings"
+            openButtonLabel = "Ayarlar"
         )
     }
 
@@ -185,7 +185,7 @@ internal fun TvUniversalScraperScreen(
     }
 
     TvRepositoryPluginsShell(
-        title = "Universal Scraper",
+        title = "Evrensel Tarayıcı",
         exploreSubtitle = "Scrape any website ad-free inside Kizaku TV",
         installedSubtitle = "Manage scraped websites, rules & provider settings",
         headerIcon = Icons.Outlined.Language,

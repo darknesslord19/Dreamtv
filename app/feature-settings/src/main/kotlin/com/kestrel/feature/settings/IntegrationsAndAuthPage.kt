@@ -327,7 +327,7 @@ private fun IntegrationServiceGlassCard(
             }
 
             KestrelGlassPillButton(
-                label = if (isExpanded) "Close" else if (account.isConnected) "Manage" else "Connect",
+                label = if (isExpanded) "Close" else if (account.isConnected) "Manage" else "Bağlan",
                 accentTint = if (account.isConnected && !isExpanded) Color(0xFF4ADE80) else null,
                 onClick = onToggleExpand
             )

@@ -697,7 +697,7 @@ fun KestrelReadingStudioPage(
 
         if (onBack != null) {
             AnisuFrostedTopBar(
-                title = "Reading Studio",
+                title = "Okuma Stüdyosu",
                 onBack = onBack,
                 blurSettings = blurSettings
             )

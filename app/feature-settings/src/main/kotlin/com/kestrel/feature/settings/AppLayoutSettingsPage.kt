@@ -415,7 +415,7 @@ fun AppLayoutSettingsPage(
                 HorizontalDivider(color = dividerLine)
                 LayoutToggleRow(
                     title = "Hikari Highlighted Posters",
-                    subtitle = "Soft monochrome luminance glow around posters without altering artwork",
+                    subtitle = "Görseli değiştirmeden afiş çevresinde yumuşak parlama",
                     checked = customize.hikariPosterGlow,
                     onCheckedChange = onToggleHikariPosterGlow
                 )
@@ -1098,7 +1098,7 @@ private fun NavigationBarModalSheet(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Bottom Edge Distance", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Alt Kenar Mesafesi", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     Text("${currentBottomMarginDp.coerceIn(0, 32)} dp", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Slider(
@@ -1114,7 +1114,7 @@ private fun NavigationBarModalSheet(
                 )
                 val barScalePct = (currentNavBarScale.coerceIn(0.75f, 1.35f) * 100f).roundToInt()
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Navigation Bar Size", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Gezinme Çubuğu Boyutu", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     Text("$barScalePct%", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Slider(

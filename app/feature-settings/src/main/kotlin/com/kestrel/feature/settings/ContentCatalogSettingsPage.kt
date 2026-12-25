@@ -196,7 +196,7 @@ fun ContentCatalogSettingsPage(
                             Column {
                                 ContentNavRow(
                                     icon = Icons.Outlined.Language,
-                                    title = "Language",
+                                    title = "Dil",
                                     subtitle = "${state.languageDisplay} (${state.languageDisplay})",
                                     badge = "NEW",
                                     onClick = { showLanguageDialog = true }
@@ -349,7 +349,7 @@ fun ContentCatalogSettingsPage(
             }
 
             AnisuFrostedTopBar(
-                title = "Content & Catalog",
+                title = "İçerik ve Katalog",
                 onBack = onBack,
                 blurSettings = blur
             )
@@ -365,7 +365,7 @@ fun ContentCatalogSettingsPage(
                     .height(520.dp)
             ) {
                 Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
-                    Text("Language", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Dil", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Spacer(modifier = Modifier.height(12.dp))
                     LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         itemsIndexed(LANGUAGE_OPTIONS) { _, (codePair, engName) ->
@@ -594,7 +594,7 @@ private fun EpisodeMetadataPriorityPage(
                                         },
                                         modifier = Modifier.size(28.dp)
                                     ) {
-                                        Icon(Icons.Rounded.ArrowUpward, "Move up", tint = accent, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Rounded.ArrowUpward, "Yukarı taşı", tint = accent, modifier = Modifier.size(16.dp))
                                     }
                                 }
                                 if (idx < state.metadataSources.lastIndex) {
@@ -607,7 +607,7 @@ private fun EpisodeMetadataPriorityPage(
                                         },
                                         modifier = Modifier.size(28.dp)
                                     ) {
-                                        Icon(Icons.Rounded.ArrowDownward, "Move down", tint = accent, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Rounded.ArrowDownward, "Aşağı taşı", tint = accent, modifier = Modifier.size(16.dp))
                                     }
                                 }
                                 KestrelThemeSwitch(

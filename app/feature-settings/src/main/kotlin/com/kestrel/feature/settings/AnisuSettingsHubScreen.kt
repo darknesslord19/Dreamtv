@@ -279,7 +279,7 @@ fun AnisuSettingsHubScreen(
     updatesOverview: AppUpdatesOverview? = null,
     isLoadingUpdatesOverview: Boolean = false,
     onRefreshUpdatesOverview: () -> Unit = {},
-    activeProfile: UserProfile = UserProfile(id = "guest", name = "Guest", subtitle = "Local account"),
+    activeProfile: UserProfile = UserProfile(id = "guest", name = "Misafir", subtitle = "Yerel hesap"),
     onOpenSearchForPick: (String) -> Unit = {},
     settingsViewModel: SettingsViewModel? = null,
     mangaViewModel: MangaSourceViewModel? = null,
@@ -402,14 +402,14 @@ fun AnisuSettingsHubScreen(
                 AuraSettingsRoute.POSTER_FRAME_TUNER -> PosterShowcaseTunerPage(
                     settings = settings,
                     catalogRows = catalogRows,
-                    activeProviderName = activeProviderName ?: "Active Provider",
+                    activeProviderName = activeProviderName ?: "Etkin Kaynak",
                     onBack = ::navigateUp
                 )
 
                 AuraSettingsRoute.DETAIL_STAGE_DESIGNER -> TitleStageStudioPage(
                     settings = settings,
                     providerMedia = catalogRows.flatMap { it.items },
-                    activeProviderName = activeProviderName ?: "Active Provider",
+                    activeProviderName = activeProviderName ?: "Etkin Kaynak",
                     onBack = ::navigateUp
                 )
 
@@ -899,7 +899,7 @@ fun AnisuSettingsHubScreen(
                         )
                     )
                     AnisuFrostedTopBar(
-                        title = "DreamTV (.zaku) Repositories",
+                        title = "DreamTV (.zaku) Depoları",
                         onBack = ::navigateUp,
                         blurSettings = settings.frostedBlur
                     )
@@ -952,11 +952,11 @@ fun AnisuSettingsHubScreen(
                 )
 
                 AuraSettingsRoute.LICENSE, AuraSettingsRoute.ABOUT -> SimpleInfoPage(
-                    title = if (activePage == AuraSettingsRoute.ABOUT) "About" else "License and attribution",
+                    title = if (activePage == AuraSettingsRoute.ABOUT) "Hakkında" else "Lisans ve atıf",
                     body = if (activePage == AuraSettingsRoute.ABOUT) {
-                        "Kizaku $appVersionName — Aura Glass UI\nOpen-source streaming hub with TMDB, AniList, Trakt, Manga, Novels & modular provider support."
+                        "DreamTV $appVersionName — Aura Glass arayüzü\nTMDB, AniList, Trakt, Manga, Roman ve modüler kaynak destekli açık kaynak yayın merkezi."
                     } else {
-                        "Metadata provided by TMDB & AniList APIs. Built with Aura Glass translucent design architecture."
+                        "Bilgiler TMDB ve AniList API'lerinden alınır. Aura Glass yarı saydam tasarım mimarisiyle yapılmıştır."
                     },
                     settings = settings,
                     onBack = ::navigateUp
@@ -1034,7 +1034,7 @@ private fun SettingsRootContent(
             flingBehavior = rememberKestrelFling(1.24f)
         ) {
         item {
-            SettingsSectionLabel("ACCOUNT & INTEGRATIONS")
+            SettingsSectionLabel("HESAP VE BAĞLANTILAR")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     Row(
@@ -1056,7 +1056,7 @@ private fun SettingsRootContent(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = connectedAccountSummary ?: "Not connected",
+                                text = connectedAccountSummary ?: "Bağlı değil",
                                 color = KestrelTheme.colors.textPrimary,
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -1073,14 +1073,14 @@ private fun SettingsRootContent(
                                 .background(accent)
                                 .padding(horizontal = 16.dp, vertical = 9.dp)
                         ) {
-                            Text("Connect", color = onAccent, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Bağlan", color = onAccent, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.AutoAwesome,
-                        title = "AI Curator",
-                        subtitle = "Smart picks & personalized discovery assistant",
+                        title = "Yapay Zekâ Küratörü",
+                        subtitle = "Akıllı öneriler ve kişisel keşif yardımcısı",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.AI_CURATOR) }
                     )
@@ -1089,21 +1089,21 @@ private fun SettingsRootContent(
         }
 
         item {
-            SettingsSectionLabel("PERSONALIZATION")
+            SettingsSectionLabel("KİŞİSELLEŞTİRME")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.Palette,
-                        title = "Appearance",
-                        subtitle = "Theme, Chroma sky backdrop, dock & poster studios, detail stage & layout",
+                        title = "Görünüm",
+                        subtitle = "Tema, gökyüzü arka planı, dock ve afiş stüdyoları, ayrıntı sahnesi ve yerleşim",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.APPEARANCE) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.ViewAgenda,
-                        title = "Home layout",
-                        subtitle = "Order, streaming bars & visibility of home rows",
+                        title = "Ana sayfa yerleşimi",
+                        subtitle = "Ana sayfa satırlarının sırası, yayın çubukları ve görünürlüğü",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.HOME_LAYOUT) }
                     )
@@ -1112,21 +1112,21 @@ private fun SettingsRootContent(
         }
 
         item {
-            SettingsSectionLabel("PLAYER & AUDIO")
+            SettingsSectionLabel("OYNATICI VE SES")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.PlayCircleOutline,
-                        title = "Playback & Player",
-                        subtitle = "Sources, quality, audio, gestures, Playback HUD studio, servers & Watch Party",
+                        title = "Oynatma ve Oynatıcı",
+                        subtitle = "Kaynaklar, kalite, ses, hareketler, oynatıcı arayüzü, sunucular ve Birlikte İzle",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.PLAYBACK) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.GraphicEq,
-                        title = "Music Equalizer & 8D Audio",
-                        subtitle = "10-band EQ, AutoEq headphone curves, Dolby, Dirac & reverb",
+                        title = "Müzik Ekolayzeri ve 8D Ses",
+                        subtitle = "10 bantlı EQ, AutoEq kulaklık eğrileri, Dolby, Dirac ve yankı",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.MUSIC_EQUALIZER) }
                     )
@@ -1135,16 +1135,16 @@ private fun SettingsRootContent(
         }
 
         item {
-            SettingsSectionLabel("CONTENT & SOURCES")
+            SettingsSectionLabel("İÇERİK VE KAYNAKLAR")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.Extension,
-                        title = "Extensions & Repositories",
+                        title = "Eklentiler ve Depolar",
                         subtitle = if (repoCount >= 0 && mangaRepoCount >= 0) {
-                            "$repoCount stream repos · $mangaRepoCount manga/novel repos · Browse & Scrapers"
+                            "$repoCount yayın deposu · $mangaRepoCount manga/roman deposu · Gözat ve Tarayıcılar"
                         } else {
-                            "Stream repos, manga & novel sources, browse & scrapers"
+                            "Yayın depoları, manga ve roman kaynakları, gözatma ve tarayıcılar"
                         },
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.EXTENSIONS_HUB) }
@@ -1152,8 +1152,8 @@ private fun SettingsRootContent(
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Language,
-                        title = "Content & Catalog",
-                        subtitle = "Language, Episode Metadata priority, Unified Library, Adult Blocker & Home Lists",
+                        title = "İçerik ve Katalog",
+                        subtitle = "Dil, bölüm bilgisi önceliği, birleşik kitaplık, yetişkin engelleyici ve ana sayfa listeleri",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.CONTENT_CATALOG) }
                     )
@@ -1162,29 +1162,29 @@ private fun SettingsRootContent(
         }
 
         item {
-            SettingsSectionLabel("DOWNLOADS, NETWORK & COMMUNITY")
+            SettingsSectionLabel("İNDİRMELER, AĞ VE TOPLULUK")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.Download,
-                        title = "Download",
-                        subtitle = "Parallel queues, HLS stream segments, Wi-Fi guard & active downloads",
+                        title = "İndirme",
+                        subtitle = "Paralel kuyruklar, HLS parçaları, Wi-Fi koruması ve etkin indirmeler",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.DOWNLOADS) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Dns,
-                        title = "Net Shield",
-                        subtitle = "DoH encrypted DNS, SOCKS5/HTTP proxy, User-Agent & connection diagnostics",
+                        title = "Ağ Kalkanı",
+                        subtitle = "DoH şifreli DNS, SOCKS5/HTTP vekil sunucu, User-Agent ve bağlantı tanılama",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.NET_SHIELD) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Group,
-                        title = "DreamTV Community",
-                        subtitle = "User badges, Badge Shop, Circle Picks, standings & community options",
+                        title = "DreamTV Topluluğu",
+                        subtitle = "Kullanıcı rozetleri, rozet mağazası, öneriler, sıralama ve topluluk seçenekleri",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.KIZAKU_COMMUNITY) }
                     )
@@ -1193,29 +1193,29 @@ private fun SettingsRootContent(
         }
 
         item {
-            SettingsSectionLabel("APP")
+            SettingsSectionLabel("UYGULAMA")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.SystemUpdate,
-                        title = "Updates & Commits",
-                        subtitle = "GitHub commits, changelog & download counter",
+                        title = "Güncellemeler ve Değişiklikler",
+                        subtitle = "GitHub işlemeleri, değişiklik günlüğü ve indirme sayacı",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.UPDATES) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.SettingsApplications,
-                        title = "System",
-                        subtitle = "Logs and diagnostics",
+                        title = "Sistem",
+                        subtitle = "Günlükler ve tanılama",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.SYSTEM) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Backup,
-                        title = "Backup & Restore",
-                        subtitle = "Export/import history, enabled settings, installed repos & GitHub Gist sync",
+                        title = "Yedekle ve Geri Yükle",
+                        subtitle = "Geçmiş, ayarlar, kurulu depolar ve GitHub Gist eşitlemesini dışa/içe aktar",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.BACKUP) }
                     )
@@ -1224,21 +1224,21 @@ private fun SettingsRootContent(
         }
 
         item {
-            SettingsSectionLabel("INFO")
+            SettingsSectionLabel("BİLGİ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.Info,
-                        title = "License and attribution",
-                        subtitle = "Credits and open-source licenses",
+                        title = "Lisans ve atıf",
+                        subtitle = "Katkıda bulunanlar ve açık kaynak lisansları",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.LICENSE) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Info,
-                        title = "About",
-                        subtitle = "DreamTV Aura Glass version & links",
+                        title = "Hakkında",
+                        subtitle = "DreamTV sürüm ve bağlantılar",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.ABOUT) }
                     )
@@ -1248,7 +1248,7 @@ private fun SettingsRootContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Settings", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Ayarlar", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @Composable
@@ -1268,14 +1268,14 @@ private fun ExtensionsHubContent(
 
     if (extensionRepoDesign == ExtensionRepoDesignStyle.COMPACT_HUB) {
         val compactEngines = listOf(
-            Triple(Icons.Outlined.Extension, "Stream Repos", "$pluginRepoCount repos") to AuraSettingsRoute.REPO_INSTALLS,
-            Triple(Icons.Outlined.Explore, "Browse Hub", "Discover") to AuraSettingsRoute.BROWSE_REPOSITORY,
-            Triple(Icons.Outlined.Extension, "Kizaku (.zaku)", "Repositories") to AuraSettingsRoute.KIZAKU_REPOS,
-            Triple(Icons.Rounded.Widgets, "Stremio", "$stremioAddonCount addons") to AuraSettingsRoute.STREMIO_ADDONS,
-            Triple(Icons.Outlined.MenuBook, "Manga & Novel", "$mangaRepoCount repos") to AuraSettingsRoute.MANGA_NOVEL_HUB,
-            Triple(Icons.Outlined.AutoStories, "Web Scraper", "Custom sites") to AuraSettingsRoute.UNIVERSAL_SCRAPER,
-            Triple(Icons.Outlined.Dns, "Home Servers", "Jellyfin / Plex") to AuraSettingsRoute.HOME_SERVERS,
-            Triple(Icons.Outlined.ColorLens, "Visual Packs", "KestrelPlug") to AuraSettingsRoute.KESTREL_PLUG
+            Triple(Icons.Outlined.Extension, "Yayın Depoları", "$pluginRepoCount depo") to AuraSettingsRoute.REPO_INSTALLS,
+            Triple(Icons.Outlined.Explore, "Gözatma Merkezi", "Keşfet") to AuraSettingsRoute.BROWSE_REPOSITORY,
+            Triple(Icons.Outlined.Extension, "Kizaku (.zaku)", "Depolar") to AuraSettingsRoute.KIZAKU_REPOS,
+            Triple(Icons.Rounded.Widgets, "Stremio", "$stremioAddonCount eklenti") to AuraSettingsRoute.STREMIO_ADDONS,
+            Triple(Icons.Outlined.MenuBook, "Manga ve Roman", "$mangaRepoCount depo") to AuraSettingsRoute.MANGA_NOVEL_HUB,
+            Triple(Icons.Outlined.AutoStories, "Web Tarayıcı", "Özel siteler") to AuraSettingsRoute.UNIVERSAL_SCRAPER,
+            Triple(Icons.Outlined.Dns, "Ev Sunucuları", "Jellyfin / Plex") to AuraSettingsRoute.HOME_SERVERS,
+            Triple(Icons.Outlined.ColorLens, "Görsel Paketler", "KestrelPlug") to AuraSettingsRoute.KESTREL_PLUG
         ).filter { (meta, _) ->
             searchQuery.isBlank() ||
                 meta.second.contains(searchQuery, ignoreCase = true) ||
@@ -1291,7 +1291,7 @@ private fun ExtensionsHubContent(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search extensions & sources…", color = themeColors.textSecondary, fontSize = 14.sp) },
+                    placeholder = { Text("Eklenti ve kaynak ara…", color = themeColors.textSecondary, fontSize = 14.sp) },
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1329,9 +1329,9 @@ private fun ExtensionsHubContent(
                             Icon(Icons.Outlined.Extension, null, tint = onAccent, modifier = Modifier.size(20.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("All sources & management", color = themeColors.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Tüm kaynaklar ve yönetim", color = themeColors.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                text = "$pluginRepoCount stream repos · $stremioAddonCount addons · $mangaRepoCount manga repos",
+                                text = "$pluginRepoCount yayın deposu · $stremioAddonCount eklenti · $mangaRepoCount manga deposu",
                                 color = themeColors.textSecondary,
                                 fontSize = 12.sp
                             )
@@ -1347,9 +1347,9 @@ private fun ExtensionsHubContent(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     listOf(
-                        Triple(Icons.Outlined.Explore, "Repos", "$pluginRepoCount") to AuraSettingsRoute.REPO_INSTALLS,
-                        Triple(Icons.Outlined.Extension, "Browse", "Hub") to AuraSettingsRoute.BROWSE_REPOSITORY,
-                        Triple(Icons.Outlined.AutoStories, "Scrape", "Site") to AuraSettingsRoute.UNIVERSAL_SCRAPER
+                        Triple(Icons.Outlined.Explore, "Depolar", "$pluginRepoCount") to AuraSettingsRoute.REPO_INSTALLS,
+                        Triple(Icons.Outlined.Extension, "Gözat", "Hub") to AuraSettingsRoute.BROWSE_REPOSITORY,
+                        Triple(Icons.Outlined.AutoStories, "Tara", "Site") to AuraSettingsRoute.UNIVERSAL_SCRAPER
                     ).forEach { (meta, route) ->
                         AnisuFrostedCard(
                             blurSettings = settings.frostedBlur,
@@ -1385,7 +1385,7 @@ private fun ExtensionsHubContent(
             }
 
             item {
-                SettingsSectionLabel("ENGINES & SOURCES")
+                SettingsSectionLabel("MOTORLAR VE KAYNAKLAR")
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     compactEngines.chunked(2).forEach { rowItems ->
                         Row(
@@ -1442,7 +1442,7 @@ private fun ExtensionsHubContent(
             }
         }
 
-        AnisuFrostedTopBar(title = "Extensions", onBack = onBack, blurSettings = settings.frostedBlur)
+        AnisuFrostedTopBar(title = "Eklentiler", onBack = onBack, blurSettings = settings.frostedBlur)
         return
     }
 
@@ -1452,38 +1452,38 @@ private fun ExtensionsHubContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsSectionLabel("REPOSITORIES & EXTENSIONS")
+            SettingsSectionLabel("DEPOLAR VE EKLENTİLER")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.Extension,
-                        title = "Stream Repositories & Plugins",
-                        subtitle = "$pluginRepoCount repositories · Install, update & manage streaming plugins",
+                        title = "Yayın Depoları ve Eklentiler",
+                        subtitle = "$pluginRepoCount depo · Yayın eklentilerini kur, güncelle ve yönet",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.REPO_INSTALLS) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Explore,
-                        title = "Browse Repository",
-                        subtitle = "Auto-discover CS3, Nuvio, Stremio, Sora, AnymeX & community repos",
+                        title = "Depolara Gözat",
+                        subtitle = "CS3, Nuvio, Stremio, Sora, AnymeX ve topluluk depolarını otomatik bul",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.BROWSE_REPOSITORY) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Extension,
-                        title = "DreamTV (.zaku) Repositories",
-                        subtitle = "Add a DreamTV repo link & install .zaku providers",
+                        title = "DreamTV (.zaku) Depoları",
+                        subtitle = "DreamTV depo bağlantısı ekle ve .zaku kaynaklarını kur",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.KIZAKU_REPOS) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Rounded.Widgets,
-                        title = "Stremio Addons",
+                        title = "Stremio Eklentileri",
                         subtitle = if (stremioAddonCount > 0) {
-                            "$stremioAddonCount installed · Add manifest URLs & configure Stremio addons"
+                            "$stremioAddonCount kurulu · Manifest adresi ekle ve Stremio eklentilerini ayarla"
                         } else {
                             "Install via https://.../manifest.json or stremio:// URLs"
                         },
@@ -1493,8 +1493,8 @@ private fun ExtensionsHubContent(
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.MenuBook,
-                        title = "Manga & Novel Repositories",
-                        subtitle = "$mangaRepoCount repos · Komikku, Mihon, Suwatte, Aidoku & Legado",
+                        title = "Manga ve Roman Depoları",
+                        subtitle = "$mangaRepoCount depo · Komikku, Mihon, Suwatte, Aidoku ve Legado",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.MANGA_NOVEL_HUB) }
                     )
@@ -1503,20 +1503,20 @@ private fun ExtensionsHubContent(
         }
 
         item {
-            SettingsSectionLabel("ADVANCED SOURCES & SERVERS")
+            SettingsSectionLabel("GELİŞMİŞ KAYNAKLAR VE SUNUCULAR")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.AutoStories,
-                        title = "Universal Scraper",
-                        subtitle = "Add any website URL as a live custom streaming source",
+                        title = "Evrensel Tarayıcı",
+                        subtitle = "Herhangi bir site adresini özel yayın kaynağı olarak ekle",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.UNIVERSAL_SCRAPER) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Dns,
-                        title = "Home Servers",
+                        title = "Ev Sunucuları",
                         subtitle = "Jellyfin, Emby, Plex, Komga/Kavita & WebDAV",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.HOME_SERVERS) }
@@ -1524,8 +1524,8 @@ private fun ExtensionsHubContent(
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.ColorLens,
-                        title = "KestrelPlug Visual Packs",
-                        subtitle = "Download & manage Liquid Glass and visual style packs",
+                        title = "KestrelPlug Görsel Paketleri",
+                        subtitle = "Liquid Glass ve görsel stil paketlerini indir ve yönet",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.KESTREL_PLUG) }
                     )
@@ -1534,7 +1534,7 @@ private fun ExtensionsHubContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Extensions & Sources", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Eklentiler ve Kaynaklar", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @Composable
@@ -1551,20 +1551,20 @@ private fun AppearanceMenuContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsSectionLabel("LOOK & EFFECTS")
+            SettingsSectionLabel("GÖRÜNÜM VE EFEKTLER")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.Folder,
-                        title = "App UI Style",
-                        subtitle = "New detail pages, landscape & portrait players",
+                        title = "Uygulama Arayüz Stili",
+                        subtitle = "Yeni ayrıntı sayfaları, yatay ve dikey oynatıcılar",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.APP_UI_STYLE) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.ColorLens,
-                        title = "Theme & Background Effects",
+                        title = "Tema ve Arka Plan Efektleri",
                         subtitle = "${settings.colorSwatch.displayName} · ${settings.backgroundAnimation.displayName}",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.THEME) }
@@ -1572,64 +1572,64 @@ private fun AppearanceMenuContent(
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Tune,
-                        title = "Navigation bar",
-                        subtitle = "Glass physics bar shape, opacity, blur & auto-hide",
+                        title = "Gezinme çubuğu",
+                        subtitle = "Cam çubuk şekli, opaklık, bulanıklık ve otomatik gizleme",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.NAV_BAR) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.BlurOn,
-                        title = "Frosted blur",
-                        subtitle = "Fine-tune glass intensity, specular sheen & rim",
+                        title = "Buzlu bulanıklık",
+                        subtitle = "Cam yoğunluğunu, parlaklığı ve kenarı ayarla",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.FROSTED_BLUR) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.ViewCarousel,
-                        title = "Layout & Interface Mode",
-                        subtitle = "Aura Glass (Default), device mode, hero height & UI Studio",
+                        title = "Yerleşim ve Arayüz Modu",
+                        subtitle = "Aura Glass (Varsayılan), cihaz modu, afiş yüksekliği ve arayüz stüdyosu",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.LAYOUT) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.PhotoLibrary,
-                        title = "Custom App Logo",
-                        subtitle = if (settings.customAppLogoPath != null) "Custom gallery logo active" else "Pick any image from your gallery as launcher logo",
+                        title = "Özel Uygulama Logosu",
+                        subtitle = if (settings.customAppLogoPath != null) "Galeriden özel logo etkin" else "Galerinden bir resmi uygulama logosu yap",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.APP_LOGO) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Explore,
-                        title = "Chroma & Sky Studio",
-                        subtitle = "Atmospheric dusk sky artwork, frosted contrast & OLED ambience",
+                        title = "Renk ve Gökyüzü Stüdyosu",
+                        subtitle = "Alacakaranlık gökyüzü görseli, buzlu kontrast ve OLED ortam",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.CHROMA_SKY) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Tune,
-                        title = "Dock & Interface Forge",
-                        subtitle = "Enable Extensions, IPTV & Music tabs in nav dock, corner curves & motion",
+                        title = "Dock ve Arayüz Atölyesi",
+                        subtitle = "Alt menüde Eklentiler, IPTV ve Müzik sekmeleri, köşe kıvrımları ve hareket",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.DOCK_FORGE) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.ViewCarousel,
-                        title = "Poster Frame Tuner",
-                        subtitle = "Live Provider preview, card presets, scale, aspect ratios & ratings",
+                        title = "Afiş Çerçevesi Ayarı",
+                        subtitle = "Canlı kaynak önizlemesi, kart şablonları, ölçek, en-boy oranı ve puanlar",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.POSTER_FRAME_TUNER) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.DashboardCustomize,
-                        title = "Detail Stage Designer",
-                        subtitle = "Live Details screen editor, section order, tabs & backdrop blur",
+                        title = "Ayrıntı Sahnesi Tasarımcısı",
+                        subtitle = "Ayrıntı ekranı düzenleyici, bölüm sırası, sekmeler ve arka plan bulanıklığı",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.DETAIL_STAGE_DESIGNER) }
                     )
@@ -1638,29 +1638,29 @@ private fun AppearanceMenuContent(
         }
 
         item {
-            SettingsSectionLabel("MEDIA")
+            SettingsSectionLabel("MEDYA")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.Subtitles,
-                        title = "Subtitles",
-                        subtitle = "Text size, colours, background and default toggle",
+                        title = "Altyazılar",
+                        subtitle = "Yazı boyutu, renkler, arka plan ve varsayılan açma",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.SUBTITLES) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.SmartDisplay,
-                        title = "Player Look",
-                        subtitle = "Seekbar style, skip duration, orientation & Player Studio",
+                        title = "Oynatıcı Görünümü",
+                        subtitle = "İlerleme çubuğu, atlama süresi, ekran yönü ve Oynatıcı Stüdyosu",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.PLAYER_LOOK) }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Language,
-                        title = "Language",
-                        subtitle = "App locale & title language (${settings.titleLanguage.displayName})",
+                        title = "Dil",
+                        subtitle = "Uygulama ve içerik adı dili (${settings.titleLanguage.displayName})",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.LANGUAGE) }
                     )
@@ -1680,15 +1680,15 @@ private fun AppearanceMenuContent(
                     Icon(Icons.Outlined.RestartAlt, null, tint = Color(0xFFF43F5E), modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("Reset all appearance", color = Color(0xFFF43F5E), fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Return theme, effects, blur and navigation bar to defaults", color = KestrelTheme.colors.textSecondary, fontSize = 12.5.sp)
+                        Text("Tüm görünümü sıfırla", color = Color(0xFFF43F5E), fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Tema, efektler, bulanıklık ve gezinme çubuğunu varsayılana döndür", color = KestrelTheme.colors.textSecondary, fontSize = 12.5.sp)
                     }
                 }
             }
         }
     }
 
-    AnisuFrostedTopBar(title = "Appearance", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Görünüm", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1715,10 +1715,10 @@ private fun ThemeSettingsContent(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            SettingsSectionLabel("ACCENT PALETTE")
+            SettingsSectionLabel("VURGU RENKLERİ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Solid", color = KestrelTheme.colors.textSecondary, fontSize = 12.5.sp)
+                    Text("Düz", color = KestrelTheme.colors.textSecondary, fontSize = 12.5.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         AnisuColorSwatch.entries.filter { !it.isMultiColour }.forEach { swatch ->
                             SwatchCircle(
@@ -1744,12 +1744,12 @@ private fun ThemeSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("SCREEN EFFECTS (ICE & CUSTOM EMOJI)")
+            SettingsSectionLabel("EKRAN EFEKTLERİ (BUZ VE ÖZEL EMOJİ)")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     SettingsToggleRow(
-                        title = "AMOLED black",
-                        subtitle = "Pure black background instead of dark slate",
+                        title = "AMOLED siyah",
+                        subtitle = "Koyu gri yerine tam siyah arka plan",
                         checked = settings.amoledBlack || appAppearance.amoledBlack,
                         accent = accent,
                         onCheckedChange = { v ->
@@ -1759,7 +1759,7 @@ private fun ThemeSettingsContent(
                         innerPadding = false
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    Text("Floating screen effect", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Yüzen ekran efekti", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BackgroundAnimationStyle.entries.forEach { style ->
                             val selected = settings.backgroundAnimation == style
@@ -1776,7 +1776,7 @@ private fun ThemeSettingsContent(
                     if (settings.backgroundAnimation == BackgroundAnimationStyle.EMOJI_EFFECT) {
                         HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                         Text(
-                            text = "Choose floating emoji",
+                            text = "Yüzen emojiyi seç",
                             color = KestrelTheme.colors.textPrimary,
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Medium
@@ -1818,7 +1818,7 @@ private fun ThemeSettingsContent(
                                         onUpdate { it.copy(customEffectEmoji = trimmed.trim()) }
                                     }
                                 },
-                                label = { Text("Custom emoji", color = KestrelTheme.colors.textSecondary) },
+                                label = { Text("Özel emoji", color = KestrelTheme.colors.textSecondary) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -1839,7 +1839,7 @@ private fun ThemeSettingsContent(
                                     }
                                     .padding(horizontal = 16.dp, vertical = 15.dp)
                             ) {
-                                Text("Apply", color = onAccent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text("Uygula", color = onAccent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             }
                         }
                     }
@@ -1848,11 +1848,11 @@ private fun ThemeSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("DYNAMIC POSTER BACKGROUND")
+            SettingsSectionLabel("DİNAMİK AFİŞ ARKA PLANI")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 SettingsToggleRow(
-                    title = "Dynamic Poster Background",
-                    subtitle = "Automatically match Home background to active Hero poster & Details background to opened poster",
+                    title = "Dinamik Afiş Arka Planı",
+                    subtitle = "Ana sayfa ve ayrıntı arka planını afiş rengine göre ayarla",
                     checked = settings.dynamicPosterBackground,
                     accent = accent,
                     onCheckedChange = { enabled ->
@@ -1863,10 +1863,10 @@ private fun ThemeSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("THEME & BACKGROUND CUSTOMIZATION")
+            SettingsSectionLabel("TEMA VE ARKA PLAN")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Base theme mode", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Temel tema modu", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppThemeMode.entries.forEach { mode ->
                             AuraChoicePill(
@@ -1881,8 +1881,8 @@ private fun ThemeSettingsContent(
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     val uiScale = appAppearance.appUiScale.coerceIn(0.85f, 1.20f)
                     LabeledSliderRow(
-                        title = "Application UI Scale",
-                        subtitle = "Resize global text, cards, spacing & navigation scale cleanly",
+                        title = "Arayüz Ölçeği",
+                        subtitle = "Yazı, kart, boşluk ve gezinme boyutunu ölçeklendir",
                         valueLabel = "${(uiScale * 100f).roundToInt()}%",
                         value = uiScale,
                         valueRange = 0.85f..1.20f,
@@ -1904,7 +1904,7 @@ private fun ThemeSettingsContent(
                         }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    Text("Extension Repository Page Design", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Eklenti Deposu Sayfa Tasarımı", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ExtensionRepoDesignStyle.entries.forEach { repoStyle ->
                             AuraChoicePill(
@@ -1917,7 +1917,7 @@ private fun ThemeSettingsContent(
                         }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    Text("App typeface", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Uygulama yazı tipi", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TvAppFont.entries.forEach { font ->
                             AuraChoicePill(
@@ -1934,7 +1934,7 @@ private fun ThemeSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Theme & Effects", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Tema ve Efektler", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1958,7 +1958,7 @@ private fun NavBarSettingsContent(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            SettingsSectionLabel("AURA GLASS BAR SHAPE")
+            SettingsSectionLabel("CAM ÇUBUK ŞEKLİ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1983,7 +1983,7 @@ private fun NavBarSettingsContent(
                     }
 
                     LabeledSliderRow(
-                        title = "Roundness",
+                        title = "Yuvarlaklık",
                         subtitle = null,
                         valueLabel = "${nav.roundnessPercent}%",
                         value = nav.roundnessPercent.toFloat(),
@@ -1993,7 +1993,7 @@ private fun NavBarSettingsContent(
                     )
 
                     LabeledSliderRow(
-                        title = "Glass Opacity",
+                        title = "Cam Opaklığı",
                         subtitle = null,
                         valueLabel = "${nav.opacityPercent}%",
                         value = nav.opacityPercent.toFloat(),
@@ -2004,8 +2004,8 @@ private fun NavBarSettingsContent(
 
                     val activeScale = customize.navBarScale.coerceIn(0.75f, 1.35f)
                     LabeledSliderRow(
-                        title = "Navigation Bar Size",
-                        subtitle = "Increase or decrease the height and icon size of the bottom nav bar",
+                        title = "Gezinme Çubuğu Boyutu",
+                        subtitle = "Alt menünün yüksekliğini ve simge boyutunu artır veya azalt",
                         valueLabel = "${(activeScale * 100f).roundToInt()}%",
                         value = activeScale,
                         valueRange = 0.75f..1.35f,
@@ -2019,8 +2019,8 @@ private fun NavBarSettingsContent(
 
                     val activeMargin = customize.navBottomMarginDp.coerceIn(0, 32)
                     LabeledSliderRow(
-                        title = "Bottom Edge Distance",
-                        subtitle = "Move the floating nav bar closer to the bottom edge (0 dp = flush bottom)",
+                        title = "Alt Kenar Mesafesi",
+                        subtitle = "Yüzen menüyü alt kenara yaklaştır (0 dp = bitişik)",
                         valueLabel = "$activeMargin dp",
                         value = activeMargin.toFloat(),
                         valueRange = 0f..32f,
@@ -2033,8 +2033,8 @@ private fun NavBarSettingsContent(
                     )
 
                     SettingsToggleRow(
-                        title = "Hikari bottom indicator line",
-                        subtitle = "Integrate Hikari's crisp white indicator bar into the navigation dock",
+                        title = "Hikari alt gösterge çizgisi",
+                        subtitle = "Alt menüye Hikari'nin beyaz gösterge çizgisini ekle",
                         checked = nav.hikariIndicatorStyle || customize.navBarStyle == NavBarStyleMode.HIKARI,
                         accent = accent,
                         onCheckedChange = { v ->
@@ -2045,8 +2045,8 @@ private fun NavBarSettingsContent(
                     )
 
                     SettingsToggleRow(
-                        title = "Big Box sliding effect",
-                        subtitle = "Bold rounded-rectangle glass box that slides elastically across tabs (off = minimal pill)",
+                        title = "Büyük Kutu kayma efekti",
+                        subtitle = "Sekmeler arasında esneyerek kayan cam kutu (kapalı = küçük hap)",
                         checked = nav.bigBoxSlidingIndicator,
                         accent = accent,
                         onCheckedChange = { v ->
@@ -2056,24 +2056,24 @@ private fun NavBarSettingsContent(
                     )
 
                     SettingsToggleRow(
-                        title = "Frosted blur sheen",
-                        subtitle = "Translucent glass reflection behind the floating bar",
+                        title = "Buzlu cam parıltısı",
+                        subtitle = "Yüzen çubuğun arkasında yarı saydam cam yansıması",
                         checked = nav.blurEnabled,
                         accent = accent,
                         onCheckedChange = { v -> onUpdate { it.copy(navBar = it.navBar.copy(blurEnabled = v)) } },
                         innerPadding = false
                     )
                     SettingsToggleRow(
-                        title = "Hide on scroll down",
-                        subtitle = "Slide the floating nav bar away while scrolling feeds",
+                        title = "Aşağı kaydırınca gizle",
+                        subtitle = "Akışta kaydırırken alt menüyü gizle",
                         checked = nav.hideOnScrollDown,
                         accent = accent,
                         onCheckedChange = { v -> onUpdate { it.copy(navBar = it.navBar.copy(hideOnScrollDown = v)) } },
                         innerPadding = false
                     )
                     SettingsToggleRow(
-                        title = "Luminous glass edge glow",
-                        subtitle = "Subtle accent highlight along the glass navigation pill",
+                        title = "Işıklı cam kenar parlaması",
+                        subtitle = "Gezinme hapında hafif renk vurgusu",
                         checked = customize.navBarGlassGlow,
                         accent = accent,
                         onCheckedChange = onToggleNavBarGlow,
@@ -2084,7 +2084,7 @@ private fun NavBarSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("NAVIGATION BAR STYLE")
+            SettingsSectionLabel("GEZİNME ÇUBUĞU STİLİ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 FlowRow(
                     modifier = Modifier.padding(16.dp),
@@ -2105,7 +2105,7 @@ private fun NavBarSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Navigation bar", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Gezinme çubuğu", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @Composable
@@ -2122,12 +2122,12 @@ private fun FrostedBlurSettingsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsSectionLabel("FROSTED GLASS PARAMETERS")
+            SettingsSectionLabel("BUZLU CAM AYARLARI")
             AnisuFrostedCard(blurSettings = blur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LabeledSliderRow(
-                        title = "Backdrop blur radius",
-                        subtitle = "Blur strength on frosted glass panels",
+                        title = "Arka plan bulanıklık yarıçapı",
+                        subtitle = "Buzlu cam panellerde bulanıklık gücü",
                         valueLabel = "${blur.backdropBlurRadiusDp} dp",
                         value = blur.backdropBlurRadiusDp.toFloat(),
                         valueRange = 8f..64f,
@@ -2135,8 +2135,8 @@ private fun FrostedBlurSettingsContent(
                         onValueChange = { v -> onUpdate { it.copy(frostedBlur = it.frostedBlur.copy(backdropBlurRadiusDp = v.roundToInt())) } }
                     )
                     LabeledSliderRow(
-                        title = "Card frosted opacity",
-                        subtitle = "Opacity of settings and content cards",
+                        title = "Kart opaklığı",
+                        subtitle = "Ayar ve içerik kartlarının opaklığı",
                         valueLabel = "${blur.cardFrostedOpacityPercent}%",
                         value = blur.cardFrostedOpacityPercent.toFloat(),
                         valueRange = 40f..100f,
@@ -2144,8 +2144,8 @@ private fun FrostedBlurSettingsContent(
                         onValueChange = { v -> onUpdate { it.copy(frostedBlur = it.frostedBlur.copy(cardFrostedOpacityPercent = v.roundToInt())) } }
                     )
                     LabeledSliderRow(
-                        title = "Top bar & sheet opacity",
-                        subtitle = "Opacity of frosted headers and overlays",
+                        title = "Üst çubuk ve panel opaklığı",
+                        subtitle = "Buzlu başlık ve katmanların opaklığı",
                         valueLabel = "${blur.menuSheetOpacityPercent}%",
                         value = blur.menuSheetOpacityPercent.toFloat(),
                         valueRange = 40f..100f,
@@ -2153,8 +2153,8 @@ private fun FrostedBlurSettingsContent(
                         onValueChange = { v -> onUpdate { it.copy(frostedBlur = it.frostedBlur.copy(menuSheetOpacityPercent = v.roundToInt())) } }
                     )
                     LabeledSliderRow(
-                        title = "Top specular sheen",
-                        subtitle = "Subtle light reflection across top edges",
+                        title = "Üst parlama",
+                        subtitle = "Üst kenarlarda hafif ışık yansıması",
                         valueLabel = "${blur.topSpecularSheenPercent}%",
                         value = blur.topSpecularSheenPercent.toFloat(),
                         valueRange = 0f..30f,
@@ -2162,8 +2162,8 @@ private fun FrostedBlurSettingsContent(
                         onValueChange = { v -> onUpdate { it.copy(frostedBlur = it.frostedBlur.copy(topSpecularSheenPercent = v.roundToInt())) } }
                     )
                     LabeledSliderRow(
-                        title = "Border rim opacity",
-                        subtitle = "Crispness of frosted glass outlines",
+                        title = "Kenar çizgisi opaklığı",
+                        subtitle = "Buzlu cam çerçevelerin netliği",
                         valueLabel = "${blur.borderRimOpacityPercent}%",
                         value = blur.borderRimOpacityPercent.toFloat(),
                         valueRange = 4f..40f,
@@ -2175,7 +2175,7 @@ private fun FrostedBlurSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Frosted blur", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Buzlu bulanıklık", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -2204,13 +2204,13 @@ private fun LayoutSettingsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsSectionLabel("INTERFACE STYLE")
+            SettingsSectionLabel("ARAYÜZ STİLİ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         UiLayoutMode.entries.forEach { mode ->
                             AuraChoicePill(
-                                label = if (mode == UiLayoutMode.ANISU_GLASS) "Aura Glass (Default)" else mode.displayName,
+                                label = if (mode == UiLayoutMode.ANISU_GLASS) "Aura Glass (Varsayılan)" else mode.displayName,
                                 selected = currentUiLayoutMode == mode,
                                 accent = accent,
                                 onAccent = onAccent,
@@ -2219,7 +2219,7 @@ private fun LayoutSettingsContent(
                         }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    Text("Device layout mode", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                    Text("Cihaz yerleşim modu", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppDeviceMode.entries.forEach { dm ->
                             AuraChoicePill(
@@ -2236,20 +2236,20 @@ private fun LayoutSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("DETAILS & HERO CUSTOMIZATION")
+            SettingsSectionLabel("AYRINTI VE AFİŞ AYARLARI")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsToggleRow(
-                        title = "Light streaming details theme",
-                        subtitle = "Optional white & yellow overview (off = Dark AMOLED with your Appearance accent)",
+                        title = "Açık renkli ayrıntı teması",
+                        subtitle = "İsteğe bağlı beyaz-sarı görünüm (kapalı = vurgu renginle koyu AMOLED)",
                         checked = settings.whiteYellowDetailsTheme,
                         accent = accent,
                         onCheckedChange = { v -> onUpdate { it.copy(whiteYellowDetailsTheme = v) } }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(
-                        title = "Dynamic Poster Background",
-                        subtitle = "Match Home background to active Hero poster & Details background to opened poster color",
+                        title = "Dinamik Afiş Arka Planı",
+                        subtitle = "Ana sayfa ve ayrıntı arka planını afiş rengine göre ayarla",
                         checked = settings.dynamicPosterBackground,
                         accent = accent,
                         onCheckedChange = { enabled ->
@@ -2259,8 +2259,8 @@ private fun LayoutSettingsContent(
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(
-                        title = "Vertical episode list",
-                        subtitle = "Show episodes in a vertical list instead of horizontal carousel",
+                        title = "Dikey bölüm listesi",
+                        subtitle = "Bölümleri yatay kaydırma yerine dikey listede göster",
                         checked = customize.verticalEpisodeList,
                         accent = accent,
                         onCheckedChange = onToggleVerticalEpisodes
@@ -2268,13 +2268,13 @@ private fun LayoutSettingsContent(
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val posterLabel = when {
-                            settings.posterSizeScale <= 0.85f -> "Compact (${(settings.posterSizeScale * 100f).roundToInt()}%)"
-                            settings.posterSizeScale >= 1.22f -> "Large (${(settings.posterSizeScale * 100f).roundToInt()}%)"
+                            settings.posterSizeScale <= 0.85f -> "Küçük (%${(settings.posterSizeScale * 100f).roundToInt()})"
+                            settings.posterSizeScale >= 1.22f -> "Büyük (%${(settings.posterSizeScale * 100f).roundToInt()})"
                             else -> "${(settings.posterSizeScale * 100f).roundToInt()}%"
                         }
                         LabeledSliderRow(
-                            title = "Poster Size",
-                            subtitle = "Resize poster cards across Home rows and category grids",
+                            title = "Afiş Boyutu",
+                            subtitle = "Ana sayfa ve kategorilerdeki afiş kartlarının boyutu",
                             valueLabel = posterLabel,
                             value = settings.posterSizeScale,
                             valueRange = 0.75f..1.40f,
@@ -2284,8 +2284,8 @@ private fun LayoutSettingsContent(
                             }
                         )
                         LabeledSliderRow(
-                            title = "Header / Hero Size",
-                            subtitle = "Increase or decrease the Home hero banner height",
+                            title = "Üst Afiş Boyutu",
+                            subtitle = "Ana sayfa büyük afişinin yüksekliğini değiştir",
                             valueLabel = "${(settings.heroHeaderScale * 100f).roundToInt()}%",
                             value = settings.heroHeaderScale,
                             valueRange = 0.75f..1.35f,
@@ -2296,7 +2296,7 @@ private fun LayoutSettingsContent(
                                 onSetHeroHeight((565f * clamped).roundToInt().coerceIn(420, 680))
                             }
                         )
-                        Text("Phone home header design", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Telefon ana sayfa başlık tasarımı", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             PhoneHeaderStyle.entries.forEach { hStyle ->
                                 AuraChoicePill(
@@ -2311,7 +2311,7 @@ private fun LayoutSettingsContent(
                                 )
                             }
                         }
-                        Text("Detail layout style", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Ayrıntı yerleşim stili", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             DetailPageStyle.entries.forEach { style ->
                                 AuraChoicePill(
@@ -2326,8 +2326,8 @@ private fun LayoutSettingsContent(
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(
-                        title = "Show poster titles",
-                        subtitle = "Display media titles on posters across Home, Search & Library",
+                        title = "Afiş adlarını göster",
+                        subtitle = "Ana sayfa, Arama ve Kitaplık afişlerinde adları göster",
                         checked = customize.showPosterTitles && settings.showPosterTitles,
                         accent = accent,
                         onCheckedChange = { enabled ->
@@ -2337,8 +2337,8 @@ private fun LayoutSettingsContent(
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(
-                        title = "Hikari highlighted posters",
-                        subtitle = "Soft monochrome luminance glow around posters preserving artwork",
+                        title = "Hikari vurgulu afişler",
+                        subtitle = "Görseli koruyan yumuşak tek renk afiş parlaması",
                         checked = customize.hikariPosterGlow || settings.hikariPosterGlow,
                         accent = accent,
                         onCheckedChange = { enabled ->
@@ -2354,8 +2354,8 @@ private fun LayoutSettingsContent(
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 SettingsNavRow(
                     icon = Icons.Outlined.DashboardCustomize,
-                    title = "App UI Editor Studio",
-                    subtitle = "Live resizable header, custom typography & angled posters",
+                    title = "Arayüz Düzenleme Stüdyosu",
+                    subtitle = "Canlı boyutlanan başlık, özel yazı tipi ve eğik afişler",
                     accent = accent,
                     onClick = onOpenUiEditorStudio
                 )
@@ -2363,7 +2363,7 @@ private fun LayoutSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Layout & UI Style", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Yerleşim ve Arayüz Stili", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 /**
@@ -2399,7 +2399,7 @@ private fun CustomAppLogoSettingsContent(
                 pinCustomLauncherShortcut(context, bitmap)
                 Toast.makeText(
                     context,
-                    "Custom app logo applied! Restarting Kizaku…",
+                    "Özel logo uygulandı! DreamTV yeniden başlatılıyor…",
                     Toast.LENGTH_LONG
                 ).show()
                 Handler(Looper.getMainLooper()).postDelayed({
@@ -2407,7 +2407,7 @@ private fun CustomAppLogoSettingsContent(
                 }, 900L)
             } else {
                 isApplying = false
-                Toast.makeText(context, "Could not load selected image", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Seçilen resim yüklenemedi", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -2418,7 +2418,7 @@ private fun CustomAppLogoSettingsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsSectionLabel("CUSTOM LAUNCHER & APP LOGO")
+            SettingsSectionLabel("ÖZEL UYGULAMA LOGOSU")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -2439,7 +2439,7 @@ private fun CustomAppLogoSettingsContent(
                         if (!logoPath.isNullOrBlank() && File(logoPath).exists()) {
                             AsyncImage(
                                 model = File(logoPath),
-                                contentDescription = "Custom App Logo",
+                                contentDescription = "Özel Uygulama Logosu",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -2454,13 +2454,13 @@ private fun CustomAppLogoSettingsContent(
                     }
 
                     Text(
-                        text = if (settings.customAppLogoPath != null) "Custom App Logo Active" else "Default Kizaku Logo",
+                        text = if (settings.customAppLogoPath != null) "Özel Logo Etkin" else "Varsayılan DreamTV Logosu",
                         color = KestrelTheme.colors.textPrimary,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Pick any photo from your gallery. DreamTV will update your app logo, add your custom icon to your launcher, and restart the app.",
+                        text = "Galerinden bir fotoğraf seç. DreamTV uygulama logosunu günceller, simgeyi ana ekrana ekler ve uygulamayı yeniden başlatır.",
                         color = KestrelTheme.colors.textSecondary,
                         fontSize = 13.sp,
                         lineHeight = 19.sp
@@ -2496,7 +2496,7 @@ private fun CustomAppLogoSettingsContent(
                                 ) {
                                     Icon(Icons.Rounded.Add, null, tint = onAccent, modifier = Modifier.size(20.dp))
                                     Text(
-                                        text = "Add Custom App Logo",
+                                        text = "Özel Logo Ekle",
                                         color = onAccent,
                                         fontSize = 14.5.sp,
                                         fontWeight = FontWeight.Bold
@@ -2515,11 +2515,11 @@ private fun CustomAppLogoSettingsContent(
                                     .clickable {
                                         runCatching { File(settings.customAppLogoPath).delete() }
                                         onUpdate { it.copy(customAppLogoPath = null) }
-                                        Toast.makeText(context, "Restored default Kizaku logo", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Varsayılan DreamTV logosu geri yüklendi", Toast.LENGTH_SHORT).show()
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.DeleteOutline, "Remove custom logo", tint = Color(0xFFF43F5E))
+                                Icon(Icons.Rounded.DeleteOutline, "Özel logoyu kaldır", tint = Color(0xFFF43F5E))
                             }
                         }
                     }
@@ -2528,7 +2528,7 @@ private fun CustomAppLogoSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Custom App Logo", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Özel Uygulama Logosu", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 private fun saveAndCropCustomLogo(context: Context, uri: Uri): Pair<String, Bitmap>? = runCatching {
@@ -2557,8 +2557,8 @@ private fun pinCustomLauncherShortcut(context: Context, bitmap: Bitmap) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         } ?: return
         val shortcut = ShortcutInfoCompat.Builder(context, "kizaku_custom_logo_${System.currentTimeMillis()}")
-            .setShortLabel("Kizaku")
-            .setLongLabel("Kizaku")
+            .setShortLabel("DreamTV")
+            .setLongLabel("DreamTV")
             .setIcon(IconCompat.createWithAdaptiveBitmap(bitmap))
             .setIntent(launchIntent)
             .build()
@@ -2615,8 +2615,8 @@ private fun SubtitlesSettingsContent(
         item {
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 SettingsToggleRow(
-                    title = "Enable subtitles by default",
-                    subtitle = "Automatically select matching subtitles when playback starts",
+                    title = "Altyazıları varsayılan olarak aç",
+                    subtitle = "Oynatma başlayınca uygun altyazıyı otomatik seç",
                     checked = subtitlesOnByDefault,
                     accent = accent,
                     onCheckedChange = onToggleSubtitlesByDefault
@@ -2624,7 +2624,7 @@ private fun SubtitlesSettingsContent(
             }
         }
         item {
-            SettingsSectionLabel("SUBTITLE STYLING")
+            SettingsSectionLabel("ALTYAZI STİLİ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
@@ -2642,7 +2642,7 @@ private fun SubtitlesSettingsContent(
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             Text(
-                                text = "Preview subtitle line",
+                                text = "Örnek altyazı satırı",
                                 color = Color(sub.textColorHex),
                                 fontSize = sub.textSizeSp.coerceIn(12, 28).sp,
                                 fontWeight = FontWeight.SemiBold
@@ -2650,7 +2650,7 @@ private fun SubtitlesSettingsContent(
                         }
                     }
 
-                    Text("Text colour", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                    Text("Yazı rengi", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -2663,7 +2663,7 @@ private fun SubtitlesSettingsContent(
                         }
                     }
 
-                    Text("Background colour", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                    Text("Arka plan rengi", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -2677,7 +2677,7 @@ private fun SubtitlesSettingsContent(
                     }
 
                     LabeledSliderRow(
-                        title = "Text size",
+                        title = "Yazı boyutu",
                         subtitle = null,
                         valueLabel = "${sub.textSizeSp} sp",
                         value = sub.textSizeSp.toFloat(),
@@ -2690,7 +2690,7 @@ private fun SubtitlesSettingsContent(
                         }
                     )
                     LabeledSliderRow(
-                        title = "Background opacity",
+                        title = "Arka plan opaklığı",
                         subtitle = null,
                         valueLabel = "${sub.backgroundOpacityPercent}%",
                         value = sub.backgroundOpacityPercent.toFloat(),
@@ -2703,8 +2703,8 @@ private fun SubtitlesSettingsContent(
                         }
                     )
                     LabeledSliderRow(
-                        title = "Vertical position",
-                        subtitle = "Distance above the bottom edge",
+                        title = "Dikey konum",
+                        subtitle = "Alt kenardan uzaklık",
                         valueLabel = "${sub.verticalPositionPercent}%",
                         value = sub.verticalPositionPercent.toFloat(),
                         valueRange = 5f..35f,
@@ -2716,8 +2716,8 @@ private fun SubtitlesSettingsContent(
                         }
                     )
                     SettingsToggleRow(
-                        title = "Rounded subtitle background",
-                        subtitle = "Use soft pill corners behind subtitle captions",
+                        title = "Yuvarlak altyazı arka planı",
+                        subtitle = "Altyazıların arkasında yumuşak köşe kullan",
                         checked = sub.roundedBackground,
                         accent = accent,
                         onCheckedChange = { v -> onUpdate { it.copy(subtitles = it.subtitles.copy(roundedBackground = v)) } },
@@ -2728,7 +2728,7 @@ private fun SubtitlesSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Subtitles", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Altyazılar", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2748,10 +2748,10 @@ private fun PlayerAppearanceContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsSectionLabel("PLAYER CONTROLS APPEARANCE")
+            SettingsSectionLabel("OYNATICI KONTROL GÖRÜNÜMÜ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Seekbar style", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("İlerleme çubuğu stili", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlayerSeekBarStyle.entries.forEach { style ->
                             AuraChoicePill(
@@ -2765,7 +2765,7 @@ private fun PlayerAppearanceContent(
                     }
 
                     LabeledSliderRow(
-                        title = "Double-tap skip duration",
+                        title = "Çift dokunma atlama süresi",
                         subtitle = null,
                         valueLabel = "${pa.skipDurationSeconds}s",
                         value = pa.skipDurationSeconds.toFloat(),
@@ -2775,8 +2775,8 @@ private fun PlayerAppearanceContent(
                     )
 
                     SettingsToggleRow(
-                        title = "Hide next & previous buttons",
-                        subtitle = "Keep the player HUD minimal",
+                        title = "Sonraki ve önceki düğmelerini gizle",
+                        subtitle = "Oynatıcı arayüzünü sade tut",
                         checked = pa.hideNextAndPrevious,
                         accent = accent,
                         onCheckedChange = { v -> onUpdate { it.copy(playerAppearance = it.playerAppearance.copy(hideNextAndPrevious = v)) } },
@@ -2789,8 +2789,8 @@ private fun PlayerAppearanceContent(
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 SettingsNavRow(
                     icon = Icons.Outlined.DashboardCustomize,
-                    title = "Player UI Customizer & Icon Studio",
-                    subtitle = "Drag buttons, customize icons, colors & layout",
+                    title = "Oynatıcı Özelleştirici ve Simge Stüdyosu",
+                    subtitle = "Düğmeleri sürükle; simge, renk ve yerleşimi değiştir",
                     accent = accent,
                     onClick = onOpenPlayerCustomizer
                 )
@@ -2798,7 +2798,7 @@ private fun PlayerAppearanceContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Player Look", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Oynatıcı Görünümü", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2818,7 +2818,7 @@ private fun LanguageSettingsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsSectionLabel("TITLE LANGUAGE")
+            SettingsSectionLabel("İÇERİK ADI DİLİ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 FlowRow(
                     modifier = Modifier.padding(16.dp),
@@ -2838,7 +2838,7 @@ private fun LanguageSettingsContent(
             }
         }
         item {
-            SettingsSectionLabel("APP DISPLAY LANGUAGE")
+            SettingsSectionLabel("UYGULAMA DİLİ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 FlowRow(
                     modifier = Modifier.padding(16.dp),
@@ -2859,7 +2859,7 @@ private fun LanguageSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Language", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Dil", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2898,11 +2898,11 @@ private fun HomeLayoutSettingsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            SettingsSectionLabel("HOME CONTROLS & POSTERS")
+            SettingsSectionLabel("ANA SAYFA KONTROLLERİ VE AFİŞLER")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Phone header style", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Telefon başlık stili", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             PhoneHeaderStyle.entries.forEach { hStyle ->
                                 AuraChoicePill(
@@ -2920,8 +2920,8 @@ private fun HomeLayoutSettingsContent(
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(
-                        title = "Show poster titles",
-                        subtitle = "Display media titles on poster cards across supported rows",
+                        title = "Afiş adlarını göster",
+                        subtitle = "Desteklenen satırlarda afiş kartlarında adları göster",
                         checked = customize.showPosterTitles && settings.showPosterTitles,
                         accent = accent,
                         onCheckedChange = { enabled ->
@@ -2931,8 +2931,8 @@ private fun HomeLayoutSettingsContent(
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(
-                        title = "Hikari highlighted posters",
-                        subtitle = "Soft monochrome luminance glow around posters without altering artwork",
+                        title = "Hikari vurgulu afişler",
+                        subtitle = "Görseli değiştirmeden afiş çevresinde yumuşak parlama",
                         checked = customize.hikariPosterGlow || settings.hikariPosterGlow,
                         accent = accent,
                         onCheckedChange = { enabled ->
@@ -2942,16 +2942,16 @@ private fun HomeLayoutSettingsContent(
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(
-                        title = "Show provider switcher",
-                        subtitle = "Quick provider selector next to the notification bell",
+                        title = "Kaynak değiştiriciyi göster",
+                        subtitle = "Bildirim zilinin yanında hızlı kaynak seçici",
                         checked = customize.showProviderButton,
                         accent = accent,
                         onCheckedChange = onToggleProviderButton
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(
-                        title = "Show streaming service filters",
-                        subtitle = "Include Netflix, Apple TV+, Prime & Anime category rows",
+                        title = "Yayın platformu filtrelerini göster",
+                        subtitle = "Netflix, Apple TV+, Prime ve Anime satırlarını ekle",
                         checked = customize.showStreamingServices,
                         accent = accent,
                         onCheckedChange = onToggleStreamingServices
@@ -2961,11 +2961,11 @@ private fun HomeLayoutSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("ADD CUSTOM GENRE CATALOG (BUILT-IN)")
+            SettingsSectionLabel("ÖZEL TÜR KATALOĞU EKLE (YERLEŞİK)")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Type any custom genre or topic (e.g. \"Korean movies\", \"Cyberpunk anime\", \"Hindi thrillers\") to display live on the Built-in Home screen.",
+                        text = "Yerleşik ana sayfada göstermek için herhangi bir tür veya konu yaz (ör. \"Korean movies\", \"Cyberpunk anime\")",
                         color = KestrelTheme.colors.textSecondary,
                         fontSize = 12.5.sp
                     )
@@ -2973,7 +2973,7 @@ private fun HomeLayoutSettingsContent(
                         value = customCatalogText,
                         onValueChange = { customCatalogText = it },
                         singleLine = true,
-                        placeholder = { Text("e.g. Korean movies", color = KestrelTheme.colors.textMuted) },
+                        placeholder = { Text("ör. Korean movies", color = KestrelTheme.colors.textMuted) },
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = accent,
@@ -2984,7 +2984,7 @@ private fun HomeLayoutSettingsContent(
                         )
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("tmdb" to "TMDB", "anilist" to "AniList", "auto" to "Both").forEach { (key, label) ->
+                        listOf("tmdb" to "TMDB", "anilist" to "AniList", "auto" to "İkisi de").forEach { (key, label) ->
                             AuraChoicePill(
                                 label = label,
                                 selected = customCatalogSource == key,
@@ -2995,7 +2995,7 @@ private fun HomeLayoutSettingsContent(
                         }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("movie" to "Movies", "series" to "Series", "anime" to "Anime", "all" to "All").forEach { (key, label) ->
+                        listOf("movie" to "Filmler", "series" to "Series", "anime" to "Anime", "all" to "All").forEach { (key, label) ->
                             AuraChoicePill(
                                 label = label,
                                 selected = customCatalogKind == key,
@@ -3035,7 +3035,7 @@ private fun HomeLayoutSettingsContent(
                         ) {
                             Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Add to Home", fontWeight = FontWeight.SemiBold)
+                            Text("Ana Sayfaya Ekle", fontWeight = FontWeight.SemiBold)
                         }
                         if (hasNewDefaultRows) {
                             TextButton(
@@ -3044,7 +3044,7 @@ private fun HomeLayoutSettingsContent(
                                     com.kestrel.domain.model.BuiltInCatalogBridge.updateRows(effectiveRows)
                                 }
                             ) {
-                                Text("Load 44+ Genres", color = accent, fontSize = 12.5.sp)
+                                Text("44+ Tür Yükle", color = accent, fontSize = 12.5.sp)
                             }
                         }
                     }
@@ -3053,7 +3053,7 @@ private fun HomeLayoutSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("CATALOG ROWS ORDER & VISIBILITY (${effectiveRows.count { it.enabled }} / ${effectiveRows.size} ACTIVE)")
+            SettingsSectionLabel("KATALOG SATIRLARI SIRASI VE GÖRÜNÜRLÜĞÜ (${effectiveRows.count { it.enabled }} / ${effectiveRows.size} AÇIK)")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     effectiveRows.forEachIndexed { idx, row ->
@@ -3075,7 +3075,7 @@ private fun HomeLayoutSettingsContent(
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Rounded.KeyboardArrowUp, "Move up", tint = KestrelTheme.colors.textPrimary.copy(alpha = if (idx > 0) 0.8f else 0.25f))
+                                Icon(Icons.Rounded.KeyboardArrowUp, "Yukarı taşı", tint = KestrelTheme.colors.textPrimary.copy(alpha = if (idx > 0) 0.8f else 0.25f))
                             }
                             IconButton(
                                 onClick = {
@@ -3089,7 +3089,7 @@ private fun HomeLayoutSettingsContent(
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Rounded.KeyboardArrowDown, "Move down", tint = KestrelTheme.colors.textPrimary.copy(alpha = if (idx < effectiveRows.lastIndex) 0.8f else 0.25f))
+                                Icon(Icons.Rounded.KeyboardArrowDown, "Aşağı taşı", tint = KestrelTheme.colors.textPrimary.copy(alpha = if (idx < effectiveRows.lastIndex) 0.8f else 0.25f))
                             }
                             Spacer(Modifier.width(6.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -3100,7 +3100,7 @@ private fun HomeLayoutSettingsContent(
                                     fontWeight = FontWeight.Medium
                                 )
                                 val badge = buildString {
-                                    if (row.isCustom) append("Custom • ")
+                                    if (row.isCustom) append("Özel • ")
                                     append(
                                         when (row.source.lowercase()) {
                                             "anilist" -> "AniList"
@@ -3124,7 +3124,7 @@ private fun HomeLayoutSettingsContent(
                                     },
                                     modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Rounded.DeleteOutline, "Delete custom row", tint = Color(0xFFF43F5E), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.DeleteOutline, "Özel satırı sil", tint = Color(0xFFF43F5E), modifier = Modifier.size(18.dp))
                                 }
                             }
                             AuraToggleSwitch(
@@ -3148,7 +3148,7 @@ private fun HomeLayoutSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Home layout", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Ana sayfa yerleşimi", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -3180,53 +3180,53 @@ private fun PlaybackSettingsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsSectionLabel("PLAYER STUDIO & ROOMS")
+            SettingsSectionLabel("OYNATICI STÜDYOSU VE ODALAR")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
                         icon = Icons.Outlined.Tune,
-                        title = "Cinema Console",
-                        subtitle = "Gestures, captions, SuperScale FX & decoder",
+                        title = "Sinema Konsolu",
+                        subtitle = "Hareketler, altyazılar, SuperScale efektleri ve çözücü",
                         accent = accent,
                         onClick = onOpenCinemaConsole
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.AutoMirrored.Rounded.MenuBook,
-                        title = "Reading Studio",
-                        subtitle = "Manga & Novel flow, Touch Grid, prose & TTS",
+                        title = "Okuma Stüdyosu",
+                        subtitle = "Manga ve roman akışı, dokunma alanları, metin ve seslendirme",
                         accent = accent,
                         onClick = onOpenReadingStudio
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.DashboardCustomize,
-                        title = "Icon Lab & Player UI",
-                        subtitle = "Customize overlay buttons, vector icons & HUD scale",
+                        title = "Simge Laboratuvarı ve Oynatıcı",
+                        subtitle = "Katman düğmeleri, vektör simgeler ve arayüz ölçeği",
                         accent = accent,
                         onClick = onOpenPlayerCustomizer
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.SmartDisplay,
-                        title = "Playback HUD Studio",
-                        subtitle = "HUD presets, JSON player skins, swipe gauges & smart skip",
+                        title = "Oynatıcı Arayüz Stüdyosu",
+                        subtitle = "Arayüz şablonları, JSON temalar, hareket göstergeleri ve akıllı atlama",
                         accent = accent,
                         onClick = onOpenPlaybackHudStudio
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Storage,
-                        title = "Server Search & Timeouts",
-                        subtitle = if (srv.searchAllInstalled) "Searching all active extensions" else "Origin provider priority",
+                        title = "Sunucu Arama ve Zaman Aşımı",
+                        subtitle = if (srv.searchAllInstalled) "Tüm etkin eklentiler aranıyor" else "Asıl kaynak öncelikli",
                         accent = accent,
                         onClick = onOpenServerSearch
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Group,
-                        title = "Watch Party",
-                        subtitle = "Watch together in real-time with synced playback & chat",
+                        title = "Birlikte İzle",
+                        subtitle = "Eşzamanlı oynatma ve sohbetle birlikte izle",
                         accent = accent,
                         onClick = onOpenWatchParty
                     )
@@ -3235,22 +3235,22 @@ private fun PlaybackSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("STARTING PLAYBACK")
+            SettingsSectionLabel("OYNATMA BAŞLATMA")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    SettingsToggleRow("Auto source", "Skip source list and start using quality priority", pb.autoSource, accent) { v ->
+                    SettingsToggleRow("Otomatik kaynak", "Kaynak listesini atla, kalite önceliğini kullan", pb.autoSource, accent) { v ->
                         onUpdate { it.copy(playback = it.playback.copy(autoSource = v)) }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Faster start", "Resolve best sources in parallel and play fastest", pb.fasterStart, accent) { v ->
+                    SettingsToggleRow("Hızlı başlangıç", "En iyi kaynakları paralel çöz, en hızlısını oynat", pb.fasterStart, accent) { v ->
                         onUpdate { it.copy(playback = it.playback.copy(fasterStart = v)) }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Always show server list", "Show all resolved mirrors before playback", srv.alwaysShowServerList, accent) { v ->
+                    SettingsToggleRow("Sunucu listesini hep göster", "Oynatmadan önce tüm bağlantıları göster", srv.alwaysShowServerList, accent) { v ->
                         settingsViewModel.setAlwaysShowServerList(v)
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Ask where to play", "Prompt internal player vs external player", srv.askWhereToPlay, accent) { v ->
+                    SettingsToggleRow("Nerede oynatılacağını sor", "Dahili mi harici oynatıcı mı diye sor", srv.askWhereToPlay, accent) { v ->
                         settingsViewModel.setAskWhereToPlay(v)
                     }
                 }
@@ -3258,10 +3258,10 @@ private fun PlaybackSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("QUALITY, SPEED & AUDIO")
+            SettingsSectionLabel("KALİTE, HIZ VE SES")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Default quality", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Varsayılan kalite", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DefaultPlaybackQuality.entries.forEach { q ->
                             AuraChoicePill(
@@ -3277,7 +3277,7 @@ private fun PlaybackSettingsContent(
                         }
                     }
 
-                    Text("Default playback speed", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Varsayılan oynatma hızı", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { spd ->
                             AuraChoicePill(
@@ -3290,7 +3290,7 @@ private fun PlaybackSettingsContent(
                         }
                     }
 
-                    Text("Player orientation", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Oynatıcı ekran yönü", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlayerOrientationMode.entries.forEach { orient ->
                             AuraChoicePill(
@@ -3303,7 +3303,7 @@ private fun PlaybackSettingsContent(
                         }
                     }
 
-                    Text("Preferred audio language", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Tercih edilen ses dili", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PreferredAudioLanguage.entries.take(8).forEach { lang ->
                             AuraChoicePill(
@@ -3323,48 +3323,48 @@ private fun PlaybackSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("CONTROLS, AUTOMATION & DECODER")
+            SettingsSectionLabel("KONTROLLER, OTOMASYON VE ÇÖZÜCÜ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    SettingsToggleRow("Volume booster", "Allow boosting audio beyond 100%", playerCustomization.volumeBoosterEnabled, accent) { v ->
+                    SettingsToggleRow("Ses yükseltici", "Sesi %100'ün üzerine çıkarmaya izin ver", playerCustomization.volumeBoosterEnabled, accent) { v ->
                         settingsViewModel.setVolumeBoosterEnabled(v)
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Subtitles on by default", "Enable subtitle tracks automatically", playerCustomization.subtitlesOnByDefault, accent) { v ->
+                    SettingsToggleRow("Altyazılar varsayılan açık", "Altyazıları otomatik aç", playerCustomization.subtitlesOnByDefault, accent) { v ->
                         settingsViewModel.setSubtitlesOnByDefault(v)
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Auto-play next episode", "Automatically start the next episode at credits", custom.tvAutoPlayNextEpisode, accent) { v ->
+                    SettingsToggleRow("Sonraki bölümü otomatik oynat", "Jenerikte sonraki bölümü otomatik başlat", custom.tvAutoPlayNextEpisode, accent) { v ->
                         settingsViewModel.setTvAutoPlayNextEpisode(v)
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Skip intro button", "Display quick skip button during intros", custom.tvSkipIntroButton, accent) { v ->
+                    SettingsToggleRow("Girişi atla düğmesi", "Giriş sırasında hızlı atlama düğmesi göster", custom.tvSkipIntroButton, accent) { v ->
                         settingsViewModel.setTvSkipIntroButton(v)
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Auto-skip intro", "Automatically jump past opening themes", custom.tvAutoSkipIntro, accent) { v ->
+                    SettingsToggleRow("Girişi otomatik atla", "Açılış jeneriğini otomatik geç", custom.tvAutoSkipIntro, accent) { v ->
                         settingsViewModel.setTvAutoSkipIntro(v)
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Swipe controls", "Left half brightness, right half volume", pb.swipeControls, accent) { v ->
+                    SettingsToggleRow("Kaydırma hareketleri", "Sol yarı parlaklık, sağ yarı ses", pb.swipeControls, accent) { v ->
                         onUpdate { it.copy(playback = it.playback.copy(swipeControls = v)) }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Swipe to seek", "Drag horizontally across video to scrub", pb.swipeToSeek, accent) { v ->
+                    SettingsToggleRow("Kaydırarak sar", "Sarmak için videoda yatay sürükle", pb.swipeToSeek, accent) { v ->
                         onUpdate { it.copy(playback = it.playback.copy(swipeToSeek = v)) }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Picture-in-Picture", "Continue watching in a floating window", pb.pictureInPictureEnabled, accent) { v ->
+                    SettingsToggleRow("Picture-in-Picture", "İzlemeye yüzen pencerede devam et", pb.pictureInPictureEnabled, accent) { v ->
                         KestrelPlayerPipRuntime.isPipEnabledByUser = v
                         onUpdate { it.copy(playback = it.playback.copy(pictureInPictureEnabled = v)) }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Tunnelled playback", "Hardware-assisted low-latency audio/video sync", custom.tvTunnelledPlayback, accent) { v ->
+                    SettingsToggleRow("Tünelli oynatma", "Donanım destekli düşük gecikmeli ses/görüntü eşitleme", custom.tvTunnelledPlayback, accent) { v ->
                         settingsViewModel.setTvTunnelledPlayback(v)
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Decoder priority", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text("Çözücü önceliği", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             TvDecoderPriority.entries.forEach { dec ->
                                 AuraChoicePill(
@@ -3382,17 +3382,17 @@ private fun PlaybackSettingsContent(
         }
 
         item {
-            SettingsSectionLabel("DOWNLOADS & PRIVACY")
+            SettingsSectionLabel("İNDİRMELER VE GİZLİLİK")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    SettingsToggleRow("Wi-Fi only downloads", "Never consume mobile data for episode downloads", pb.downloadsWifiOnly, accent) { v ->
+                    SettingsToggleRow("Yalnızca Wi-Fi ile indir", "Bölüm indirirken mobil veri kullanma", pb.downloadsWifiOnly, accent) { v ->
                         KestrelStudioConfigStore.get(context).setDownloadsWifiOnly(v)
                         KestrelAtelierStore.updateDownloadExtras { it.copy(wifiOnly = v) }
                         onUpdate { it.copy(playback = it.playback.copy(downloadsWifiOnly = v)) }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Concurrent downloads", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text("Eşzamanlı indirme", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(1, 2, 3, 4, 6).forEach { cap ->
                                 AuraChoicePill(
@@ -3408,7 +3408,7 @@ private fun PlaybackSettingsContent(
                             }
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("Download quality", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text("İndirme kalitesi", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Same as streaming", "1080p", "720p", "480p", "360p").forEach { dq ->
                                 AuraChoicePill(
@@ -3424,7 +3424,7 @@ private fun PlaybackSettingsContent(
                         }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Incognito mode", "Do not record watch history or sync progress", pb.incognitoMode, accent) { v ->
+                    SettingsToggleRow("Gizli mod", "İzleme geçmişini kaydetme ve eşitleme", pb.incognitoMode, accent) { v ->
                         onUpdate { it.copy(playback = it.playback.copy(incognitoMode = v)) }
                     }
                 }
@@ -3432,7 +3432,7 @@ private fun PlaybackSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Playback & Player", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Oynatma ve Oynatıcı", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -3451,20 +3451,20 @@ private fun ServerSearchSettingsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsSectionLabel("MULTI-SERVER RESOLUTION")
+            SettingsSectionLabel("ÇOKLU SUNUCU ARAMA")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsToggleRow(
-                        title = "Search all installed extensions",
-                        subtitle = "Query all active providers in parallel when resolving streams",
+                        title = "Tüm kurulu eklentilerde ara",
+                        subtitle = "Yayın ararken tüm kaynakları paralel sorgula",
                         checked = srv.searchAllInstalled,
                         accent = accent,
                         onCheckedChange = settingsViewModel::setSearchAllInstalled
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(
-                        title = "Use same timeout for all providers",
-                        subtitle = "Apply one global timeout limit across extensions",
+                        title = "Tüm kaynaklar için aynı zaman aşımı",
+                        subtitle = "Tüm eklentilere tek süre sınırı uygula",
                         checked = srv.sameSearchTimeForAll,
                         accent = accent,
                         onCheckedChange = settingsViewModel::setSameSearchTimeForAll
@@ -3472,15 +3472,15 @@ private fun ServerSearchSettingsContent(
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         LabeledSliderRow(
-                            title = "Global search timeout",
-                            subtitle = "Wait limit per provider while resolving streams",
+                            title = "Genel arama zaman aşımı",
+                            subtitle = "Yayın ararken kaynak başına bekleme sınırı",
                             valueLabel = "${srv.globalSearchTimeoutSec}s",
                             value = srv.globalSearchTimeoutSec.toFloat(),
                             valueRange = 5f..45f,
                             accent = accent,
                             onValueChange = { v -> settingsViewModel.setGlobalSearchTimeoutSec(v.roundToInt()) }
                         )
-                        Text("Start mode", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Başlatma modu", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             PlaybackStartMode.entries.forEach { mode ->
                                 AuraChoicePill(
@@ -3498,7 +3498,7 @@ private fun ServerSearchSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Server Search", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Sunucu Arama", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 /**
@@ -3536,7 +3536,7 @@ private fun UpdatesSettingsContent(
     ) {
         // 1. Live Release & Download Stats Card
         item {
-            SettingsSectionLabel("RELEASE & DOWNLOAD STATS")
+            SettingsSectionLabel("SÜRÜM VE İNDİRME İSTATİSTİKLERİ")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(
@@ -3547,14 +3547,14 @@ private fun UpdatesSettingsContent(
                         Column {
                             Text("DreamTV $appVersionName", color = KestrelTheme.colors.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                text = overview?.latestVersion?.takeIf { it.isNotBlank() }?.let { "Latest on GitHub: $it" }
+                                text = overview?.latestVersion?.takeIf { it.isNotBlank() }?.let { "GitHub'daki son sürüm: $it" }
                                     ?: "darknesslord19/Dreamtv",
                                 color = KestrelTheme.colors.textSecondary,
                                 fontSize = 13.sp
                             )
                         }
                         IconButton(onClick = onRefreshOverview) {
-                            Icon(Icons.Outlined.Refresh, "Refresh GitHub stats", tint = accent)
+                            Icon(Icons.Outlined.Refresh, "GitHub istatistiklerini yenile", tint = accent)
                         }
                     }
 
@@ -3565,21 +3565,21 @@ private fun UpdatesSettingsContent(
                         StatBadgeBox(
                             icon = Icons.Outlined.Download,
                             value = if (overview != null) numFmt.format(overview.totalDownloads) else "—",
-                            label = "Downloads",
+                            label = "İndirme",
                             accent = accent,
                             modifier = Modifier.weight(1f)
                         )
                         StatBadgeBox(
                             icon = Icons.Outlined.History,
                             value = if (overview != null) "${overview.commits.size}" else "—",
-                            label = "Commits",
+                            label = "İşlemeler",
                             accent = accent,
                             modifier = Modifier.weight(1f)
                         )
                         StatBadgeBox(
                             icon = Icons.Outlined.Star,
                             value = if (overview != null) numFmt.format(overview.repoStars) else "—",
-                            label = "Stars",
+                            label = "Yıldız",
                             accent = accent,
                             modifier = Modifier.weight(1f)
                         )
@@ -3594,7 +3594,7 @@ private fun UpdatesSettingsContent(
                             .clickable(onClick = onCheckNow),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Check for APK Update", color = onAccent, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                        Text("APK güncellemesini denetle", color = onAccent, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -3602,18 +3602,18 @@ private fun UpdatesSettingsContent(
 
         // 2. Update Preferences
         item {
-            SettingsSectionLabel("UPDATE CHANNEL")
+            SettingsSectionLabel("GÜNCELLEME KANALI")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    SettingsToggleRow("Automatic check", "Check GitHub releases automatically on launch", sys.automaticUpdateCheck, accent) { v ->
+                    SettingsToggleRow("Otomatik denetim", "Açılışta GitHub sürümlerini denetle", sys.automaticUpdateCheck, accent) { v ->
                         onUpdate { it.copy(systemAndBackup = it.systemAndBackup.copy(automaticUpdateCheck = v)) }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Nightly updates", "Include pre-release and beta builds", sys.nightlyUpdates, accent) { v ->
+                    SettingsToggleRow("Gecelik sürümler", "Ön sürüm ve beta derlemelerini dahil et", sys.nightlyUpdates, accent) { v ->
                         onUpdate { it.copy(systemAndBackup = it.systemAndBackup.copy(nightlyUpdates = v)) }
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Update notifications", "Notify when a new Kizaku APK is published", sys.updateNotificationsEnabled, accent) { v ->
+                    SettingsToggleRow("Güncelleme bildirimleri", "Yeni DreamTV APK'sı yayınlanınca haber ver", sys.updateNotificationsEnabled, accent) { v ->
                         onUpdate { it.copy(systemAndBackup = it.systemAndBackup.copy(updateNotificationsEnabled = v)) }
                     }
                 }
@@ -3634,7 +3634,7 @@ private fun UpdatesSettingsContent(
 
         // 4. Structured Changelog (Added / Fixed / Changed + per-release downloads)
         if (overview != null && overview.releases.isNotEmpty()) {
-            item { SettingsSectionLabel("CHANGELOG (ADDED & FIXED)") }
+            item { SettingsSectionLabel("DEĞİŞİKLİK GÜNLÜĞÜ") }
             items(overview.releases.take(6), key = { it.tagName }) { rel ->
                 AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3663,13 +3663,13 @@ private fun UpdatesSettingsContent(
                         }
 
                         if (rel.addedNotes.isNotEmpty()) {
-                            ChangelogGroup(label = "ADDED", badgeColor = Color(0xFF22C55E), lines = rel.addedNotes)
+                            ChangelogGroup(label = "EKLENDİ", badgeColor = Color(0xFF22C55E), lines = rel.addedNotes)
                         }
                         if (rel.fixedNotes.isNotEmpty()) {
-                            ChangelogGroup(label = "FIXED", badgeColor = Color(0xFF38BDF8), lines = rel.fixedNotes)
+                            ChangelogGroup(label = "DÜZELTİLDİ", badgeColor = Color(0xFF38BDF8), lines = rel.fixedNotes)
                         }
                         if (rel.changedNotes.isNotEmpty()) {
-                            ChangelogGroup(label = "CHANGED", badgeColor = Color(0xFFF59E0B), lines = rel.changedNotes)
+                            ChangelogGroup(label = "DEĞİŞTİ", badgeColor = Color(0xFFF59E0B), lines = rel.changedNotes)
                         }
                         if (rel.addedNotes.isEmpty() && rel.fixedNotes.isEmpty() && rel.changedNotes.isEmpty() && rel.rawBody.isNotBlank()) {
                             Text(
@@ -3686,7 +3686,7 @@ private fun UpdatesSettingsContent(
 
         // 5. Recent GitHub Commits
         if (overview != null && overview.commits.isNotEmpty()) {
-            item { SettingsSectionLabel("RECENT COMMITS (darknesslord19/Dreamtv)") }
+            item { SettingsSectionLabel("SON İŞLEMELER (darknesslord19/Dreamtv)") }
             item {
                 AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                     Column {
@@ -3739,7 +3739,7 @@ private fun UpdatesSettingsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "Updates & Commits", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Güncellemeler ve Değişiklikler", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @Composable
@@ -3801,11 +3801,11 @@ private fun SystemDiagnosticsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            SettingsSectionLabel("DIAGNOSTICS")
+            SettingsSectionLabel("TANILAMA")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 SettingsToggleRow(
-                    title = "Keep local logs",
-                    subtitle = "Save diagnostic logs on this device to help debug stream failures",
+                    title = "Yerel günlük tut",
+                    subtitle = "Yayın hatalarını incelemek için günlükleri cihaza kaydet",
                     checked = sys.keepLocalLogs,
                     accent = accent,
                     onCheckedChange = { v -> onUpdate { it.copy(systemAndBackup = it.systemAndBackup.copy(keepLocalLogs = v)) } }
@@ -3814,7 +3814,7 @@ private fun SystemDiagnosticsContent(
         }
     }
 
-    AnisuFrostedTopBar(title = "System", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Sistem", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @Composable
@@ -3835,12 +3835,12 @@ private fun BackupSettingsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            SettingsSectionLabel("DATA & CACHE")
+            SettingsSectionLabel("VERİ VE ÖNBELLEK")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SettingsToggleRow(
-                        title = "Auto backup",
-                        subtitle = "Last backup: ${sys.lastBackupLabel}",
+                        title = "Otomatik yedek",
+                        subtitle = "Son yedek: ${sys.lastBackupLabel}",
                         checked = sys.autoBackupEnabled,
                         accent = accent,
                         onCheckedChange = { v -> onUpdate { it.copy(systemAndBackup = it.systemAndBackup.copy(autoBackupEnabled = v)) } },
@@ -3856,7 +3856,7 @@ private fun BackupSettingsContent(
                                 .clickable(onClick = onCreateBackup),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("Create backup", color = onAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Yedek oluştur", color = onAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                         Box(
                             modifier = Modifier
@@ -3867,7 +3867,7 @@ private fun BackupSettingsContent(
                                 .clickable(onClick = onRestoreBackup),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("Restore", color = KestrelTheme.colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Geri yükle", color = KestrelTheme.colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
                     }
                     Box(
@@ -3879,14 +3879,14 @@ private fun BackupSettingsContent(
                             .clickable(onClick = onClearCache),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Clear image & details cache", color = Color(0xFFF43F5E), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Resim ve ayrıntı önbelleğini temizle", color = Color(0xFFF43F5E), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                 }
             }
         }
     }
 
-    AnisuFrostedTopBar(title = "Backup", onBack = onBack, blurSettings = settings.frostedBlur)
+    AnisuFrostedTopBar(title = "Yedekle", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @Composable
@@ -4076,14 +4076,14 @@ private fun SwatchCircle(
 
 private val PlayerOrientationMode.displayName: String
     get() = when (this) {
-        PlayerOrientationMode.LANDSCAPE -> "Landscape"
-        PlayerOrientationMode.AUTO -> "Auto rotate"
+        PlayerOrientationMode.LANDSCAPE -> "Yatay"
+        PlayerOrientationMode.AUTO -> "Otomatik döndür"
     }
 
 private val PlaybackStartMode.displayName: String
     get() = when (this) {
-        PlaybackStartMode.FIRST_FOUND -> "First found"
-        PlaybackStartMode.WAIT_FOR_MORE -> "Wait for more"
+        PlaybackStartMode.FIRST_FOUND -> "İlk bulunan"
+        PlaybackStartMode.WAIT_FOR_MORE -> "Daha fazlasını bekle"
     }
 
 
@@ -4147,7 +4147,7 @@ private fun AuraStremioAddonsPage(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Dismiss",
+                                    contentDescription = "Kapat",
                                     tint = KestrelTheme.colors.textSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -4166,7 +4166,7 @@ private fun AuraStremioAddonsPage(
                             .padding(vertical = 18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AddonOverviewStatColumn(addons.size.toString(), "Addons", Modifier.weight(1f))
+                        AddonOverviewStatColumn(addons.size.toString(), "Eklentiler", Modifier.weight(1f))
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
@@ -4180,13 +4180,13 @@ private fun AuraStremioAddonsPage(
                                 .height(32.dp)
                                 .background(KestrelTheme.colors.borderSubtle)
                         )
-                        AddonOverviewStatColumn(typeCount.toString(), "Types", Modifier.weight(1f))
+                        AddonOverviewStatColumn(typeCount.toString(), "Türler", Modifier.weight(1f))
                     }
                 }
             }
 
             item(key = "aura_add_addon") {
-                SettingsSectionLabel("ADD STREMIO ADDON")
+                SettingsSectionLabel("STREMIO EKLENTİSİ EKLE")
                 AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -4241,7 +4241,7 @@ private fun AuraStremioAddonsPage(
                                 )
                             } else {
                                 Text(
-                                    text = "Install Addon",
+                                    text = "Eklentiyi Kur",
                                     color = if (canInstall) onAccent else KestrelTheme.colors.textMuted,
                                     fontSize = 14.5.sp,
                                     fontWeight = FontWeight.Bold
@@ -4253,14 +4253,14 @@ private fun AuraStremioAddonsPage(
             }
 
             item(key = "aura_installed_addons_label") {
-                SettingsSectionLabel("INSTALLED ADDONS")
+                SettingsSectionLabel("KURULU EKLENTİLER")
             }
 
             if (addons.isEmpty()) {
                 item(key = "aura_addons_empty") {
                     AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "No Stremio addons installed yet. Paste an addon manifest URL above or install one from Browse Repository.",
+                            text = "Kurulu Stremio eklentisi yok. Yukarıya manifest adresi yapıştır veya Depolara Gözat'tan kur.",
                             color = KestrelTheme.colors.textSecondary,
                             fontSize = 13.5.sp,
                             lineHeight = 19.sp,
@@ -4334,7 +4334,7 @@ private fun AuraStremioAddonsPage(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "Version ${formatStremioAddonVersion(addon.version)}",
+                                        text = "Sürüm ${formatStremioAddonVersion(addon.version)}",
                                         color = KestrelTheme.colors.textSecondary,
                                         fontSize = 12.5.sp
                                     )
@@ -4364,7 +4364,7 @@ private fun AuraStremioAddonsPage(
                                     } else {
                                         Icon(
                                             imageVector = Icons.Outlined.Refresh,
-                                            contentDescription = "Refresh addon",
+                                            contentDescription = "Eklentiyi yenile",
                                             tint = accent
                                         )
                                     }
@@ -4382,7 +4382,7 @@ private fun AuraStremioAddonsPage(
                                     } else {
                                         Icon(
                                             imageVector = Icons.Outlined.Settings,
-                                            contentDescription = "Addon settings",
+                                            contentDescription = "Eklenti ayarları",
                                             tint = KestrelTheme.colors.textPrimary
                                         )
                                     }
@@ -4390,7 +4390,7 @@ private fun AuraStremioAddonsPage(
                                 IconButton(onClick = { pendingDeleteAddon = addon }) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Remove addon",
+                                        contentDescription = "Eklentiyi kaldır",
                                         tint = Color(0xFFFB7185)
                                     )
                                 }
@@ -4405,7 +4405,7 @@ private fun AuraStremioAddonsPage(
                                 AddonMetaChip(if (addon.isEnabled) "Active" else "Disabled")
                                 AddonMetaChip("v${formatStremioAddonVersion(addon.version)}")
                                 if (addon.id in state.configurablePluginIds || addon.repoType == RepoType.STREMIO) {
-                                    AddonMetaChip("Configurable")
+                                    AddonMetaChip("Ayarlanabilir")
                                 }
                                 addon.tvTypes.take(3).forEach { tag ->
                                     AddonMetaChip(tag)
@@ -4429,7 +4429,7 @@ private fun AuraStremioAddonsPage(
         }
 
         AnisuFrostedTopBar(
-            title = "Stremio Addons",
+            title = "Stremio Eklentileri",
             onBack = onBack,
             blurSettings = settings.frostedBlur
         )
@@ -4440,7 +4440,7 @@ private fun AuraStremioAddonsPage(
         if (liveInfoAddon != null) {
             AuraPluginInfoOverlay(
                 info = liveInfoAddon.toAuraPluginInfo(
-                    repoName = state.repoNameById[liveInfoAddon.repoId] ?: "Stremio Catalog"
+                    repoName = state.repoNameById[liveInfoAddon.repoId] ?: "Stremio Kataloğu"
                 ),
                 isBusy = liveInfoAddon.repoId in state.actions.refreshingRepoIds,
                 isInstalled = true,
@@ -4462,8 +4462,8 @@ private fun AuraStremioAddonsPage(
 
         pendingDeleteAddon?.let { target ->
             KestrelDeleteConfirmDialog(
-                title = "Delete addon?",
-                message = "Are you sure you want to delete ${target.displayName}?",
+                title = "Eklenti silinsin mi?",
+                message = "${target.displayName} silinsin mi?",
                 onConfirm = {
                     pendingDeleteAddon = null
                     onDeleteAddon(target.repoId)
