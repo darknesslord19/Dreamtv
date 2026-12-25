@@ -236,7 +236,7 @@ private fun CraftHubRoot(
             .navigationBarsPadding()
     ) {
         AnisuFrostedTopBar(
-            title = "Kizaku Craft & Engine",
+            title = "DreamTV Craft & Engine",
             subtitle = "Atmosphere, Dock Tabs, Live Detail Studio, HUD, Proxy & Vault",
             onBack = onBack,
             blurSettings = settings.frostedBlur
@@ -376,7 +376,7 @@ private fun CraftHubRoot(
                             if (atelier.guildProfile.userRole.isNotBlank()) 1 else 0
                         AtelierNavigationRow(
                             icon = Icons.Rounded.Groups,
-                            title = "Kizaku Circle & Badges",
+                            title = "DreamTV Circle & Badges",
                             subtitle = "User sigil badges, linked tracker chips, Community Recommendations, standings & discussion options",
                             accent = accent,
                             badgeText = "$badgeCount Badges",

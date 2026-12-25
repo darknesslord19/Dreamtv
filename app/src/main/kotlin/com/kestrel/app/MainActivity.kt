@@ -276,6 +276,7 @@ class MainActivity : com.hikari.app.MainActivity() {
                                     }
                                 )
                             } else if (
+                                KIZAKU_TELEGRAM_URL.isNotBlank() &&
                                 startupReady &&
                                 !telegramDismissedThisSession &&
                                 !telegramDontShow &&

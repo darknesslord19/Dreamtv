@@ -273,7 +273,7 @@ fun GuildHallAtelierPage(
             .navigationBarsPadding()
     ) {
         AnisuFrostedTopBar(
-            title = "Kizaku Community",
+            title = "DreamTV Community",
             subtitle = "Badges, Badge Shop, Recommendations, Standings & Community Options",
             onBack = onBack,
             blurSettings = settings.frostedBlur
@@ -1068,7 +1068,7 @@ fun GuildHallAtelierPage(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "Curated by Kizaku members · Upvote or share your own pick",
+                                        text = "Curated by DreamTV members · Upvote or share your own pick",
                                         color = Color.White.copy(alpha = 0.60f),
                                         fontSize = 11.5.sp
                                     )
@@ -1285,7 +1285,7 @@ fun GuildHallAtelierPage(
                                 val selfEntry = GuildMemberEntry(
                                     id = "self",
                                     handle = profileDisplayName,
-                                    title = "You · Kizaku Member",
+                                    title = "You · DreamTV Member",
                                     roleId = guild.userRole,
                                     badgeIds = guild.equippedBadgeIds,
                                     anilistHandle = guild.linkedAnilistHandle,
@@ -1506,7 +1506,7 @@ fun GuildHallAtelierPage(
                                 AtelierToggleRow(
                                     icon = Icons.Rounded.Verified,
                                     title = "Show Community Recommendations Shelf",
-                                    subtitle = "Display curated community picks on Home and inside Kizaku Circle",
+                                    subtitle = "Display curated community picks on Home and inside DreamTV Circle",
                                     checked = community.showCirclePicks,
                                     accent = accent,
                                     onCheckedChange = { enabled ->
@@ -2534,7 +2534,7 @@ private fun SubmitCirclePickDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Recommend to Kizaku Community", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Recommend to DreamTV Community", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(
                 text = "Posting as $authorHandle · Awards +25 Watching Points",
                 color = accent,

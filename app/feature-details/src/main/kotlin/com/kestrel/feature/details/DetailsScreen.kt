@@ -202,7 +202,7 @@ fun DetailsScreen(
                     KizakuDetailSkeleton()
                     GlassCircleButton(
                         icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "Geri",
                         onClick = onBack,
                         diameter = 42.dp,
                         modifier = Modifier
@@ -217,7 +217,7 @@ fun DetailsScreen(
                 Box(modifier = Modifier.fillMaxSize()) {
                     EmptyStateView(
                         icon = Icons.Outlined.ErrorOutline,
-                        title = "Could not load details",
+                        title = "Ayrıntılar yüklenemedi",
                         description = state.errorMessage ?: "Provider returned no metadata.",
                         actionLabel = "Retry",
                         onAction = viewModel::load,
@@ -225,7 +225,7 @@ fun DetailsScreen(
                     )
                     GlassCircleButton(
                         icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "Geri",
                         onClick = onBack,
                         diameter = 42.dp,
                         modifier = Modifier
@@ -550,7 +550,7 @@ fun DetailsScreen(
                             item(key = "modern_trailers") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
-                                        text = "Trailers & Extras",
+                                        text = "Fragmanlar ve Ekstralar",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White,
@@ -576,7 +576,7 @@ fun DetailsScreen(
                             item(key = "modern_cast") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
-                                        text = "Cast & Crew",
+                                        text = "Oyuncular ve Ekip",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White,
@@ -602,7 +602,7 @@ fun DetailsScreen(
                             item(key = "modern_recommendations") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
-                                        text = "More Like This",
+                                        text = "Benzerleri",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White,
@@ -673,7 +673,7 @@ fun DetailsScreen(
                                 ) {
                                     GlassCircleButton(
                                         icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = "Back",
+                                        contentDescription = "Geri",
                                         onClick = onBack,
                                         diameter = 40.dp
                                     )
@@ -702,7 +702,7 @@ fun DetailsScreen(
                                                 .padding(horizontal = 14.dp, vertical = 6.dp)
                                         ) {
                                             Text(
-                                                text = "Play",
+                                                text = "Oynat",
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.Black
@@ -711,7 +711,7 @@ fun DetailsScreen(
                                     }
                                     GlassCircleButton(
                                         icon = if (isFavorite) Icons.Outlined.Check else Icons.Outlined.Add,
-                                        contentDescription = "Watchlist",
+                                        contentDescription = "İzleme Listesi",
                                         onClick = viewModel::toggleFavorite,
                                         tint = if (isFavorite) Color(0xFF34D399) else Color.White,
                                         diameter = 40.dp
@@ -730,7 +730,7 @@ fun DetailsScreen(
                                 ) {
                                     GlassCircleButton(
                                         icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = "Back",
+                                        contentDescription = "Geri",
                                         onClick = onBack,
                                         diameter = 42.dp
                                     )
@@ -859,7 +859,7 @@ fun DetailsScreen(
                             item(key = "cast") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
-                                        text = "Cast",
+                                        text = "Oyuncular",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.textPrimary,
@@ -884,7 +884,7 @@ fun DetailsScreen(
                             item(key = "trailers") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
-                                        text = "Trailers",
+                                        text = "Fragmanlar",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.textPrimary,
@@ -916,7 +916,7 @@ fun DetailsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "Seasons",
+                                            text = "Sezonlar",
                                             style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.textPrimary
@@ -993,7 +993,7 @@ fun DetailsScreen(
                             item(key = "recommendations") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
-                                        text = "More Like This",
+                                        text = "Benzerleri",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.textPrimary,
@@ -1050,7 +1050,7 @@ fun DetailsScreen(
                                 ) {
                                     GlassCircleButton(
                                         icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = "Back",
+                                        contentDescription = "Geri",
                                         onClick = onBack,
                                         diameter = 40.dp
                                     )
@@ -1069,7 +1069,7 @@ fun DetailsScreen(
                                     )
                                     GlassCircleButton(
                                         icon = if (isFavorite) Icons.Outlined.Check else Icons.Outlined.Add,
-                                        contentDescription = "Bookmark",
+                                        contentDescription = "Kaydet",
                                         onClick = viewModel::toggleFavorite,
                                         tint = if (isFavorite) colors.accentAmber else colors.textPrimary,
                                         diameter = 40.dp
@@ -1088,7 +1088,7 @@ fun DetailsScreen(
                                 ) {
                                     GlassCircleButton(
                                         icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = "Back",
+                                        contentDescription = "Geri",
                                         onClick = onBack,
                                         diameter = 42.dp
                                     )
@@ -1217,7 +1217,7 @@ fun DetailsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Where to search servers",
+                        text = "Sunucular nerede aransın",
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.textPrimary
                     )
@@ -1234,7 +1234,7 @@ fun DetailsScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "All Enabled Servers",
+                                text = "Tüm Etkin Sunucular",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary
                             )
@@ -1252,7 +1252,7 @@ fun DetailsScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "Only ${d.providerName}",
+                                text = "Yalnızca ${d.providerName}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary
                             )
@@ -1298,7 +1298,7 @@ fun DetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Icon(Icons.Outlined.Refresh, contentDescription = null, tint = colors.accentAmber)
-                            Text("Refresh metadata", color = colors.textPrimary)
+                            Text("Bilgileri yenile", color = colors.textPrimary)
                         }
                     }
                     KestrelCard(
@@ -1319,7 +1319,7 @@ fun DetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = colors.accentAmber)
-                            Text("Select stream source", color = colors.textPrimary)
+                            Text("Yayın kaynağı seç", color = colors.textPrimary)
                         }
                     }
                     KestrelCard(
@@ -1711,7 +1711,7 @@ private fun ModernHubEpisodeRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.PlayArrow,
-                    contentDescription = "Play",
+                    contentDescription = "Oynat",
                     tint = Color.White,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1752,7 +1752,7 @@ private fun ModernHubEpisodeRow(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Download,
-                contentDescription = "Download Episode",
+                contentDescription = "Bölümü İndir",
                 tint = Color.White,
                 modifier = Modifier.size(18.dp)
             )
@@ -1939,7 +1939,7 @@ private fun CinematicHeroSection(
             if (details.episodes.isNotEmpty() || isWatched) {
                 GlassCircleButton(
                     icon = Icons.Outlined.CheckCircleOutline,
-                    contentDescription = "Mark Watched",
+                    contentDescription = "İzlendi İşaretle",
                     onClick = onToggleWatched,
                     tint = if (isWatched) colors.accentAmber else Color.White,
                     diameter = 50.dp
@@ -1964,7 +1964,7 @@ private fun CinematicHeroSection(
 
             GlassCircleButton(
                 icon = Icons.Outlined.MoreVert,
-                contentDescription = "More Actions",
+                contentDescription = "Diğer İşlemler",
                 onClick = onMore,
                 tint = Color.White,
                 diameter = 50.dp
@@ -2271,7 +2271,7 @@ private fun LandscapeEpisodeCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Download,
-                        contentDescription = "Download Episode",
+                        contentDescription = "Bölümü İndir",
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
@@ -2359,7 +2359,7 @@ private fun CompactEpisodeRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.PlayArrow,
-                    contentDescription = "Play Episode",
+                    contentDescription = "Bölümü Oynat",
                     tint = colors.accentAmber
                 )
             }
@@ -2402,7 +2402,7 @@ private fun CompactEpisodeRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Download,
-                    contentDescription = "Download Episode",
+                    contentDescription = "Bölümü İndir",
                     tint = colors.textPrimary,
                     modifier = Modifier.size(17.dp)
                 )
@@ -2434,7 +2434,7 @@ private fun ShowDetailsTable(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "Show Details",
+            text = "Ayrıntıları Göster",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary
@@ -2544,7 +2544,7 @@ private fun SourcePickerSheet(
                 }
                 GlassCircleButton(
                     icon = Icons.Outlined.Refresh,
-                    contentDescription = "Refresh servers",
+                    contentDescription = "Sunucuları yenile",
                     onClick = onRefresh,
                     diameter = 38.dp
                 )
@@ -2559,7 +2559,7 @@ private fun SourcePickerSheet(
                 ) {
                     item(key = "filter_all") {
                         GlassChip(
-                            text = "All (${streams.size})",
+                            text = "Tümü (${streams.size})",
                             selected = selectedProviderId == null,
                             onClick = { onSelectFilter(null) }
                         )
@@ -2628,7 +2628,7 @@ private fun SourcePickerSheet(
                             )
                         }
                         KestrelPrimaryButton(
-                            text = "Retry Server Search",
+                            text = "Sunucuları Tekrar Ara",
                             onClick = onRefresh
                         )
                     }
@@ -2684,7 +2684,7 @@ private fun SourcePickerSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Download,
-                                contentDescription = "Download from this server",
+                                contentDescription = "Bu sunucudan indir",
                                 tint = colors.accent,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -2714,7 +2714,7 @@ private fun SourcePickerSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Fetching...",
+                                text = "Getiriliyor...",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.accentTeal
                             )
@@ -2825,7 +2825,7 @@ private fun HighSpeedDownloadSheet(
             item(key = "dl_quality_row") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "1. Select Quality",
+                        text = "1. Kalite Seç",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = colors.textSecondary
@@ -2833,7 +2833,7 @@ private fun HighSpeedDownloadSheet(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item(key = "q_all") {
                             GlassChip(
-                                text = "All Quality",
+                                text = "Tüm Kaliteler",
                                 selected = selectedQuality == null,
                                 onClick = { selectedQuality = null }
                             )
@@ -2855,7 +2855,7 @@ private fun HighSpeedDownloadSheet(
             item(key = "dl_language_row") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "2. Select Language / Audio",
+                        text = "2. Dil / Ses Seç",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = colors.textSecondary
@@ -2863,7 +2863,7 @@ private fun HighSpeedDownloadSheet(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item(key = "l_all") {
                             GlassChip(
-                                text = "All Languages",
+                                text = "Tüm Diller",
                                 selected = selectedLanguage == null,
                                 onClick = { selectedLanguage = null }
                             )
@@ -2885,7 +2885,7 @@ private fun HighSpeedDownloadSheet(
             item(key = "dl_provider_row") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "3. Choose Download Server",
+                        text = "3. İndirme Sunucusu Seç",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = colors.textSecondary
@@ -2893,7 +2893,7 @@ private fun HighSpeedDownloadSheet(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item(key = "p_all") {
                             GlassChip(
-                                text = "All Servers (${streams.size})",
+                                text = "Tüm Sunucular (${streams.size})",
                                 selected = selectedProviderId == null,
                                 onClick = { selectedProviderId = null }
                             )
@@ -2960,7 +2960,7 @@ private fun HighSpeedDownloadSheet(
                         )
                         if (streams.isEmpty()) {
                             KestrelPrimaryButton(
-                                text = "Retry Server Search",
+                                text = "Sunucuları Tekrar Ara",
                                 onClick = onRefresh
                             )
                         }
@@ -3012,7 +3012,7 @@ private fun HighSpeedDownloadSheet(
                             SourceBadge(label = source.format.name)
                         }
                         Text(
-                            text = "Provider: ${source.providerName}",
+                            text = "Kaynak: ${source.providerName}",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary,
                             maxLines = 1,
@@ -3036,7 +3036,7 @@ private fun HighSpeedDownloadSheet(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Download",
+                            text = "İndir",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = colors.onAccent

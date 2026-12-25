@@ -293,7 +293,7 @@ fun TvSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "KIZAKU TV",
+                                text = "DREAMTV TV",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.2.sp,
@@ -393,7 +393,7 @@ fun TvSettingsScreen(
                                 item(key = "tv_profile_card") {
                                     TvSettingActionRow(
                                         title = activeProfile?.name ?: "Guest",
-                                        subtitle = "Local Kizaku profile • Switch, create, or edit profiles",
+                                        subtitle = "Local DreamTV profile • Switch, create, or edit profiles",
                                         trailingText = "Switch >",
                                         rowBg = rowBg,
                                         onClick = onSwitchProfile
@@ -402,7 +402,7 @@ fun TvSettingsScreen(
                                 item(key = "tv_profile_startup") {
                                     TvSettingToggleRow(
                                         title = "Show \"Who's watching?\" on Startup",
-                                        subtitle = "Open the Kizaku profile picker when launching TV mode",
+                                        subtitle = "Open the DreamTV profile picker when launching TV mode",
                                         checked = state.appCustomize.tvProfilePickerOnLaunch,
                                         rowBg = rowBg,
                                         onToggle = { enabled ->
@@ -751,7 +751,7 @@ fun TvSettingsScreen(
                                 item(key = "tv_universal_scraper_summary") {
                                     TvSettingActionRow(
                                         title = "Universal Scraper",
-                                        subtitle = "Scrape any website via link inside Kizaku without ads or redirects",
+                                        subtitle = "Scrape any website via link inside DreamTV without ads or redirects",
                                         trailingText = "Open >",
                                         rowBg = rowBg,
                                         onClick = { onOpenPhoneSubPage(SettingsDestination.UNIVERSAL_SCRAPER) }
@@ -1301,7 +1301,7 @@ fun TvSettingsScreen(
                             TvSettingsCategory.ABOUT -> {
                                 item(key = "tv_about_info") {
                                     TvSettingActionRow(
-                                        title = "Kizaku Media Client",
+                                        title = "DreamTV Media Client",
                                         subtitle = "Unified Android Phone & Android TV experience • Review startup disclaimer",
                                         trailingText = "Reset >",
                                         rowBg = rowBg,
@@ -1366,7 +1366,7 @@ fun TvSettingsScreen(
                                 item(key = "adv_smooth_scroll") {
                                     TvSettingToggleRow(
                                         title = "Smooth Focus Scrolling",
-                                        subtitle = "Use Kizaku's smooth focus scroll animation and positioning",
+                                        subtitle = "Use DreamTV's smooth focus scroll animation and positioning",
                                         checked = state.appCustomize.tvSmoothFocusScrolling,
                                         rowBg = rowBg,
                                         onToggle = viewModel::setTvSmoothFocusScrolling
@@ -1544,7 +1544,7 @@ fun TvSettingsScreen(
 
             TvSettingsModal.APP_FONT -> TvChoicePickerDialog(
                 title = "App Font",
-                subtitle = "Choose the typeface used across Kizaku TV",
+                subtitle = "Choose the typeface used across DreamTV TV",
                 options = TvAppFont.entries.map { TvPickerOption(it, it.displayName, it.subtitle) },
                 selectedValue = state.appAppearance.tvAppFont,
                 onSelect = viewModel::setTvAppFont,

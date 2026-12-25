@@ -125,7 +125,7 @@ fun KestrelHomeDrawerContent(
         DrawerSectionTitle("Library", sectionColor)
         DrawerNavItem(
             icon = Icons.Outlined.PlayCircleOutline,
-            label = "Continue watching",
+            label = "İzlemeye devam et",
             selected = false,
             accent = accent,
             onAccent = onAccent,
@@ -134,7 +134,7 @@ fun KestrelHomeDrawerContent(
         ) { onOpenLibraryDestination(DrawerLibraryDestination.CONTINUE_WATCHING) }
         DrawerNavItem(
             icon = Icons.Outlined.StarOutline,
-            label = "Watchlist",
+            label = "İzleme Listesi",
             selected = false,
             accent = accent,
             onAccent = onAccent,
@@ -143,7 +143,7 @@ fun KestrelHomeDrawerContent(
         ) { onOpenLibraryDestination(DrawerLibraryDestination.WATCHLIST) }
         DrawerNavItem(
             icon = Icons.Outlined.History,
-            label = "History",
+            label = "Geçmiş",
             selected = false,
             accent = accent,
             onAccent = onAccent,
@@ -152,7 +152,7 @@ fun KestrelHomeDrawerContent(
         ) { onOpenLibraryDestination(DrawerLibraryDestination.HISTORY) }
         DrawerNavItem(
             icon = Icons.Outlined.DownloadForOffline,
-            label = "Downloads",
+            label = "İndirilenler",
             selected = false,
             accent = accent,
             onAccent = onAccent,
@@ -168,7 +168,7 @@ fun KestrelHomeDrawerContent(
         DrawerSectionTitle("Discover", sectionColor)
         DrawerNavItem(
             icon = Icons.Outlined.Movie,
-            label = "Movies",
+            label = "Filmler",
             selected = selectedCategory == DiscoverCategory.MOVIES,
             accent = accent,
             onAccent = onAccent,
@@ -181,7 +181,7 @@ fun KestrelHomeDrawerContent(
         }
         DrawerNavItem(
             icon = Icons.Outlined.Tv,
-            label = "TV shows",
+            label = "Diziler",
             selected = selectedCategory == DiscoverCategory.TV_SHOWS,
             accent = accent,
             onAccent = onAccent,
@@ -207,7 +207,7 @@ fun KestrelHomeDrawerContent(
         }
         DrawerNavItem(
             icon = Icons.Outlined.Bolt,
-            label = "For you",
+            label = "Sana özel",
             selected = selectedCategory == DiscoverCategory.FOR_YOU,
             accent = accent,
             onAccent = onAccent,
@@ -227,7 +227,7 @@ fun KestrelHomeDrawerContent(
         DrawerSectionTitle("General", sectionColor)
         DrawerNavItem(
             icon = Icons.Outlined.PersonOutline,
-            label = "Profile",
+            label = "Profil",
             selected = false,
             accent = accent,
             onAccent = onAccent,
@@ -237,7 +237,7 @@ fun KestrelHomeDrawerContent(
         )
         DrawerNavItem(
             icon = Icons.Outlined.Settings,
-            label = "Settings",
+            label = "Ayarlar",
             selected = false,
             accent = accent,
             onAccent = onAccent,
@@ -254,7 +254,7 @@ fun KestrelHomeDrawerContent(
         DrawerSectionTitle("Help", sectionColor)
         DrawerNavItem(
             icon = Icons.AutoMirrored.Outlined.HelpOutline,
-            label = "Help",
+            label = "Yardım",
             selected = false,
             accent = accent,
             onAccent = onAccent,
@@ -264,7 +264,7 @@ fun KestrelHomeDrawerContent(
         )
         DrawerNavItem(
             icon = Icons.Outlined.Language,
-            label = "Official site",
+            label = "Resmi site",
             selected = false,
             accent = accent,
             onAccent = onAccent,

@@ -163,7 +163,7 @@ fun UniversalScraperPage(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = "Scrape any site inside Kizaku with ads and redirects stripped",
+                                        text = "Scrape any site inside DreamTV with ads and redirects stripped",
                                         color = style.textSecondary,
                                         fontSize = 12.sp,
                                         maxLines = 2,

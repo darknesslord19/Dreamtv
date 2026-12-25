@@ -727,7 +727,7 @@ fun KestrelAnisuShellHost(
                     showingDrawer = false
                     runCatching {
                         context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mdzisan01898-art/KizaKu"))
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/darknesslord19/Dreamtv"))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     }.onFailure {
@@ -740,7 +740,7 @@ fun KestrelAnisuShellHost(
                     val communityUrl = broadcast?.discordUrl?.takeIf {
                         it.startsWith("http", ignoreCase = true) && !it.contains("your_discord_invite")
                     } ?: broadcast?.telegramUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
-                        ?: "https://t.me/KiazkuOfficials"
+                        ?: "https://github.com/darknesslord19/Dreamtv"
                     runCatching {
                         context.startActivity(
                             Intent(Intent.ACTION_VIEW, Uri.parse(communityUrl))
@@ -790,7 +790,7 @@ fun KestrelAnisuShellHost(
         if (showDrawerHelpDialog) {
             AlertDialog(
                 onDismissRequest = { showDrawerHelpDialog = false },
-                title = { Text("Kizaku Help") },
+                title = { Text("DreamTV Yardım") },
                 text = {
                     Text(
                         "• Tap Movies, TV shows, Anime, For you, or any Genre in the drawer to load live catalogs from Stremio TMDB, Anime Kitsu & your Personal TMDB API key directly on Home.\n" +
@@ -800,7 +800,7 @@ fun KestrelAnisuShellHost(
                 },
                 confirmButton = {
                     TextButton(onClick = { showDrawerHelpDialog = false }) {
-                        Text("Got it")
+                        Text("Anladım")
                     }
                 }
             )
@@ -888,7 +888,7 @@ private fun AuraNotificationsOverlay(
 
         Column(modifier = Modifier.fillMaxSize()) {
             AnisuFrostedTopBar(
-                title = "Notifications",
+                title = "Bildirimler",
                 onBack = onBack,
                 blurSettings = settings.frostedBlur,
                 trailing = {
@@ -906,12 +906,12 @@ private fun AuraNotificationsOverlay(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteSweep,
-                                    contentDescription = "Clear notifications",
+                                    contentDescription = "Bildirimleri temizle",
                                     tint = KestrelTheme.colors.textPrimary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Clear",
+                                    text = "Temizle",
                                     color = KestrelTheme.colors.textPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -957,7 +957,7 @@ private fun AuraNotificationsOverlay(
                             }
 
                             Text(
-                                text = "Notifications are off",
+                                text = "Bildirimler kapalı",
                                 color = KestrelTheme.colors.textPrimary,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
@@ -965,7 +965,7 @@ private fun AuraNotificationsOverlay(
                             )
 
                             Text(
-                                text = "Enable notifications so we can alert you when new episodes release for titles you follow.",
+                                text = "Takip ettiklerinin yeni bölümleri çıkınca haber verebilmemiz için bildirimleri aç.",
                                 color = KestrelTheme.colors.textSecondary,
                                 fontSize = 14.sp,
                                 lineHeight = 20.sp,
@@ -998,7 +998,7 @@ private fun AuraNotificationsOverlay(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = "Enable Notifications",
+                                        text = "Bildirimleri Aç",
                                         color = onAccent,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold
@@ -1034,13 +1034,13 @@ private fun AuraNotificationsOverlay(
                             )
                         }
                         Text(
-                            text = "No notifications yet",
+                            text = "Henüz bildirim yok",
                             color = KestrelTheme.colors.textPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Tap Notify on any show or anime and new episode alerts will appear here.",
+                            text = "Bir dizi veya animede Bildir'e dokun, yeni bölüm uyarıları burada görünsün.",
                             color = KestrelTheme.colors.textSecondary,
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
@@ -1259,12 +1259,12 @@ private fun AuraReaderHubScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Extension,
-                                contentDescription = "Manage Extensions",
+                                contentDescription = "Eklentileri Yönet",
                                 tint = syncedReaderColors.accent,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Manage",
+                                text = "Yönet",
                                 color = sourcesTextColor,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold

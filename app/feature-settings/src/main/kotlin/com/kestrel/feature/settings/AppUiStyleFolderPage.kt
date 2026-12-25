@@ -286,7 +286,7 @@ fun AppUiStyleFolderPage(
                                 }
                                 Box(modifier = bgModifier) {
                                     Text(
-                                        text = "KizaKu Anime4K • 24-Color Subtitles",
+                                        text = "DreamTV Anime4K • 24-Color Subtitles",
                                         style = TextStyle(
                                             color = textColor,
                                             fontSize = 14.5.sp,

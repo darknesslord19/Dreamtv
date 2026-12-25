@@ -101,7 +101,7 @@ fun UpscaleControlSheetContent(
                         )
                         Column {
                             Text(
-                                text = "Picture & Kizaku 4K",
+                                text = "Picture & DreamTV 4K",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = inkPrimary
@@ -401,7 +401,7 @@ fun UpscaleControlSheetContent(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = "Kizaku 4K Engine",
+                            text = "DreamTV 4K Engine",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = inkPrimary
@@ -476,7 +476,7 @@ fun UpscaleControlSheetContent(
                 )
                 if (settings.stylizeLook.replacesRestorePass) {
                     Text(
-                        text = "Used instead of the Kizaku 4K restore pass, so the picture is not sharpened twice.",
+                        text = "Used instead of the DreamTV 4K restore pass, so the picture is not sharpened twice.",
                         style = MaterialTheme.typography.bodySmall,
                         color = accent.copy(alpha = 0.88f)
                     )

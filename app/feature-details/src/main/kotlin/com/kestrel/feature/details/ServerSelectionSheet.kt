@@ -288,7 +288,7 @@ internal fun ServerSelectionSheet(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "Close",
+                    contentDescription = "Kapat",
                     tint = TextSecondary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -342,7 +342,7 @@ internal fun ServerSelectionSheet(
                             )
                             Icon(
                                 imageVector = if (providerMenuExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                                contentDescription = "Select provider",
+                                contentDescription = "Kaynak seç",
                                 tint = TextSecondary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -378,7 +378,7 @@ internal fun ServerSelectionSheet(
                                                 Spacer(modifier = Modifier.size(16.dp))
                                             }
                                             Text(
-                                                text = "All Providers",
+                                                text = "Tüm Kaynaklar",
                                                 color = TextPrimary,
                                                 fontSize = 14.sp,
                                                 fontWeight = if (selectedProviderId == null) FontWeight.SemiBold else FontWeight.Normal
@@ -495,7 +495,7 @@ internal fun ServerSelectionSheet(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "Smart search",
+                            text = "Akıllı arama",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (canUseSmartSearch) TextPrimary else TextSecondary
@@ -529,7 +529,7 @@ internal fun ServerSelectionSheet(
             if (!canUseSmartSearch || !queryOptions.smartSearch) {
                 item(key = "direct_search_query") {
                     SearchQueryInputBox(
-                        label = "Search query",
+                        label = "Arama metni",
                         value = draftQuery,
                         placeholder = title.ifBlank { "Enter search query..." },
                         onValueChange = { draftQuery = it },
@@ -562,7 +562,7 @@ internal fun ServerSelectionSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "SEARCH SETTINGS",
+                                text = "ARAMA AYARLARI",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.8.sp,
@@ -602,7 +602,7 @@ internal fun ServerSelectionSheet(
                             HorizontalDivider(color = BorderSubtle, thickness = 1.dp)
 
                             SettingToggleRow(
-                                title = "Search across providers",
+                                title = "Tüm kaynaklarda ara",
                                 subtitle = "Query all active providers instead of only the selected one",
                                 checked = queryOptions.searchAcrossProviders,
                                 onCheckedChange = { across ->
@@ -619,7 +619,7 @@ internal fun ServerSelectionSheet(
                             )
 
                             SearchQueryInputBox(
-                                label = "Search query",
+                                label = "Arama metni",
                                 value = draftQuery,
                                 placeholder = "Override query (optional)",
                                 onValueChange = { draftQuery = it },
@@ -640,7 +640,7 @@ internal fun ServerSelectionSheet(
                             // Resolution Chips (`Any`, `2160p`, `1080p`, `720p`, `540p`, `480p`)
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "Resolution",
+                                    text = "Çözünürlük",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = TextPrimary
@@ -685,7 +685,7 @@ internal fun ServerSelectionSheet(
                             }
 
                             SettingToggleRow(
-                                title = "Best releases",
+                                title = "En iyi sürümler",
                                 subtitle = "Filter for provider-marked best releases",
                                 checked = queryOptions.bestReleases,
                                 onCheckedChange = { best ->
@@ -748,12 +748,12 @@ internal fun ServerSelectionSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Refresh",
+                                contentDescription = "Yenile",
                                 tint = if (isResolving) TextMuted else TextSecondary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = "Refresh",
+                                text = "Yenile",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = if (isResolving) TextMuted else TextSecondary
@@ -812,7 +812,7 @@ internal fun ServerSelectionSheet(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "No releases found",
+                                    text = "Sürüm bulunamadı",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = TextPrimary
@@ -875,7 +875,7 @@ internal fun ServerSelectionSheet(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Close",
+                    text = "Kapat",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimary
@@ -958,7 +958,7 @@ internal fun ServerSelectionSheet(
                 )
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "Dismiss",
+                    contentDescription = "Kapat",
                     tint = TextSecondary,
                     modifier = Modifier
                         .size(18.dp)
@@ -1192,7 +1192,7 @@ private fun AuthenticReleaseCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = "Copy link",
+                        contentDescription = "Bağlantıyı kopyala",
                         tint = TextSecondary,
                         modifier = Modifier.size(14.dp)
                     )
@@ -1305,7 +1305,7 @@ private fun SearchQueryInputBox(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Search,
-                    contentDescription = "Search",
+                    contentDescription = "Ara",
                     tint = IndigoPillText,
                     modifier = Modifier.size(15.dp)
                 )

@@ -223,7 +223,7 @@ fun MusicSettingsSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         EchoProviderOptionRow(
                             title = "YouTube Music (Default)",
-                            subtitle = "Built-in KizaKu music catalog & lyrics",
+                            subtitle = "Built-in DreamTV music catalog & lyrics",
                             iconUrl = null,
                             selected = selectedEchoProviderId == null,
                             accent = accent,
@@ -294,7 +294,7 @@ fun MusicSettingsSheet(
             item(key = "return_profile") {
                 QuickActionRow(
                     icon = Icons.Rounded.Person,
-                    title = "Return to KizaKu",
+                    title = "Return to DreamTV",
                     subtitle = "Exit Music and go back to app home",
                     accent = accent,
                     onClick = {

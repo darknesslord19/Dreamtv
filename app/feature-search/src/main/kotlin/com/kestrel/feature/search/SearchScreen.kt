@@ -259,7 +259,7 @@ fun SearchScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Clear",
+                                            contentDescription = "Temizle",
                                             tint = colors.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -271,7 +271,7 @@ fun SearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Mic,
-                                        contentDescription = "Voice search",
+                                        contentDescription = "Sesli arama",
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(19.dp)
                                     )
@@ -312,7 +312,7 @@ fun SearchScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Tune,
-                            contentDescription = "Provider filter",
+                            contentDescription = "Kaynak filtresi",
                             tint = if (filteredCount > 0) colors.accent else colors.textPrimary,
                             modifier = Modifier.size(21.dp)
                         )
@@ -356,7 +356,7 @@ fun SearchScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Scoped: $activeFilterNames",
+                            text = "Kapsam: $activeFilterNames",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.accent,
@@ -366,7 +366,7 @@ fun SearchScreen(
                         )
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear scope",
+                            contentDescription = "Kapsamı temizle",
                             tint = colors.accent,
                             modifier = Modifier
                                 .size(16.dp)
@@ -445,7 +445,7 @@ fun SearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = "Back to genres",
+                                        contentDescription = "Türlere dön",
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -472,7 +472,7 @@ fun SearchScreen(
                                 !state.genreError.isNullOrBlank() && state.genreItems.isEmpty() -> {
                                     EmptyStateView(
                                         icon = Icons.Outlined.ErrorOutline,
-                                        title = "Couldn't load ${activeGenre.name}",
+                                        title = "${activeGenre.name} yüklenemedi",
                                         description = state.genreError!!,
                                         actionLabel = "Retry",
                                         onAction = { viewModel.openGenre(activeGenre) },
@@ -482,8 +482,8 @@ fun SearchScreen(
                                 state.genreItems.isEmpty() -> {
                                     EmptyStateView(
                                         icon = Icons.Outlined.Search,
-                                        title = "No titles found",
-                                        description = "No titles matched ${activeGenre.name} in ${state.selectedCategory.displayName}.",
+                                        title = "İçerik bulunamadı",
+                                        description = "${state.selectedCategory.displayName} içinde ${activeGenre.name} için içerik yok.",
                                         modifier = Modifier.padding(bottom = navClearance)
                                     )
                                 }
@@ -594,7 +594,7 @@ fun SearchScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        text = "Recent",
+                                        text = "Son aramalar",
                                         fontSize = 11.sp,
                                         color = colors.textSecondary
                                     )
@@ -702,13 +702,13 @@ fun SearchScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "Recent searches",
+                                                text = "Son aramalar",
                                                 fontSize = 16.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = colors.textPrimary
                                             )
                                             Text(
-                                                text = "Clear",
+                                                text = "Temizle",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = colors.textSecondary,
@@ -736,7 +736,7 @@ fun SearchScreen(
                             item(key = "for_you_section") {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(
-                                        text = "For you",
+                                        text = "Sana özel",
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.textPrimary
@@ -781,8 +781,8 @@ fun SearchScreen(
                     state.activeProviderCount == 0 -> {
                         EmptyStateView(
                             icon = Icons.Outlined.Search,
-                            title = "No providers enabled",
-                            description = "Install and enable at least one plugin to search across your added repositories.",
+                            title = "Etkin kaynak yok",
+                            description = "Eklediğin depolarda arama yapmak için en az bir eklenti kurup etkinleştir.",
                             actionLabel = "Open Installs",
                             onAction = onOpenExtensions,
                             modifier = Modifier.padding(bottom = navClearance)
@@ -910,13 +910,13 @@ fun SearchScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Filter Search Providers",
+                            text = "Arama Kaynaklarını Filtrele",
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
                         Text(
-                            text = "Select 1 provider for strict isolation or multiple to compare",
+                            text = "Tek kaynakta aramak için 1, karşılaştırmak için birden fazla seç",
                             fontSize = 12.sp,
                             color = colors.textSecondary
                         )
@@ -937,7 +937,7 @@ fun SearchScreen(
 
                 if (state.providers.isEmpty()) {
                     Text(
-                        text = "No providers installed or enabled yet.",
+                        text = "Henüz kurulu veya etkin kaynak yok.",
                         color = colors.textSecondary,
                         fontSize = 13.5.sp,
                         modifier = Modifier.padding(vertical = 12.dp)
@@ -1018,7 +1018,7 @@ fun SearchScreen(
                         modifier = Modifier.size(17.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Apply Scope", fontWeight = FontWeight.Bold)
+                    Text("Uygula", fontWeight = FontWeight.Bold)
                 }
             }
         }

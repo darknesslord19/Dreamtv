@@ -1336,7 +1336,7 @@ private fun SettingsHubPage(
                         color = InkPrimary
                     )
                     Text(
-                        text = "Customize your Kizaku experience",
+                        text = "Customize your DreamTV experience",
                         fontSize = 13.sp,
                         color = InkSecondary
                     )
@@ -1579,7 +1579,7 @@ private fun SettingsHubPage(
                     position = GroupRowPosition.MIDDLE,
                     icon = Icons.Outlined.Language,
                     title = "Universal Scraper",
-                    subtitle = "Scrape any website via link inside Kizaku without ads or redirects",
+                    subtitle = "Scrape any website via link inside DreamTV without ads or redirects",
                     onClick = onOpenScraper
                 )
             }
@@ -1734,7 +1734,7 @@ private fun SettingsHubPage(
 
             item(key = "hub_version_footer", contentType = "settings_footer") {
                 Text(
-                    text = "Kizaku v${summary.currentVersionName} • ${summary.totalActiveExtensions} active extensions",
+                    text = "DreamTV v${summary.currentVersionName} • ${summary.totalActiveExtensions} active extensions",
                     fontSize = 12.sp,
                     color = InkMuted,
                     modifier = Modifier

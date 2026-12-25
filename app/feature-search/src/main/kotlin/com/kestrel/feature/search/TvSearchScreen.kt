@@ -431,7 +431,7 @@ private fun TvModernSearchScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                            contentDescription = "Menu",
+                            contentDescription = "Menü",
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
@@ -442,7 +442,7 @@ private fun TvModernSearchScreen(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Search",
+                            text = "Ara",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -560,7 +560,7 @@ private fun TvModernSearchScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Clear",
+                                contentDescription = "Temizle",
                                 tint = Color.White,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -587,12 +587,12 @@ private fun TvModernSearchScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Mic,
-                            contentDescription = "Voice Search",
+                            contentDescription = "Sesli Arama",
                             tint = Color.White.copy(alpha = 0.94f),
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Voice",
+                            text = "Ses",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White.copy(alpha = 0.94f)
@@ -705,7 +705,7 @@ private fun TvModernSearchScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "SPACE",
+                                    text = "BOŞLUK",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
@@ -736,7 +736,7 @@ private fun TvModernSearchScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.Backspace,
-                                    contentDescription = "Backspace",
+                                    contentDescription = "Sil",
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -761,7 +761,7 @@ private fun TvModernSearchScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "CLEAR",
+                                    text = "TEMİZLE",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
@@ -788,7 +788,7 @@ private fun TvModernSearchScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Mic,
-                                    contentDescription = "Voice",
+                                    contentDescription = "Ses",
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -877,12 +877,12 @@ private fun TvModernSearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Refresh,
-                                        contentDescription = "Reset",
+                                        contentDescription = "Sıfırla",
                                         tint = Color.White.copy(alpha = 0.92f),
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Text(
-                                        text = "Reset",
+                                        text = "Sıfırla",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color.White.copy(alpha = 0.92f)
@@ -1110,7 +1110,7 @@ private fun TvSearchProviderSelectorPill(
         }
         Icon(
             imageVector = Icons.Outlined.KeyboardArrowDown,
-            contentDescription = "Switch Search Provider",
+            contentDescription = "Arama Kaynağını Değiştir",
             tint = Color.White.copy(alpha = 0.88f),
             modifier = Modifier.size(16.dp)
         )
@@ -1167,13 +1167,13 @@ private fun TvSearchProviderPickerModal(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Search Provider",
+                        text = "Arama Kaynağı",
                         fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White
                     )
                     Text(
-                        text = "Scope search across all or one provider",
+                        text = "Tüm kaynaklarda veya tek kaynakta ara",
                         fontSize = 11.5.sp,
                         color = Color.White.copy(alpha = 0.65f)
                     )
@@ -1198,7 +1198,7 @@ private fun TvSearchProviderPickerModal(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close",
+                        contentDescription = "Kapat",
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1214,7 +1214,7 @@ private fun TvSearchProviderPickerModal(
                 item(key = "search_provider_all") {
                     TvSearchProviderRow(
                         name = "All Providers",
-                        subtitle = "Search all ${providers.size} active sources & TMDB",
+                        subtitle = "${providers.size} etkin kaynakta ve TMDB'de ara",
                         selected = selectedProviderId == null,
                         isAll = true,
                         focusRequester = if (selectedProviderId == null) initialFocus else null,
@@ -1226,7 +1226,7 @@ private fun TvSearchProviderPickerModal(
                     val selected = selectedProviderId == provider.providerId
                     TvSearchProviderRow(
                         name = provider.name,
-                        subtitle = "Dedicated provider search",
+                        subtitle = "Kaynağa özel arama",
                         selected = selected,
                         isAll = false,
                         focusRequester = if (selected) initialFocus else null,
@@ -1262,7 +1262,7 @@ private fun TvSearchProviderPickerModal(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Manage Extensions",
+                    text = "Eklentileri Yönet",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -1347,7 +1347,7 @@ private fun TvSearchProviderRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Check,
-                    contentDescription = "Selected",
+                    contentDescription = "Seçili",
                     tint = Color.White,
                     modifier = Modifier.size(13.dp)
                 )
@@ -1716,7 +1716,7 @@ private fun TvClassicSearchScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Clear",
+                                contentDescription = "Temizle",
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -1743,7 +1743,7 @@ private fun TvClassicSearchScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Search",
+                        text = "Ara",
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -1805,7 +1805,7 @@ private fun TvClassicSearchScreen(
                                 modifier = Modifier.size(44.dp)
                             )
                             Text(
-                                text = "No Search Providers Enabled",
+                                text = "Etkin Arama Kaynağı Yok",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary
@@ -1823,7 +1823,7 @@ private fun TvClassicSearchScreen(
                                     .padding(horizontal = 22.dp, vertical = 10.dp)
                             ) {
                                 Text(
-                                    text = "Open Extensions",
+                                    text = "Eklentileri Aç",
                                     fontWeight = FontWeight.Bold,
                                     color = colors.onAccent
                                 )
@@ -1841,7 +1841,7 @@ private fun TvClassicSearchScreen(
                 !state.hasSearched -> {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "Recent & Suggested Searches",
+                            text = "Son ve Önerilen Aramalar",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textSecondary

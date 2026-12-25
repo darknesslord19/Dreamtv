@@ -268,7 +268,7 @@ fun SpotlightHomeScreen(
                         ) {
                             SpotlightHeaderOrb(
                                 icon = Icons.Outlined.Search,
-                                contentDescription = "Search",
+                                contentDescription = "Ara",
                                 onClick = onOpenSearch
                             )
                             Row(
@@ -291,7 +291,7 @@ fun SpotlightHomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.VideoLibrary,
-                                    contentDescription = "Select Provider",
+                                    contentDescription = "Kaynak Seç",
                                     tint = if (colors.isLightTheme) colors.textPrimary else Color.White,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -436,7 +436,7 @@ fun SpotlightHomeScreen(
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                     Text(
-                                                        text = "View Details",
+                                                        text = "Ayrıntıları Gör",
                                                         color = Color(0xFF0E1015),
                                                         fontSize = 12.5.sp,
                                                         fontWeight = FontWeight.Bold
@@ -477,7 +477,7 @@ fun SpotlightHomeScreen(
                 if (continueWatching.isNotEmpty()) {
                     item(key = "spotlight_continue_watching", contentType = "spotlight_continue_watching") {
                         HomeContinueWatchingRow(
-                            title = "Continue watching for $activeProfileName",
+                            title = "$activeProfileName için izlemeye devam et",
                             entries = continueWatching,
                             onResume = onResumeMedia ?: onOpenMedia
                         )
@@ -494,7 +494,7 @@ fun SpotlightHomeScreen(
                         ) {
                             EmptyStateView(
                                 icon = Icons.Outlined.Tune,
-                                title = "No active providers",
+                                title = "Etkin kaynak yok",
                                 description = "Install providers from Settings to populate your Spotlight catalog.",
                                 actionLabel = "Open Repositories",
                                 onAction = onOpenExtensions
@@ -514,8 +514,8 @@ fun SpotlightHomeScreen(
                         ) {
                             EmptyStateView(
                                 icon = Icons.Outlined.Explore,
-                                title = "No titles available",
-                                description = "Try refreshing your active providers.",
+                                title = "İçerik yok",
+                                description = "Etkin kaynakları yenilemeyi dene.",
                                 actionLabel = "Refresh",
                                 onAction = onRefresh
                             )
@@ -604,7 +604,7 @@ private fun SpotlightCatalogRow(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = "Show all",
+                text = "Tümünü göster",
                 color = colors.accent,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -774,7 +774,7 @@ private fun SpotlightShowAllDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close",
+                        contentDescription = "Kapat",
                         tint = colors.textPrimary,
                         modifier = Modifier.size(22.dp)
                     )

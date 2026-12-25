@@ -239,7 +239,7 @@ fun StudioCustomHomeHeader(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.VideoLibrary,
-                                    contentDescription = "Select Provider",
+                                    contentDescription = "Kaynak Seç",
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -671,7 +671,7 @@ private fun StudioCtaRow(
             ) {
                 Icon(
                     imageVector = if (isInWatchlist) Icons.Filled.Check else Icons.Outlined.Add,
-                    contentDescription = "Watchlist",
+                    contentDescription = "İzleme Listesi",
                     tint = if (isInWatchlist) colors.accent else Color.White,
                     modifier = Modifier.size(19.dp)
                 )

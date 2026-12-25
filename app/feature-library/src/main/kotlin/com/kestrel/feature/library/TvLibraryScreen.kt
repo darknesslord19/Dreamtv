@@ -96,7 +96,7 @@ fun TvLibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Library",
+                    text = "Kitaplık",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
@@ -144,11 +144,11 @@ fun TvLibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(Icons.Outlined.DeleteSweep, contentDescription = null, tint = colors.statusError, modifier = Modifier.size(16.dp))
-                        Text("Clear History", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.statusError)
+                        Text("Geçmişi Temizle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.statusError)
                     }
                 }
                 Text(
-                    text = "KIZAKU",
+                    text = "DREAMTV",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp,
@@ -173,7 +173,7 @@ fun TvLibraryScreen(
                         )
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text("Type: All", fontSize = 13.sp, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Tür: Tümü", fontSize = 13.sp, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
             items(listOf(MediaType.MOVIE to "Movies", MediaType.TV_SERIES to "Series", MediaType.ANIME to "Anime")) { (t, label) ->
@@ -209,13 +209,13 @@ fun TvLibraryScreen(
                             modifier = Modifier.size(44.dp)
                         )
                         Text(
-                            text = "No downloads yet",
+                            text = "Henüz indirme yok",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
                         Text(
-                            text = "Download movies or episodes from any details screen for offline playback.",
+                            text = "Çevrimdışı izlemek için ayrıntı ekranından film veya bölüm indir.",
                             fontSize = 13.sp,
                             color = colors.textSecondary
                         )
@@ -314,13 +314,13 @@ fun TvLibraryScreen(
                         modifier = Modifier.size(44.dp)
                     )
                     Text(
-                        text = "No items in ${state.selectedTab.label}",
+                        text = "${state.selectedTab.label} boş",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Text(
-                        text = "Bookmark movies, shows, or anime to quickly access them on TV.",
+                        text = "TV'de hızlı erişmek için film, dizi veya anime kaydet.",
                         fontSize = 13.sp,
                         color = colors.textSecondary
                     )

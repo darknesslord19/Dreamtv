@@ -181,7 +181,7 @@ class SmartNotificationManagerImpl @Inject constructor(
                                 NotificationHistoryItem(
                                     id = "app_upd_${latestRelease.versionName}",
                                     category = NotificationCategory.APP_UPDATES,
-                                    title = "Kizaku ${latestRelease.versionName} Available",
+                                    title = "DreamTV ${latestRelease.versionName} Available",
                                     message = "A new Kizaku build is ready to download & install.",
                                     timestampEpochMs = now,
                                     targetRoute = "app_update"

@@ -83,7 +83,7 @@ fun AnisuScheduleScreen(
         ) {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text(
-                    text = "Schedule",
+                    text = "Takvim",
                     color = KestrelTheme.colors.textPrimary,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold
@@ -132,7 +132,7 @@ fun AnisuScheduleScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No scheduled episodes for ${days[selectedDay]}",
+                                text = "${days[selectedDay]} için planlı bölüm yok",
                                 color = KestrelTheme.colors.textSecondary,
                                 fontSize = 14.sp
                             )
@@ -174,7 +174,7 @@ fun AnisuScheduleScreen(
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = "S${entry.seasonNumber} · Episode ${entry.episodeNumber}",
+                                        text = "S${entry.seasonNumber} · Bölüm ${entry.episodeNumber}",
                                         color = accent,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium
@@ -221,7 +221,7 @@ fun AnisuScheduleScreen(
                                         } else {
                                             Icons.Outlined.NotificationsNone
                                         },
-                                        contentDescription = "Notify",
+                                        contentDescription = "Bildir",
                                         tint = if (entry.isNotified) accent else KestrelTheme.colors.textSecondary,
                                         modifier = Modifier.size(20.dp)
                                     )

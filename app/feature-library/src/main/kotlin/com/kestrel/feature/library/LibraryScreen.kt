@@ -228,7 +228,7 @@ fun LibraryScreen(
                             if (searchQuery.isNotEmpty()) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Clear",
+                                    contentDescription = "Temizle",
                                     tint = Color.White.copy(alpha = 0.65f),
                                     modifier = Modifier
                                         .size(18.dp)
@@ -237,7 +237,7 @@ fun LibraryScreen(
                             } else if (effectiveTab == LibraryTab.HISTORY && state.history.isNotEmpty()) {
                                 Icon(
                                     imageVector = Icons.Outlined.DeleteSweep,
-                                    contentDescription = "Clear history",
+                                    contentDescription = "Geçmişi temizle",
                                     tint = Color(0xFFFB7185),
                                     modifier = Modifier
                                         .size(19.dp)
@@ -323,7 +323,7 @@ fun LibraryScreen(
                                         color = Color.White
                                     )
                                     Text(
-                                        text = "Tap the Download button on any movie or episode to select quality, language, and server for high-speed offline viewing.",
+                                        text = "Çevrimdışı izlemek için bir film veya bölümde İndir'e dokunup kalite, dil ve sunucu seç.",
                                         fontSize = 13.sp,
                                         lineHeight = 19.sp,
                                         color = Color.White.copy(alpha = 0.65f)
@@ -434,7 +434,7 @@ fun LibraryScreen(
 
         if (downloadsOnly) {
             AnisuFrostedTopBar(
-                title = "Downloads",
+                title = "İndirilenler",
                 onBack = onBack,
                 blurSettings = blur
             )
@@ -640,7 +640,7 @@ private fun AuraDownloadTaskCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Play Offline",
+                                text = "Çevrimdışı Oynat",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = onAccent
@@ -661,7 +661,7 @@ private fun AuraDownloadTaskCard(
                         ) {
                             Icon(Icons.Outlined.Pause, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pause", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text("Duraklat", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
                     }
                     isPaused -> {
@@ -678,7 +678,7 @@ private fun AuraDownloadTaskCard(
                         ) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Resume", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = accent)
+                            Text("Sürdür", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = accent)
                         }
                     }
                     else -> {
@@ -695,7 +695,7 @@ private fun AuraDownloadTaskCard(
                         ) {
                             Icon(Icons.Outlined.Refresh, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Retry", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = accent)
+                            Text("Tekrar Dene", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = accent)
                         }
                     }
                 }
@@ -711,7 +711,7 @@ private fun AuraDownloadTaskCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Delete Download",
+                        contentDescription = "İndirmeyi Sil",
                         tint = Color(0xFFFB7185),
                         modifier = Modifier.size(18.dp)
                     )
@@ -784,7 +784,7 @@ private fun AuraLibraryEntryCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.PlayArrow,
-                        contentDescription = "Play",
+                        contentDescription = "Oynat",
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -847,7 +847,7 @@ private fun AuraLibraryEntryCard(
             IconButton(onClick = onRemove) {
                 Icon(
                     imageVector = Icons.Outlined.DeleteOutline,
-                    contentDescription = "Remove",
+                    contentDescription = "Kaldır",
                     tint = Color.White.copy(alpha = 0.65f),
                     modifier = Modifier.size(20.dp)
                 )

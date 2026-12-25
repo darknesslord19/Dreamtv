@@ -156,7 +156,7 @@ fun InAppUpdateDialog(
                     if (appIconBitmap != null) {
                         Image(
                             bitmap = appIconBitmap,
-                            contentDescription = "Kizaku App Icon",
+                            contentDescription = "DreamTV App Icon",
                             modifier = Modifier
                                 .size(54.dp)
                                 .clip(RoundedCornerShape(14.dp))
@@ -625,7 +625,7 @@ internal fun NotificationsSettingsPage(
                 HorizontalDivider(color = colors.borderSubtle)
                 NotifToggleRow(
                     title = "Application Updates",
-                    subtitle = "Alert when a new GitHub Release APK of Kizaku is published",
+                    subtitle = "Alert when a new GitHub Release APK of DreamTV is published",
                     checked = prefs.notifyAppUpdates,
                     enabled = prefs.enabled,
                     onCheckedChange = { checked -> onUpdatePrefs { it.copy(notifyAppUpdates = checked) } }

@@ -440,7 +440,7 @@ fun AppLayoutSettingsPage(
                         color = inkPrimary
                     )
                     Text(
-                        text = "Choose Auto, Phone, or TV layout across Kizaku",
+                        text = "Choose Auto, Phone, or TV layout across DreamTV",
                         style = MaterialTheme.typography.bodySmall,
                         color = inkSecondary
                     )
@@ -586,7 +586,7 @@ fun AppLayoutSettingsPage(
                         color = inkPrimary
                     )
                     Text(
-                        text = "Select how Kizaku looks and navigates on TV",
+                        text = "Select how DreamTV looks and navigates on TV",
                         style = MaterialTheme.typography.bodySmall,
                         color = inkSecondary
                     )
@@ -792,7 +792,7 @@ fun AppLayoutSettingsPage(
 
                 LayoutToggleRow(
                     title = "Who's Watching Profile Picker",
-                    subtitle = "Show Kizaku profile selector screen on TV startup",
+                    subtitle = "Show DreamTV profile selector screen on TV startup",
                     checked = customize.tvProfilePickerOnLaunch,
                     onCheckedChange = onToggleProfilePickerOnLaunch
                 )

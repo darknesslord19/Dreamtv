@@ -1578,7 +1578,7 @@ internal fun TvSubtitleLivePreviewCard(
                 .padding(horizontal = 12.dp, vertical = 5.dp)
         ) {
             Text(
-                text = "Kizaku TV subtitle preview • 1080p",
+                text = "DreamTV TV subtitle preview • 1080p",
                 style = TextStyle(
                     fontSize = scaledSp,
                     fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,

@@ -425,7 +425,7 @@ class AppUpdateManagerImpl @Inject constructor(
                     val rawMsg = commitObj?.let { jStr(it, "message") }?.lineSequence()?.firstOrNull()?.trim()
                         ?: "Update"
                     val authorObj = commitObj?.get("author") as? JsonObject
-                    val author = authorObj?.let { jStr(it, "name") } ?: "mdzisan01898-art"
+                    val author = authorObj?.let { jStr(it, "name") } ?: "darknesslord19"
                     val date = authorObj?.let { jStr(it, "date") }?.take(10) ?: ""
                     RepoCommitItem(
                         sha = sha,
@@ -531,15 +531,15 @@ class AppUpdateManagerImpl @Inject constructor(
 
     companion object {
         private const val GITHUB_LATEST_RELEASE_URL =
-            "https://api.github.com/repos/mdzisan01898-art/KizaKu/releases/latest"
+            "https://api.github.com/repos/darknesslord19/Dreamtv/releases/latest"
         private const val GITHUB_RELEASES_LIST_URL =
-            "https://api.github.com/repos/mdzisan01898-art/KizaKu/releases?per_page=5"
+            "https://api.github.com/repos/darknesslord19/Dreamtv/releases?per_page=5"
         private const val GITHUB_REPO_URL =
-            "https://api.github.com/repos/mdzisan01898-art/KizaKu"
+            "https://api.github.com/repos/darknesslord19/Dreamtv"
         private const val GITHUB_COMMITS_URL =
-            "https://api.github.com/repos/mdzisan01898-art/KizaKu/commits?per_page=30"
+            "https://api.github.com/repos/darknesslord19/Dreamtv/commits?per_page=30"
         private const val GITHUB_ALL_RELEASES_URL =
-            "https://api.github.com/repos/mdzisan01898-art/KizaKu/releases?per_page=15"
+            "https://api.github.com/repos/darknesslord19/Dreamtv/releases?per_page=15"
         private const val USER_AGENT = "Kestrel-Android-Updater/1.0"
     }
 }

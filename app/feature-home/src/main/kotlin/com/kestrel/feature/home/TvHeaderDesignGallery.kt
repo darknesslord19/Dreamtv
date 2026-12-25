@@ -167,7 +167,7 @@ internal fun TvHeaderDesignGallery(
                 ) {
                     if (onOpenSidebar != null) {
                         TvTopBreadcrumbPill(
-                            label = "Home",
+                            label = "Ana Sayfa",
                             icon = Icons.Outlined.Home,
                             onClick = onOpenSidebar
                         )
@@ -518,7 +518,7 @@ private fun CenteredCinemaFrameHeader(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Watch Now",
+                                text = "Şimdi İzle",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.Black
@@ -1011,7 +1011,7 @@ private fun AmbientGlassStageHeader(
                 )
                 HeroCircularIconButton(
                     icon = Icons.Outlined.Info,
-                    contentDescription = "More Info",
+                    contentDescription = "Daha Fazla Bilgi",
                     firstRowFocusRequester = firstRowFocusRequester,
                     onClick = onInfoClick
                 )
@@ -1123,7 +1123,7 @@ private fun HeroEditorialInfoColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(if (compactButtons) 8.dp else 10.dp)
     ) {
-        HeroEyebrowPill(label = "Trending Now")
+        HeroEyebrowPill(label = "Şu An Popüler")
 
         Text(
             text = media.title,
@@ -1172,7 +1172,7 @@ private fun HeroEditorialInfoColumn(
             )
             HeroCircularIconButton(
                 icon = Icons.Outlined.Info,
-                contentDescription = "Details",
+                contentDescription = "Ayrıntılar",
                 size = if (compactButtons) 40.dp else 44.dp,
                 firstRowFocusRequester = firstRowFocusRequester,
                 onClick = onInfoClick
@@ -1315,7 +1315,7 @@ private fun HeroGlassWatchButton(
             modifier = Modifier.size(if (compact) 18.dp else 20.dp)
         )
         Text(
-            text = "Watch Now",
+            text = "Şimdi İzle",
             fontSize = if (compact) 13.sp else 14.5.sp,
             fontWeight = FontWeight.Bold,
             color = if (focused) Color.Black else Color.White,

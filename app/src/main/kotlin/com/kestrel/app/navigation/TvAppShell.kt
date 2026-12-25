@@ -205,7 +205,7 @@ fun TvNavigationChrome(
                             .padding(horizontal = 22.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = "Press Back again to exit Kizaku",
+                            text = "DreamTV'den çıkmak için tekrar Geri'ye bas",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -575,7 +575,7 @@ fun TvNavigationChrome(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "Switch Profile",
+                                        text = "Profil Değiştir",
                                         fontSize = 11.sp,
                                         color = if (profileFocused) Color.Black.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.56f),
                                         maxLines = 1
@@ -777,7 +777,7 @@ private fun TvExitConfirmDialog(
                 }
 
                 Text(
-                    text = "Exit Kizaku TV?",
+                    text = "DreamTV'den çıkılsın mı?",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
@@ -785,7 +785,7 @@ private fun TvExitConfirmDialog(
                 )
 
                 Text(
-                    text = "Do you want to exit the application or stay and continue watching?",
+                    text = "Uygulamadan çıkmak mı, izlemeye devam etmek mi istiyorsun?",
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     color = Color.White.copy(alpha = 0.72f),
@@ -818,7 +818,7 @@ private fun TvExitConfirmDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Cancel",
+                            text = "İptal",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (cancelFocused) Color.Black else Color.White
@@ -843,7 +843,7 @@ private fun TvExitConfirmDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Exit App",
+                            text = "Çıkış",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -901,7 +901,7 @@ private fun TvClassicTopNavBar(
                 )
             }
             Text(
-                text = "KIZAKU",
+                text = "DREAMTV",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.6.sp,
@@ -1088,7 +1088,7 @@ private fun TvClassicTopNavBar(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
-                    contentDescription = "Settings",
+                    contentDescription = "Ayarlar",
                     tint = colors.textPrimary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1138,14 +1138,14 @@ fun TvProfileSelectorScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "KIZAKU",
+                    text = "DREAMTV",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 4.sp,
                     color = Color.White
                 )
                 Text(
-                    text = "Who's watching?",
+                    text = "Kim izliyor?",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
                     color = colors.textSecondary
@@ -1227,13 +1227,13 @@ fun TvProfileSelectorScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Add,
-                                contentDescription = "Add Profile",
+                                contentDescription = "Profil Ekle",
                                 tint = Color.White,
                                 modifier = Modifier.size(40.dp)
                             )
                         }
                         Text(
-                            text = "Add Profile",
+                            text = "Profil Ekle",
                             fontSize = 14.sp,
                             color = colors.textSecondary
                         )
@@ -1255,7 +1255,7 @@ fun TvProfileSelectorScreen(
                     .padding(horizontal = 24.dp, vertical = 10.dp)
             ) {
                 Text(
-                    text = "Manage Profiles",
+                    text = "Profilleri Yönet",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White

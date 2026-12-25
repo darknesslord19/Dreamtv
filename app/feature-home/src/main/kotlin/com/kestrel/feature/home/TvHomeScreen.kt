@@ -449,7 +449,7 @@ fun TvHomeScreen(
         ) {
             if (openSidebar != null) {
                 TvTopBreadcrumbPill(
-                    label = "Home",
+                    label = "Ana Sayfa",
                     icon = Icons.Outlined.Home,
                     onClick = openSidebar,
                     modifier = Modifier
@@ -469,7 +469,7 @@ fun TvHomeScreen(
                     modifier = Modifier.size(48.dp)
                 )
                 Text(
-                    text = "No Streaming Providers Installed",
+                    text = "Kurulu Yayın Kaynağı Yok",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
@@ -492,7 +492,7 @@ fun TvHomeScreen(
                         .padding(horizontal = 24.dp, vertical = 12.dp)
                 ) {
                     Text(
-                        text = "Open Settings",
+                        text = "Ayarları Aç",
                         color = colors.onAccent,
                         fontWeight = FontWeight.Bold
                     )
@@ -762,7 +762,7 @@ internal fun TvTopProviderSelectorPill(
 
         Icon(
             imageVector = Icons.Outlined.KeyboardArrowDown,
-            contentDescription = "Switch Provider",
+            contentDescription = "Kaynak Değiştir",
             tint = tint.copy(alpha = 0.85f),
             modifier = Modifier.size(16.dp)
         )
@@ -826,7 +826,7 @@ private fun TvProviderPickerModal(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Select Provider",
+                        text = "Kaynak Seç",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White
@@ -856,7 +856,7 @@ private fun TvProviderPickerModal(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close",
+                        contentDescription = "Kapat",
                         tint = if (closeFocused) Color.Black else Color.White,
                         modifier = Modifier.size(17.dp)
                     )
@@ -873,7 +873,7 @@ private fun TvProviderPickerModal(
             ) {
                 item(key = "provider_all") {
                     TvProviderOptionRow(
-                        title = "All Providers",
+                        title = "Tüm Kaynaklar",
                         subtitle = "Unified home catalog from all ${providers.size} enabled sources",
                         iconUrl = null,
                         fallbackIcon = Icons.Outlined.Public,
@@ -940,7 +940,7 @@ private fun TvProviderPickerModal(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Refresh",
+                        text = "Yenile",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = rTint
@@ -1075,7 +1075,7 @@ private fun TvProviderOptionRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Check,
-                    contentDescription = "Selected",
+                    contentDescription = "Seçili",
                     tint = Color.White,
                     modifier = Modifier.size(14.dp)
                 )
@@ -1266,7 +1266,7 @@ private fun TvHomeModernSidebarLayout(
                         ) {
                             if (openSidebar != null) {
                                 TvTopBreadcrumbPill(
-                                    label = "Home",
+                                    label = "Ana Sayfa",
                                     icon = Icons.Outlined.Home,
                                     onClick = openSidebar
                                 )
@@ -1428,7 +1428,7 @@ private fun TvHomeModernSidebarLayout(
         ) {
             item(key = "tv_continue_watching") {
                 TvLibraryContinueRow(
-                    title = "Continue Watching",
+                    title = "İzlemeye Devam Et",
                     posterScale = customizeSettings.tvPosterScale,
                     entries = continueWatching,
                     onFocusEntry = { entry ->
@@ -1538,7 +1538,7 @@ private fun TvHomeModernSidebarLayout(
         ) {
             item(key = "tv_watchlist_row") {
                 TvLibraryContinueRow(
-                    title = "Watchlist",
+                    title = "İzleme Listesi",
                     posterScale = customizeSettings.tvPosterScale,
                     entries = watchlist,
                     onFocusEntry = { entry ->
@@ -1957,7 +1957,7 @@ private fun TvModernCinemaHero(
                         modifier = Modifier.size(19.dp)
                     )
                     Text(
-                        text = "More Info",
+                        text = "Daha Fazla Bilgi",
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = infoTint,
@@ -2163,7 +2163,7 @@ private fun TvHomeClassicBillboardLayout(
         if (customizeSettings.tvShowWatchlistOnHome && continueWatching.isNotEmpty()) {
             item(key = "tv_classic_cw") {
                 TvLibraryContinueRow(
-                    title = "Continue Watching",
+                    title = "İzlemeye Devam Et",
                     posterScale = customizeSettings.tvPosterScale,
                     entries = continueWatching,
                     onFocusEntry = { entry ->
@@ -2264,13 +2264,13 @@ private fun TvHomeGridDiscoveryLayout(
             ) {
                 if (openSidebar != null) {
                     TvTopBreadcrumbPill(
-                        label = "Home",
+                        label = "Ana Sayfa",
                         icon = Icons.Outlined.Home,
                         onClick = openSidebar
                     )
                 }
                 Text(
-                    text = "Discover Catalog",
+                    text = "Kataloğu Keşfet",
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
@@ -2305,11 +2305,11 @@ private fun TvHomeGridDiscoveryLayout(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Refresh",
+                        contentDescription = "Yenile",
                         tint = colors.textPrimary,
                         modifier = Modifier.size(16.dp)
                     )
-                    Text(text = "Refresh", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                    Text(text = "Yenile", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                 }
             }
         }
@@ -2708,13 +2708,13 @@ private fun TvServiceStatus(
             }
         } else {
             Text(
-                text = "No titles found for $title",
+                text = "$title için içerik yok",
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.textPrimary
             )
             Text(
-                text = "Check your connection and try again.",
+                text = "Bağlantını kontrol edip tekrar dene.",
                 fontSize = 13.sp,
                 color = colors.textSecondary
             )
@@ -2740,7 +2740,7 @@ private fun TvServiceStatus(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Retry",
+                        text = "Tekrar Dene",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary

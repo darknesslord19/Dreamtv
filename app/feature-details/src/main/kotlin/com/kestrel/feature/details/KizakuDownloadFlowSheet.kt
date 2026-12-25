@@ -292,7 +292,7 @@ fun KizakuDownloadFlowSheet(
         // Quality for this download
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Quality for this download",
+                text = "Bu indirmenin kalitesi",
                 color = colors.textPrimary,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold
@@ -343,7 +343,7 @@ fun KizakuDownloadFlowSheet(
         // Subtitles
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Subtitles",
+                text = "Altyazılar",
                 color = colors.textPrimary,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold
@@ -398,7 +398,7 @@ fun KizakuDownloadFlowSheet(
                 } else {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Refresh servers",
+                        contentDescription = "Sunucuları yenile",
                         tint = accentTint,
                         modifier = Modifier
                             .size(18.dp)
@@ -504,7 +504,7 @@ fun KizakuDownloadFlowSheet(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Don't ask again",
+                text = "Bir daha sorma",
                 color = colors.textSecondary,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Medium
@@ -554,7 +554,7 @@ fun KizakuDownloadFlowSheet(
             ) {
                 if (isResolving && !canStart) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = colors.onAccent, strokeWidth = 2.2.dp)
-                    Text("Finding servers…", color = colors.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Sunucular aranıyor…", color = colors.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 } else {
                     Icon(Icons.Outlined.Download, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(20.dp))
                     Text(
@@ -576,7 +576,7 @@ fun KizakuDownloadFlowSheet(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Download settings",
+                text = "İndirme ayarları",
                 color = accentTint,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -586,7 +586,7 @@ fun KizakuDownloadFlowSheet(
                     .padding(horizontal = 4.dp, vertical = 4.dp)
             )
             Text(
-                text = "Cancel",
+                text = "İptal",
                 color = colors.textSecondary,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,

@@ -525,7 +525,7 @@ fun AnisuStreamingDetailsScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Download,
-                                            contentDescription = "Download",
+                                            contentDescription = "İndir",
                                             tint = textPrimary,
                                             modifier = Modifier.size(actionIconDp)
                                         )
@@ -550,7 +550,7 @@ fun AnisuStreamingDetailsScreen(
                                     )
                                     UtilityCompactChip(
                                         icon = if (isNotified) Icons.Rounded.NotificationsActive else Icons.Outlined.Notifications,
-                                        label = "Notify",
+                                        label = "Bildir",
                                         active = isNotified,
                                         surface = surface,
                                         borderColor = cardBorder,
@@ -561,7 +561,7 @@ fun AnisuStreamingDetailsScreen(
                                     )
                                     UtilityCompactChip(
                                         icon = Icons.Outlined.Share,
-                                        label = "Share",
+                                        label = "Paylaş",
                                         active = false,
                                         surface = surface,
                                         borderColor = cardBorder,
@@ -663,7 +663,7 @@ fun AnisuStreamingDetailsScreen(
                                         .padding(horizontal = 18.dp, vertical = 9.dp)
                                 ) {
                                     Text(
-                                        text = "Season $seasonNum",
+                                        text = "Sezon $seasonNum",
                                         color = if (active) Color(0xFF0E1015) else textPrimary,
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.SemiBold
@@ -683,7 +683,7 @@ fun AnisuStreamingDetailsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No episodes listed for this source. Use Play Now above to watch directly.",
+                                text = "Bu kaynakta bölüm listesi yok. İzlemek için yukarıdaki Şimdi Oynat'ı kullan.",
                                 color = textSecondary,
                                 fontSize = 14.sp,
                                 textAlign = TextAlign.Center
@@ -771,10 +771,10 @@ fun AnisuStreamingDetailsScreen(
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 if (!directorName.isNullOrBlank()) {
-                                    Text(text = "Director: $directorName", color = textPrimary, fontSize = 14.sp)
+                                    Text(text = "Yönetmen: $directorName", color = textPrimary, fontSize = 14.sp)
                                 }
                                 if (!writerName.isNullOrBlank()) {
-                                    Text(text = "Writer: $writerName", color = textSecondary, fontSize = 13.5.sp)
+                                    Text(text = "Senarist: $writerName", color = textSecondary, fontSize = 13.5.sp)
                                 }
                             }
                             if (details.tags.isNotEmpty()) {
@@ -818,7 +818,7 @@ fun AnisuStreamingDetailsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Tags",
+                                text = "Etiketler",
                                 color = textPrimary,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
@@ -892,7 +892,7 @@ fun AnisuStreamingDetailsScreen(
                 item(key = "trailers_section") {
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                         Text(
-                            text = "Trailers",
+                            text = "Fragmanlar",
                             color = textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
@@ -932,7 +932,7 @@ fun AnisuStreamingDetailsScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.PlayArrow,
-                                                contentDescription = "Play trailer",
+                                                contentDescription = "Fragmanı oynat",
                                                 tint = Color.White,
                                                 modifier = Modifier.size(28.dp)
                                             )
@@ -967,7 +967,7 @@ fun AnisuStreamingDetailsScreen(
                 }
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
                     Text(
-                        text = "Ratings",
+                        text = "Puanlar",
                         color = textPrimary,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -1034,7 +1034,7 @@ fun AnisuStreamingDetailsScreen(
                     val formattedCount = NumberFormat.getIntegerInstance(Locale.US)
                         .format(extended.totalRatingsCount.coerceAtLeast(1240))
                     Text(
-                        text = "$formattedCount ratings",
+                        text = "$formattedCount oy",
                         color = textSecondary,
                         fontSize = 13.sp
                     )
@@ -1059,7 +1059,7 @@ fun AnisuStreamingDetailsScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Add your rating",
+                                text = "Puan ver",
                                 color = textPrimary,
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -1074,7 +1074,7 @@ fun AnisuStreamingDetailsScreen(
                 item(key = "popularity_section") {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
                         Text(
-                            text = "Popularity",
+                            text = "Popülerlik",
                             color = textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
@@ -1122,7 +1122,7 @@ fun AnisuStreamingDetailsScreen(
                 item(key = "related_section") {
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                         Text(
-                            text = "More from this Show",
+                            text = "Bu Diziden Daha Fazla",
                             color = textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
@@ -1189,7 +1189,7 @@ fun AnisuStreamingDetailsScreen(
                 item(key = "characters_cast_section") {
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                         Text(
-                            text = "Characters & Cast",
+                            text = "Karakterler ve Oyuncular",
                             color = textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
@@ -1269,7 +1269,7 @@ fun AnisuStreamingDetailsScreen(
                 item(key = "staff_production_section") {
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                         Text(
-                            text = "Staff & Production",
+                            text = "Ekip ve Yapım",
                             color = textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
@@ -1348,7 +1348,7 @@ fun AnisuStreamingDetailsScreen(
                 item(key = "more_like_this") {
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                         Text(
-                            text = "More Like This",
+                            text = "Benzerleri",
                             color = textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
@@ -1396,7 +1396,7 @@ fun AnisuStreamingDetailsScreen(
                 item(key = "studio_section") {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
                         Text(
-                            text = "Studio",
+                            text = "Stüdyo",
                             color = textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
@@ -1500,7 +1500,7 @@ fun AnisuStreamingDetailsScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Post comment",
+                                contentDescription = "Yorum gönder",
                                 tint = onCtaColor,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -1704,7 +1704,7 @@ fun AnisuStreamingDetailsScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Contains spoiler · Tap to reveal",
+                                text = "Spoiler içeriyor · Görmek için dokun",
                                 color = textPrimary.copy(alpha = 0.85f),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -1757,7 +1757,7 @@ fun AnisuStreamingDetailsScreen(
                         }
                         if (hasSpoilerTag && spoilerRevealed) {
                             Text(
-                                text = "Hide spoiler",
+                                text = "Spoiler'ı gizle",
                                 color = ctaColor,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1813,7 +1813,7 @@ fun AnisuStreamingDetailsScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "Geri",
                         tint = topOrbTint,
                         modifier = Modifier.size(20.dp)
                     )
@@ -1861,7 +1861,7 @@ fun AnisuStreamingDetailsScreen(
                                 .padding(horizontal = 14.dp, vertical = 6.dp)
                         ) {
                             Text(
-                                text = "Play",
+                                text = "Oynat",
                                 color = onCtaColor,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold
@@ -1885,7 +1885,7 @@ fun AnisuStreamingDetailsScreen(
                     ) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Rounded.Check else Icons.Rounded.Add,
-                            contentDescription = "Save",
+                            contentDescription = "Kaydet",
                             tint = if (isFavorite) detailAccent else topOrbTint,
                             modifier = Modifier.size(20.dp)
                         )
@@ -1903,7 +1903,7 @@ fun AnisuStreamingDetailsScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "More options",
+                                contentDescription = "Diğer seçenekler",
                                 tint = topOrbTint,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -1914,7 +1914,7 @@ fun AnisuStreamingDetailsScreen(
                             containerColor = if (isLight) Color.White else Color(0xFF12161F)
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Open in Web Browser", color = textPrimary) },
+                                text = { Text("Tarayıcıda Aç", color = textPrimary) },
                                 leadingIcon = {
                                     Icon(Icons.Outlined.Public, null, tint = textPrimary, modifier = Modifier.size(18.dp))
                                 },
@@ -1944,7 +1944,7 @@ fun AnisuStreamingDetailsScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Share", color = textPrimary) },
+                                text = { Text("Paylaş", color = textPrimary) },
                                 leadingIcon = {
                                     Icon(Icons.Outlined.Share, null, tint = textPrimary, modifier = Modifier.size(18.dp))
                                 },
@@ -1966,7 +1966,7 @@ fun AnisuStreamingDetailsScreen(
             containerColor = if (isLight) Color.White else Color(0xFF11151E),
             titleContentColor = textPrimary,
             textContentColor = textPrimary,
-            title = { Text("Save to My List") },
+            title = { Text("Listeme Kaydet") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     WatchlistBucket.entries.forEach { bucket ->
@@ -1994,7 +1994,7 @@ fun AnisuStreamingDetailsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showListDialog = false }) { Text("Close") }
+                TextButton(onClick = { showListDialog = false }) { Text("Kapat") }
             }
         )
     }
@@ -2006,7 +2006,7 @@ fun AnisuStreamingDetailsScreen(
             containerColor = if (isLight) Color.White else Color(0xFF11151E),
             titleContentColor = textPrimary,
             textContentColor = textPrimary,
-            title = { Text("Rate ${details.title}") },
+            title = { Text("${details.title} için puan ver") },
             text = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2016,7 +2016,7 @@ fun AnisuStreamingDetailsScreen(
                         IconButton(onClick = { userStars = star }) {
                             Icon(
                                 imageVector = Icons.Rounded.Star,
-                                contentDescription = "$star stars",
+                                contentDescription = "$star yıldız",
                                 tint = if (star <= userStars) ctaColor else Color.Gray.copy(alpha = 0.4f),
                                 modifier = Modifier.size(32.dp)
                             )
@@ -2028,10 +2028,10 @@ fun AnisuStreamingDetailsScreen(
                 TextButton(onClick = {
                     onSubmitUserRating(userStars)
                     showRatingDialog = false
-                }) { Text("Submit") }
+                }) { Text("Gönder") }
             },
             dismissButton = {
-                TextButton(onClick = { showRatingDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showRatingDialog = false }) { Text("İptal") }
             }
         )
     }
@@ -2238,7 +2238,7 @@ fun CastFilmographySheet(
                                     .padding(horizontal = 18.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = "Retry",
+                                    text = "Tekrar Dene",
                                     color = if (accentColor == Color.White) Color(0xFF0E1015) else Color.White,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold

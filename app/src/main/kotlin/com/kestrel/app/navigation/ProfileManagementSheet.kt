@@ -234,13 +234,13 @@ private fun SwitchProfileContent(
                 ) {
                     Column {
                         Text(
-                            text = "Switch Profile",
+                            text = "Profil Değiştir",
                             color = colors.textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Select a profile or tap Edit to customize name & avatar",
+                            text = "Bir profil seç veya ad ve avatar için Düzenle'ye dokun",
                             color = colors.textSecondary,
                             fontSize = 12.sp
                         )
@@ -255,7 +255,7 @@ private fun SwitchProfileContent(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            contentDescription = "Kapat",
                             tint = colors.textPrimary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -335,12 +335,12 @@ private fun SwitchProfileContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Edit ${profile.name}",
+                                    contentDescription = "${profile.name} profilini düzenle",
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "Edit",
+                                    text = "Düzenle",
                                     color = colors.textPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -357,7 +357,7 @@ private fun SwitchProfileContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Delete ${profile.name}",
+                                        contentDescription = "${profile.name} profilini sil",
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -370,7 +370,7 @@ private fun SwitchProfileContent(
                 HorizontalDivider(color = colors.borderSubtle)
 
                 Text(
-                    text = "Add New Profile",
+                    text = "Yeni Profil Ekle",
                     color = colors.textSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
@@ -384,7 +384,7 @@ private fun SwitchProfileContent(
                     OutlinedTextField(
                         value = newName,
                         onValueChange = { newName = it },
-                        placeholder = { Text("Profile name...") },
+                        placeholder = { Text("Profil adı...") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -414,7 +414,7 @@ private fun SwitchProfileContent(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Ekle", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
 
@@ -523,13 +523,13 @@ private fun EditProfileScreenContent(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = "Geri",
                     tint = colors.textPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
             Text(
-                text = "Edit profile",
+                text = "Profili düzenle",
                 color = colors.textPrimary,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold
@@ -573,7 +573,7 @@ private fun EditProfileScreenContent(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
-                    contentDescription = "Find online",
+                    contentDescription = "İnternette bul",
                     tint = colors.textSecondary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -591,7 +591,7 @@ private fun EditProfileScreenContent(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Display name",
+                    text = "Görünen ad",
                     color = colors.textSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
@@ -599,7 +599,7 @@ private fun EditProfileScreenContent(
                 OutlinedTextField(
                     value = draftName,
                     onValueChange = { draftName = it },
-                    placeholder = { Text("Enter name...") },
+                    placeholder = { Text("Ad yaz...") },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -616,7 +616,7 @@ private fun EditProfileScreenContent(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Choose avatar",
+                    text = "Avatar seç",
                     color = colors.textSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
@@ -655,7 +655,7 @@ private fun EditProfileScreenContent(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Edit,
-                                            contentDescription = "Find Avatar Online",
+                                            contentDescription = "İnternette Avatar Bul",
                                             tint = if (finderExpanded) accentColor else Color.White.copy(alpha = 0.8f),
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -712,7 +712,7 @@ private fun EditProfileScreenContent(
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
                     Text(
-                        text = "Upload from device",
+                        text = "Cihazdan yükle",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -747,7 +747,7 @@ private fun EditProfileScreenContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Reset Initial ($draftInitial)",
+                    text = "Baş Harfe Dön ($draftInitial)",
                     color = colors.textSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -792,7 +792,7 @@ private fun EditProfileScreenContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Find Avatar Online",
+                            text = "İnternette Avatar Bul",
                             color = colors.textPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
@@ -806,7 +806,7 @@ private fun EditProfileScreenContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Close finder",
+                                contentDescription = "Aramayı kapat",
                                 tint = colors.textSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -821,7 +821,7 @@ private fun EditProfileScreenContent(
                         OutlinedTextField(
                             value = onlineQuery,
                             onValueChange = { onlineQuery = it },
-                            placeholder = { Text("Character or image URL", fontSize = 12.sp) },
+                            placeholder = { Text("Karakter adı veya resim adresi", fontSize = 12.sp) },
                             singleLine = true,
                             shape = CircleShape,
                             colors = OutlinedTextFieldDefaults.colors(
@@ -852,7 +852,7 @@ private fun EditProfileScreenContent(
                                     modifier = Modifier.size(16.dp)
                                 )
                             } else {
-                                Text("Search", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Ara", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -896,7 +896,7 @@ private fun EditProfileScreenContent(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Preview Selected Image",
+                                text = "Seçilen Resmi Önizle",
                                 color = colors.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
@@ -928,7 +928,7 @@ private fun EditProfileScreenContent(
                                         contentColor = colors.textPrimary
                                     )
                                 ) {
-                                    Text("Cancel", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("İptal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Button(
                                     onClick = {
@@ -942,14 +942,14 @@ private fun EditProfileScreenContent(
                                         contentColor = colors.onAccent
                                     )
                                 ) {
-                                    Text("Use Avatar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Avatarı Kullan", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                     }
 
                     Text(
-                        text = "Results (tap to preview)",
+                        text = "Sonuçlar (önizlemek için dokun)",
                         color = colors.textSecondary,
                         fontSize = 11.sp
                     )
@@ -1011,7 +1011,7 @@ private fun EditProfileScreenContent(
                     contentColor = colors.onAccent
                 )
             ) {
-                Text("Save", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Kaydet", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
     }

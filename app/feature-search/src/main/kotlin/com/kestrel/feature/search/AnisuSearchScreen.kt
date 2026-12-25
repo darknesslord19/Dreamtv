@@ -228,7 +228,7 @@ fun AnisuSearchScreen(
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Search,
-                                contentDescription = "Search",
+                                contentDescription = "Ara",
                                 tint = colors.textSecondary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -242,7 +242,7 @@ fun AnisuSearchScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Clear",
+                                            contentDescription = "Temizle",
                                             tint = colors.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -254,7 +254,7 @@ fun AnisuSearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Mic,
-                                        contentDescription = "Voice search",
+                                        contentDescription = "Sesli arama",
                                         tint = KestrelTheme.colors.textPrimary,
                                         modifier = Modifier.size(19.dp)
                                     )
@@ -298,7 +298,7 @@ fun AnisuSearchScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Tune,
-                            contentDescription = "Filter providers",
+                            contentDescription = "Kaynakları filtrele",
                             tint = if (filteredCount > 0) accent else colors.textPrimary,
                             modifier = Modifier.size(21.dp)
                         )
@@ -342,7 +342,7 @@ fun AnisuSearchScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Scoped: $activeFilterNames",
+                            text = "Kapsam: $activeFilterNames",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = KestrelTheme.colors.textPrimary,
@@ -352,7 +352,7 @@ fun AnisuSearchScreen(
                         )
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear provider filter",
+                            contentDescription = "Kaynak filtresini temizle",
                             tint = accent,
                             modifier = Modifier.size(14.dp)
                         )
@@ -417,7 +417,7 @@ fun AnisuSearchScreen(
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = "Users",
+                            text = "Kullanıcılar",
                             color = if (isUserSearchMode) onAccent else colors.textSecondary,
                             fontSize = 13.sp,
                             fontWeight = if (isUserSearchMode) FontWeight.Bold else FontWeight.SemiBold,
@@ -470,7 +470,7 @@ fun AnisuSearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = "Back to genres",
+                                        contentDescription = "Türlere dön",
                                         tint = KestrelTheme.colors.textPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -497,7 +497,7 @@ fun AnisuSearchScreen(
                                 !uiState.genreError.isNullOrBlank() && uiState.genreItems.isEmpty() -> {
                                     EmptyStateView(
                                         icon = Icons.Outlined.ErrorOutline,
-                                        title = "Couldn't load ${activeGenre.name}",
+                                        title = "${activeGenre.name} yüklenemedi",
                                         description = uiState.genreError,
                                         actionLabel = "Retry",
                                         onAction = { onOpenGenre(activeGenre) },
@@ -507,8 +507,8 @@ fun AnisuSearchScreen(
                                 uiState.genreItems.isEmpty() -> {
                                     EmptyStateView(
                                         icon = Icons.Outlined.Search,
-                                        title = "No titles found",
-                                        description = "No titles matched ${activeGenre.name} in ${uiState.selectedCategory.displayName}.",
+                                        title = "İçerik bulunamadı",
+                                        description = "${uiState.selectedCategory.displayName} içinde ${activeGenre.name} için içerik yok.",
                                         modifier = Modifier.padding(bottom = 112.dp)
                                     )
                                 }
@@ -624,7 +624,7 @@ fun AnisuSearchScreen(
                                             modifier = Modifier.weight(1f)
                                         )
                                         Text(
-                                            text = "Recent",
+                                            text = "Son aramalar",
                                             fontSize = 11.sp,
                                             color = colors.textMuted
                                         )
@@ -748,13 +748,13 @@ fun AnisuSearchScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "Recent searches",
+                                                text = "Son aramalar",
                                                 fontSize = 16.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = colors.textPrimary
                                             )
                                             Text(
-                                                text = "Clear",
+                                                text = "Temizle",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = colors.textSecondary,
@@ -785,7 +785,7 @@ fun AnisuSearchScreen(
                                 item(key = "for_you_section") {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text(
-                                            text = "For you",
+                                            text = "Sana özel",
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = colors.textPrimary
@@ -831,7 +831,7 @@ fun AnisuSearchScreen(
                                 item(key = "fallback_discovery_row") {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text(
-                                            text = "Trending Now",
+                                            text = "Şu An Popüler",
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = colors.textPrimary
@@ -939,7 +939,7 @@ fun AnisuSearchScreen(
 
                                     if (group.items.isEmpty()) {
                                         Text(
-                                            text = "No matches found on ${group.providerName}.",
+                                            text = "${group.providerName} üzerinde sonuç yok.",
                                             color = colors.textMuted,
                                             fontSize = 13.sp,
                                             modifier = Modifier.padding(horizontal = 16.dp)
@@ -993,13 +993,13 @@ fun AnisuSearchScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Filter Search Providers",
+                            text = "Arama Kaynaklarını Filtrele",
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
                         Text(
-                            text = "Select 1 provider for strict isolation or multiple to compare",
+                            text = "Tek kaynakta aramak için 1, karşılaştırmak için birden fazla seç",
                             fontSize = 12.sp,
                             color = colors.textSecondary
                         )
@@ -1020,7 +1020,7 @@ fun AnisuSearchScreen(
 
                 if (uiState.providers.isEmpty()) {
                     Text(
-                        text = "No providers installed or enabled yet.",
+                        text = "Henüz kurulu veya etkin kaynak yok.",
                         color = colors.textSecondary,
                         fontSize = 13.5.sp,
                         modifier = Modifier.padding(vertical = 12.dp)
@@ -1102,7 +1102,7 @@ fun AnisuSearchScreen(
                         modifier = Modifier.size(17.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Apply Scope", fontWeight = FontWeight.Bold)
+                    Text("Uygula", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1159,7 +1159,7 @@ private fun AuraOutlineSearchChip(
         if (showRemove) {
             Icon(
                 imageVector = Icons.Outlined.Close,
-                contentDescription = "Remove $label",
+                contentDescription = "$label kaldır",
                 tint = colors.textMuted,
                 modifier = Modifier
                     .size(14.dp)
@@ -1257,7 +1257,7 @@ private fun AuraUsersSearchContent(
             SearchCommunityMember(
                 id = "self_user",
                 handle = "You",
-                subtitle = "Active Local Profile",
+                subtitle = "Etkin Yerel Profil",
                 roleId = guild.userRole,
                 badgeIds = guild.equippedBadgeIds,
                 points = guild.points,
@@ -1275,7 +1275,7 @@ private fun AuraUsersSearchContent(
                 base += SearchCommunityMember(
                     id = "member_${note.authorHandle.lowercase(Locale.US)}",
                     handle = note.authorHandle,
-                    subtitle = "Kizaku Community Curator",
+                    subtitle = "DreamTV Topluluk Küratörü",
                     roleId = note.authorRole,
                     badgeIds = note.authorBadgeIds,
                     points = 4200,
@@ -1308,8 +1308,8 @@ private fun AuraUsersSearchContent(
     if (filtered.isEmpty()) {
         EmptyStateView(
             icon = Icons.Outlined.Search,
-            title = "No matching users",
-            description = "No Kizaku Community user matched \"$query\". Try another handle or badge role.",
+            title = "Eşleşen kullanıcı yok",
+            description = "No DreamTV Community user matched \"$query\". Try another handle or badge role.",
             modifier = Modifier.padding(bottom = 112.dp)
         )
         return
@@ -1473,7 +1473,7 @@ private fun SearchMemberDossierDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("${member.points}", color = accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Points", color = colors.textSecondary, fontSize = 11.sp)
+                    Text("Puan", color = colors.textSecondary, fontSize = 11.sp)
                 }
                 Column(
                     modifier = Modifier
@@ -1484,7 +1484,7 @@ private fun SearchMemberDossierDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("${member.watchedCount}", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Tracked", color = colors.textSecondary, fontSize = 11.sp)
+                    Text("Takipte", color = colors.textSecondary, fontSize = 11.sp)
                 }
                 Column(
                     modifier = Modifier
@@ -1495,7 +1495,7 @@ private fun SearchMemberDossierDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("${member.picksCount}", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Picks", color = colors.textSecondary, fontSize = 11.sp)
+                    Text("Öneriler", color = colors.textSecondary, fontSize = 11.sp)
                 }
             }
 
@@ -1533,7 +1533,7 @@ private fun SearchMemberDossierDialog(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceHigh, contentColor = colors.textPrimary)
                 ) {
-                    Text("Close", fontWeight = FontWeight.SemiBold)
+                    Text("Kapat", fontWeight = FontWeight.SemiBold)
                 }
             }
         }

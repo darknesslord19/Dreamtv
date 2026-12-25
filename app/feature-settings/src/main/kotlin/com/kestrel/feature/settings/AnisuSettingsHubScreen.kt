@@ -899,7 +899,7 @@ fun AnisuSettingsHubScreen(
                         )
                     )
                     AnisuFrostedTopBar(
-                        title = "Kizaku (.zaku) Repositories",
+                        title = "DreamTV (.zaku) Repositories",
                         onBack = ::navigateUp,
                         blurSettings = settings.frostedBlur
                     )
@@ -1183,7 +1183,7 @@ private fun SettingsRootContent(
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Group,
-                        title = "Kizaku Community",
+                        title = "DreamTV Community",
                         subtitle = "User badges, Badge Shop, Circle Picks, standings & community options",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.KIZAKU_COMMUNITY) }
@@ -1238,7 +1238,7 @@ private fun SettingsRootContent(
                     SettingsNavRow(
                         icon = Icons.Outlined.Info,
                         title = "About",
-                        subtitle = "Kizaku Aura Glass version & links",
+                        subtitle = "DreamTV Aura Glass version & links",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.ABOUT) }
                     )
@@ -1473,8 +1473,8 @@ private fun ExtensionsHubContent(
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsNavRow(
                         icon = Icons.Outlined.Extension,
-                        title = "Kizaku (.zaku) Repositories",
-                        subtitle = "Add a Kizaku repo link & install .zaku providers",
+                        title = "DreamTV (.zaku) Repositories",
+                        subtitle = "Add a DreamTV repo link & install .zaku providers",
                         accent = accent,
                         onClick = { onNavigate(AuraSettingsRoute.KIZAKU_REPOS) }
                     )
@@ -2460,7 +2460,7 @@ private fun CustomAppLogoSettingsContent(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Pick any photo from your gallery. Kizaku will update your app logo, add your custom icon to your launcher, and restart the app.",
+                        text = "Pick any photo from your gallery. DreamTV will update your app logo, add your custom icon to your launcher, and restart the app.",
                         color = KestrelTheme.colors.textSecondary,
                         fontSize = 13.sp,
                         lineHeight = 19.sp
@@ -3505,7 +3505,7 @@ private fun ServerSearchSettingsContent(
  * Live GitHub Updates Dashboard (Extra #4):
  * - Displays Total Download count, Stars, Current vs Latest version & Check Update CTA
  * - Displays Structured Release Changelog (Added / Fixed / Changed) + per-release downloads
- * - Displays Full Recent GitHub Commit History from mdzisan01898-art/KizaKu
+ * - Displays Full Recent GitHub Commit History from darknesslord19/Dreamtv
  */
 @Composable
 private fun UpdatesSettingsContent(
@@ -3545,10 +3545,10 @@ private fun UpdatesSettingsContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Kizaku $appVersionName", color = KestrelTheme.colors.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("DreamTV $appVersionName", color = KestrelTheme.colors.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 text = overview?.latestVersion?.takeIf { it.isNotBlank() }?.let { "Latest on GitHub: $it" }
-                                    ?: "mdzisan01898-art/KizaKu",
+                                    ?: "darknesslord19/Dreamtv",
                                 color = KestrelTheme.colors.textSecondary,
                                 fontSize = 13.sp
                             )
@@ -3686,7 +3686,7 @@ private fun UpdatesSettingsContent(
 
         // 5. Recent GitHub Commits
         if (overview != null && overview.commits.isNotEmpty()) {
-            item { SettingsSectionLabel("RECENT COMMITS (mdzisan01898-art/KizaKu)") }
+            item { SettingsSectionLabel("RECENT COMMITS (darknesslord19/Dreamtv)") }
             item {
                 AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                     Column {

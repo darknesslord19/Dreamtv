@@ -38,7 +38,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kestrel.core.designsystem.KestrelTheme
 
-const val KIZAKU_TELEGRAM_URL = "https://t.me/KiazkuOfficials"
+const val KIZAKU_TELEGRAM_URL = ""
 
 @Composable
 fun JoinTelegramDialog(
@@ -68,7 +68,7 @@ fun JoinTelegramDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Join the Kizaku community",
+                        text = "Join the DreamTV community",
                         color = colors.textPrimary,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,

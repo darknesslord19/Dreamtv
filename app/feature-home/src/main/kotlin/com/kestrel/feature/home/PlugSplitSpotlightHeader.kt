@@ -220,7 +220,7 @@ internal fun PlugSplitSpotlightHeader(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = "Trending",
+                                text = "Popüler",
                                 color = Color.White,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -335,7 +335,7 @@ internal fun PlugSplitSpotlightHeader(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Watch Now",
+                                text = "Şimdi İzle",
                                 color = Color(0xFF0A0B12),
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold

@@ -42,7 +42,7 @@ enum class KestrelUiPack(
     AMBIENT_CINEMA(
         packId = "ui_ambient_cinema",
         displayName = "Ambient Cinema UI",
-        description = "Dynamic poster-tinted Phone Home UI with top Kizaku icon, multi-scraper genre pills & 4-icon floating glass dock.",
+        description = "Dynamic poster-tinted Phone Home UI with top DreamTV icon, multi-scraper genre pills & 4-icon floating glass dock.",
         slot = KestrelUiSlot.HOME_LAYOUT,
         swatchHex = 0xFF2EE59D,
         iconContainerHex = 0xFF153830,

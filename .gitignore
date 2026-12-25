@@ -18,3 +18,10 @@ captures/
 node_modules/
 dist/
 .DS_Store
+
+# signing keys never belong in the repo
+*.pk8
+*.pem
+*.p12
+*.keystore
+*.jks

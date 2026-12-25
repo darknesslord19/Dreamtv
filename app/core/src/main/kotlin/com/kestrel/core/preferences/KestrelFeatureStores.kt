@@ -340,7 +340,7 @@ enum class KizakuDetailPageStyle(val displayName: String, val subtitle: String) 
     ),
     MODERN_HUB(
         displayName = "Modern Hub (Classic)",
-        subtitle = "Existing KizaKu streaming details layout"
+        subtitle = "Existing DreamTV streaming details layout"
     )
 }
 
@@ -359,7 +359,7 @@ enum class KizakuLandscapePlayerStyle(val displayName: String, val subtitle: Str
     ),
     KIZAKU_CINEMA(
         displayName = "KizaKu Cinema (Default)",
-        subtitle = "Standard KizaKu split dock cinema HUD"
+        subtitle = "Standard DreamTV split dock cinema HUD"
     )
 }
 
@@ -389,7 +389,7 @@ enum class KizakuDownloadSheetStyle(val displayName: String, val subtitle: Strin
     ),
     HIGH_SPEED_SINGLE(
         displayName = "Compact Single Sheet",
-        subtitle = "Classic single-step KizaKu server sheet"
+        subtitle = "Classic single-step DreamTV server sheet"
     )
 }
 

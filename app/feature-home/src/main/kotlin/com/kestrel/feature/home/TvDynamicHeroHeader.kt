@@ -245,7 +245,7 @@ internal fun TvDynamicHeroHeader(
             ) {
                 if (onOpenSidebar != null) {
                     TvTopBreadcrumbPill(
-                        label = "Home",
+                        label = "Ana Sayfa",
                         icon = Icons.Outlined.Home,
                         onClick = onOpenSidebar
                     )
@@ -689,7 +689,7 @@ internal fun TvDynamicHeroHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = "Info",
+                        contentDescription = "Bilgi",
                         tint = if (infoFocused) Color(0xFF111216) else Color.White,
                         modifier = Modifier.size(20.dp)
                     )

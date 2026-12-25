@@ -54,7 +54,7 @@ class KestrelNotificationHelper @Inject constructor(
                 "App Updates",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Alerts when a new Kizaku release is available"
+                description = "Alerts when a new DreamTV release is available"
             },
             NotificationChannel(
                 CHANNEL_NEW_CONTENT,

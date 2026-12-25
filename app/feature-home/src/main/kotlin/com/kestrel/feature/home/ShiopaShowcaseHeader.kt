@@ -138,7 +138,7 @@ fun ShiopaShowcaseHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Menu,
-                        contentDescription = "Open menu",
+                        contentDescription = "Menüyü aç",
                         tint = topOrbTint,
                         modifier = Modifier.size(20.dp)
                     )
@@ -176,7 +176,7 @@ fun ShiopaShowcaseHeader(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
-                    contentDescription = "Notifications",
+                    contentDescription = "Bildirimler",
                     tint = topOrbTint,
                     modifier = Modifier.size(19.dp)
                 )
@@ -390,7 +390,7 @@ fun ShiopaShowcaseHeader(
                                 modifier = Modifier.size(19.dp)
                             )
                             Text(
-                                text = "Play",
+                                text = "Oynat",
                                 color = onAccent,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
@@ -654,7 +654,7 @@ internal fun ShiopaShowcaseTvHeader(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Play",
+                        text = "Oynat",
                         color = colors.onAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold

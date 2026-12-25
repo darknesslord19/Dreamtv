@@ -178,7 +178,7 @@ class AppShellPreferencesViewModel @Inject constructor(
                 profiles = state.profiles + UserProfile(
                     id = newId,
                     name = clean,
-                    subtitle = "Local account",
+                    subtitle = "Yerel hesap",
                     avatarColorHex = avatarColorHex,
                     avatarUrl = avatarUrl
                 )

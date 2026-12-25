@@ -243,7 +243,7 @@ fun TvDetailsScreen(
                         )
                         .padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
-                    Text(text = "Go Back", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text(text = "Geri Dön", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             }
             return
@@ -353,7 +353,7 @@ fun TvDetailsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "Geri",
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -492,7 +492,7 @@ fun TvDetailsScreen(
 
                         details.director?.takeIf { it.isNotBlank() }?.let { director ->
                             Text(
-                                text = "Director: $director",
+                                text = "Yönetmen: $director",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White.copy(alpha = 0.88f)
@@ -524,7 +524,7 @@ fun TvDetailsScreen(
                                         .padding(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
                                     Text(
-                                        text = "More",
+                                        text = "Daha fazla",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color.White.copy(alpha = 0.85f)
@@ -567,7 +567,7 @@ fun TvDetailsScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.PlayArrow,
-                                    contentDescription = "Play",
+                                    contentDescription = "Oynat",
                                     tint = Color.Black,
                                     modifier = Modifier.size(22.dp)
                                 )
@@ -596,7 +596,7 @@ fun TvDetailsScreen(
                             ) {
                                 Icon(
                                     imageVector = if (isFav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                    contentDescription = "Favorite",
+                                    contentDescription = "Favori",
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -619,7 +619,7 @@ fun TvDetailsScreen(
                             ) {
                                 Icon(
                                     imageVector = if (isWatched) Icons.Outlined.Check else Icons.Outlined.CheckCircleOutline,
-                                    contentDescription = "Mark Watched",
+                                    contentDescription = "İzlendi İşaretle",
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -643,7 +643,7 @@ fun TvDetailsScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Movie,
-                                        contentDescription = "Watch Trailer",
+                                        contentDescription = "Fragmanı İzle",
                                         tint = Color.White,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -671,7 +671,7 @@ fun TvDetailsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    text = "Episodes",
+                                    text = "Bölümler",
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
@@ -689,7 +689,7 @@ fun TvDetailsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 TvEpisodeToolbarButton(
-                                    label = "Mark Season Watched",
+                                    label = "Sezonu İzlendi İşaretle",
                                     active = isWatched,
                                     onClick = viewModel::markWatched
                                 )
@@ -701,7 +701,7 @@ fun TvDetailsScreen(
                                 )
 
                                 TvEpisodeToolbarButton(
-                                    label = "Sort",
+                                    label = "Sırala",
                                     active = sortDescending,
                                     trailingIcon = if (sortDescending) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
                                     onClick = { sortDescending = !sortDescending }
@@ -869,7 +869,7 @@ fun TvDetailsScreen(
                         }
                         if (credits.isEmpty()) {
                             Text(
-                                text = "No cast information available.",
+                                text = "Oyuncu bilgisi yok.",
                                 color = Color.White.copy(alpha = 0.62f),
                                 fontSize = 14.sp,
                                 modifier = Modifier.padding(horizontal = 42.dp)
@@ -1038,7 +1038,7 @@ fun TvDetailsScreen(
                     item(key = "tv_more_content") {
                         if (details.recommendations.isEmpty()) {
                             Text(
-                                text = "No similar titles available.",
+                                text = "Benzer içerik yok.",
                                 color = Color.White.copy(alpha = 0.62f),
                                 fontSize = 14.sp,
                                 modifier = Modifier.padding(horizontal = 42.dp)
@@ -1101,7 +1101,7 @@ fun TvDetailsScreen(
                     item(key = "tv_trailer_content") {
                         if (details.trailers.isEmpty()) {
                             Text(
-                                text = "No trailers available.",
+                                text = "Fragman yok.",
                                 color = Color.White.copy(alpha = 0.62f),
                                 fontSize = 14.sp,
                                 modifier = Modifier.padding(horizontal = 42.dp)
@@ -1134,7 +1134,7 @@ fun TvDetailsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Show Details",
+                        text = "Ayrıntıları Göster",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -1210,7 +1210,7 @@ fun TvDetailsScreen(
                             .padding(horizontal = 22.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = "Close",
+                            text = "Kapat",
                             color = if (closeFocused) Color.Black else Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
@@ -1242,7 +1242,7 @@ fun TvDetailsScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        text = "Where to search streams?",
+                        text = "Yayınlar nerede aransın?",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -1271,7 +1271,7 @@ fun TvDetailsScreen(
                                 .padding(vertical = 13.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("All Servers", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Tüm Sunucular", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                         Box(
                             modifier = Modifier
@@ -1289,7 +1289,7 @@ fun TvDetailsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Origin Only",
+                                text = "Yalnızca Asıl Kaynak",
                                 color = if (originFocused) Color.Black else Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
@@ -1308,7 +1308,7 @@ fun TvDetailsScreen(
                             )
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        Text("Cancel", color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp)
+                        Text("İptal", color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp)
                     }
                 }
             }
@@ -1358,7 +1358,7 @@ fun TvDetailsScreen(
                         )
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
-                    Text("Cancel", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("İptal", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -1888,7 +1888,7 @@ private fun TvTrailerCard(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.PlayArrow,
-                    contentDescription = "Play Trailer",
+                    contentDescription = "Fragmanı Oynat",
                     tint = Color.White,
                     modifier = Modifier.size(26.dp)
                 )
@@ -1996,7 +1996,7 @@ private fun TvStreamSourceDrawer(
                         )
                     } else {
                         Text(
-                            text = "${filteredStreams.size} streams ready",
+                            text = "${filteredStreams.size} yayın hazır",
                             fontSize = 12.sp,
                             color = Color.White.copy(alpha = 0.72f)
                         )
@@ -2015,7 +2015,7 @@ private fun TvStreamSourceDrawer(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Refresh, contentDescription = "Yenile", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     Box(
                         modifier = Modifier
@@ -2030,7 +2030,7 @@ private fun TvStreamSourceDrawer(
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Close", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Kapat", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -2068,7 +2068,7 @@ private fun TvStreamSourceDrawer(
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = "All (${allStreams.size})",
+                            text = "Tümü (${allStreams.size})",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selected) Color.Black else Color.White
@@ -2232,7 +2232,7 @@ private fun TvStreamSourceDrawer(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.PlayArrow,
-                                    contentDescription = "Play Stream",
+                                    contentDescription = "Yayını Oynat",
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -2399,7 +2399,7 @@ private fun TvCastFilmographyOverlay(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close",
+                                contentDescription = "Kapat",
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -2415,7 +2415,7 @@ private fun TvCastFilmographyOverlay(
                         Text(errorMessage, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp)
                     }
                     filteredCredits.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No titles match this filter.", color = Color.White.copy(alpha = 0.65f), fontSize = 15.sp)
+                        Text("Bu filtreye uyan içerik yok.", color = Color.White.copy(alpha = 0.65f), fontSize = 15.sp)
                     }
                     else -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 148.dp),
@@ -2643,7 +2643,7 @@ private fun TvStudioCatalogOverlay(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close",
+                                contentDescription = "Kapat",
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -2659,7 +2659,7 @@ private fun TvStudioCatalogOverlay(
                         Text(errorMessage, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp)
                     }
                     filteredTitles.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No titles match this filter.", color = Color.White.copy(alpha = 0.65f), fontSize = 15.sp)
+                        Text("Bu filtreye uyan içerik yok.", color = Color.White.copy(alpha = 0.65f), fontSize = 15.sp)
                     }
                     else -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 148.dp),

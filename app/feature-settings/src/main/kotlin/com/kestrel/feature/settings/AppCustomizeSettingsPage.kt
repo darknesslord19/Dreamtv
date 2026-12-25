@@ -434,7 +434,7 @@ internal fun AppCustomizePage(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Classic Kizaku",
+                            text = "Classic DreamTV",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = inkPrimary

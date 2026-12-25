@@ -345,7 +345,7 @@ fun KizakuReposContent(
             item(key = "zaku_add_form") {
                 AnisuFrostedCard(blurSettings = blur, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Add a Kizaku (.zaku) Repository", color = colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Add a DreamTV (.zaku) Repository", color = colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = input,
                             onValueChange = { input = it },

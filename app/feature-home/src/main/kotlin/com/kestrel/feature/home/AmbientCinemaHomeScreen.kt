@@ -312,7 +312,7 @@ internal fun AmbientCinemaHomeScreen(
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "Try another genre or enable more scrapers in App Mode.",
+                                text = "Başka bir tür dene veya Uygulama Modu'ndan daha fazla kaynak aç.",
                                 color = Color.White.copy(alpha = 0.72f),
                                 fontSize = 13.sp,
                                 textAlign = TextAlign.Center
@@ -325,7 +325,7 @@ internal fun AmbientCinemaHomeScreen(
                                     .padding(horizontal = 20.dp, vertical = 10.dp)
                             ) {
                                 Text(
-                                    text = "Back to For you",
+                                    text = "Sana özel'e dön",
                                     color = Color(0xFF061611),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
@@ -340,7 +340,7 @@ internal fun AmbientCinemaHomeScreen(
                     item(key = "ambient_continue_watching") {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
-                                text = "Continue watching for $activeProfileName",
+                                text = "$activeProfileName için izlemeye devam et",
                                 color = Color.White,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
@@ -394,7 +394,7 @@ internal fun AmbientCinemaHomeScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Show all",
+                                text = "Tümünü göster",
                                 color = MintPlayGreen,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -433,7 +433,7 @@ internal fun AmbientCinemaHomeScreen(
                     if (forYouItems.isNotEmpty()) {
                         item(key = "ambient_for_you") {
                             AmbientPosterRow(
-                                title = "For you",
+                                title = "Sana özel",
                                 items = forYouItems,
                                 onOpenMedia = onOpenMedia
                             )
@@ -459,7 +459,7 @@ internal fun AmbientCinemaHomeScreen(
                     if (onNowItems.isNotEmpty()) {
                         item(key = "ambient_on_now") {
                             AmbientPosterRow(
-                                title = "On now",
+                                title = "Şimdi",
                                 items = onNowItems,
                                 onOpenMedia = onOpenMedia
                             )
@@ -583,7 +583,7 @@ private fun KestrelAppBrandIcon(
         if (iconBitmap != null) {
             Image(
                 bitmap = iconBitmap.asImageBitmap(),
-                contentDescription = "Kizaku",
+                contentDescription = "DreamTV",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )

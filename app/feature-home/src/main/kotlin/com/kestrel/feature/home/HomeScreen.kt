@@ -554,7 +554,7 @@ fun HomeScreen(
                                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                     ) {
                                                         Icon(Icons.Outlined.PlayArrow, null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
-                                                        Text("Play", color = colors.onAccent, fontWeight = FontWeight.Bold)
+                                                        Text("Oynat", color = colors.onAccent, fontWeight = FontWeight.Bold)
                                                     }
                                                     Box(
                                                         modifier = Modifier
@@ -624,7 +624,7 @@ fun HomeScreen(
                 if (continueWatching.isNotEmpty() && selectedService == StreamingServiceFilter.ALL) {
                     item(key = "continue_watching", contentType = "continue_watching") {
                         HomeContinueWatchingRow(
-                            title = "Continue watching for $activeProfileName",
+                            title = "$activeProfileName için izlemeye devam et",
                             entries = continueWatching,
                             onResume = onResumeMedia ?: onOpenMedia,
                             horizontalPadding = 16.dp
@@ -666,8 +666,8 @@ fun HomeScreen(
                                 Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
                                     EmptyStateView(
                                         icon = Icons.Outlined.Explore,
-                                        title = "No titles found for ${selectedService.label}",
-                                        description = "Check your connection and try again.",
+                                        title = "${selectedService.label} için içerik yok",
+                                        description = "Bağlantını kontrol edip tekrar dene.",
                                         actionLabel = "Retry",
                                         onAction = { viewModel.loadServiceRows(selectedService) }
                                     )
@@ -805,7 +805,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Search,
-                            contentDescription = "Search",
+                            contentDescription = "Ara",
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
@@ -823,7 +823,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.VideoLibrary,
-                            contentDescription = "Select Provider",
+                            contentDescription = "Kaynak Seç",
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
@@ -1058,7 +1058,7 @@ fun ProviderSelectorSheet(
                 ) {
                     Column {
                         Text(
-                            text = "Select Provider",
+                            text = "Kaynak Seç",
                             color = colors.textPrimary,
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold
@@ -1077,7 +1077,7 @@ fun ProviderSelectorSheet(
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
                         Text(
-                            text = "All Providers",
+                            text = "Tüm Kaynaklar",
                             color = if (selectedProviderId == null) colors.onAccent else colors.textPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
@@ -1089,7 +1089,7 @@ fun ProviderSelectorSheet(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    placeholder = { Text("Search providers...", color = colors.textMuted) },
+                    placeholder = { Text("Kaynak ara...", color = colors.textMuted) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null, tint = colors.textSecondary) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
@@ -1230,7 +1230,7 @@ fun ProviderSelectorSheet(
                             .clickable(onClick = onDismiss)
                             .padding(horizontal = 20.dp, vertical = 10.dp)
                     ) {
-                        Text("Close", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("Kapat", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

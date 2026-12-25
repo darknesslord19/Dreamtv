@@ -391,7 +391,7 @@ fun TvProfileManagementScreen(
 
                     if (isSavingAvatar) {
                         Text(
-                            text = "Downloading avatar offline...",
+                            text = "Avatar indiriliyor...",
                             fontSize = 12.sp,
                             color = Color.White.copy(alpha = 0.8f)
                         )
@@ -484,7 +484,7 @@ fun TvProfileManagementScreen(
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
-                                                text = "New Profile",
+                                                text = "Yeni Profil",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isCreatingNew) TvHighlightOrange else Color.White
@@ -503,20 +503,20 @@ fun TvProfileManagementScreen(
                                 // Menu Rows matching IMG_20261129_194909_60eb5a7f.jpg
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     TvPreferenceMenuRow(
-                                        title = "Profile Name",
+                                        title = "Profil Adı",
                                         trailingValue = draftName,
                                         focusRequester = profileNameFocus,
                                         onClick = { showNameDialog = true }
                                     )
 
                                     TvPreferenceMenuRow(
-                                        title = "Change Avatar",
+                                        title = "Avatarı Değiştir",
                                         trailingValue = "Online & Gallery",
                                         onClick = { rightMode = TvProfileRightMode.AVATAR_PICKER }
                                     )
 
                                     TvPreferenceMenuRow(
-                                        title = "Change Background",
+                                        title = "Arka Planı Değiştir",
                                         trailingValue = TvProfileBgColors.firstOrNull { it.first == draftColorHex }?.second ?: "Custom",
                                         trailingColorSwatch = Color(draftColorHex),
                                         focusRequester = changeBgFocus,
@@ -562,7 +562,7 @@ fun TvProfileManagementScreen(
 
                                     if (hasDeleteRow) {
                                         TvPreferenceMenuRow(
-                                            title = "Delete Profile",
+                                            title = "Profili Sil",
                                             trailingValue = "Remove",
                                             isDestructive = true,
                                             focusRequester = deleteProfileFocus,
@@ -583,7 +583,7 @@ fun TvProfileManagementScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Avatars selected online are downloaded & saved offline.",
+                                    text = "İnternetten seçilen avatarlar indirilip cihaza kaydedilir.",
                                     fontSize = 12.sp,
                                     color = Color.White.copy(alpha = 0.5f),
                                     modifier = Modifier
@@ -617,7 +617,7 @@ fun TvProfileManagementScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = "CANCEL",
+                                            text = "İPTAL",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp,
@@ -695,13 +695,13 @@ fun TvProfileManagementScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                            contentDescription = "Back",
+                                            contentDescription = "Geri",
                                             tint = Color.White,
                                             modifier = Modifier.size(19.dp)
                                         )
                                     }
                                     Text(
-                                        text = "Choose an avatar",
+                                        text = "Bir avatar seç",
                                         fontSize = 26.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color.White
@@ -725,7 +725,7 @@ fun TvProfileManagementScreen(
                                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                                         ) {
                                             Text(
-                                                text = "Use Initial",
+                                                text = "Baş Harfi Kullan",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = Color.White
@@ -745,7 +745,7 @@ fun TvProfileManagementScreen(
                                             .padding(horizontal = 18.dp, vertical = 8.dp)
                                     ) {
                                         Text(
-                                            text = "Done",
+                                            text = "Tamam",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.Black
@@ -792,7 +792,7 @@ fun TvProfileManagementScreen(
                                     ) {
                                         if (avatarSearchQuery.isEmpty()) {
                                             Text(
-                                                text = "Search character online or paste image URL...",
+                                                text = "Karakter ara veya resim adresi yapıştır...",
                                                 fontSize = 13.sp,
                                                 color = Color.White.copy(alpha = 0.45f),
                                                 maxLines = 1,
@@ -856,7 +856,7 @@ fun TvProfileManagementScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Close,
-                                                contentDescription = "Clear",
+                                                contentDescription = "Temizle",
                                                 tint = Color.White.copy(alpha = 0.75f),
                                                 modifier = Modifier.size(14.dp)
                                             )
@@ -889,7 +889,7 @@ fun TvProfileManagementScreen(
                                         )
                                     } else {
                                         Text(
-                                            text = "Search",
+                                            text = "Ara",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
@@ -945,7 +945,7 @@ fun TvProfileManagementScreen(
                                 if (onlineAvatars.isNotEmpty()) {
                                     item(key = "cat_online_results") {
                                         TvAvatarCategorySection(
-                                            title = "Online Search Results (${onlineAvatars.size})",
+                                            title = "Arama Sonuçları (${onlineAvatars.size})",
                                             avatars = onlineAvatars,
                                             selectedUrl = draftAvatarUrl,
                                             onSelectAvatar = { item -> selectAndDownloadAvatar(item.imageUrl) }
@@ -1142,7 +1142,7 @@ private fun TvProfileNameDialog(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Edit Profile Name",
+                text = "Profil Adını Düzenle",
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
@@ -1151,7 +1151,7 @@ private fun TvProfileNameDialog(
                 value = nameInput,
                 onValueChange = { nameInput = it },
                 singleLine = true,
-                placeholder = { Text("Enter name...", color = Color.White.copy(alpha = 0.45f)) },
+                placeholder = { Text("Ad yaz...", color = Color.White.copy(alpha = 0.45f)) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = TvHighlightOrange,
                     unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
@@ -1182,7 +1182,7 @@ private fun TvProfileNameDialog(
                         )
                         .padding(horizontal = 18.dp, vertical = 10.dp)
                 ) {
-                    Text("Cancel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("İptal", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Box(
@@ -1196,7 +1196,7 @@ private fun TvProfileNameDialog(
                         )
                         .padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
-                    Text("Save", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("Kaydet", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                 }
             }
         }

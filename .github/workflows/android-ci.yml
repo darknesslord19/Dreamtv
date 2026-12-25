@@ -72,8 +72,6 @@ jobs:
         with:
           gradle-version: 8.13
 
-      # Signing key from GitHub Secrets (Settings -> Secrets and variables -> Actions).
-      # Missing secrets = build still works (falls back to app/debug.keystore).
       - name: Fetch sherpa-onnx AAR (Offline Hindi AI Dubbing Engine)
         run: |
           mkdir -p app/libs
@@ -83,25 +81,31 @@ jobs:
           ls -lh app/libs/sherpa-onnx.aar
 
       - name: Prepare signing key
+        if: matrix.variant == 'release'
         shell: bash
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SIGNING_PK8_BASE64: ${{ secrets.SIGNING_PK8_BASE64 }}
+          SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kestrel-release.keystore"
-            {
-              echo "KESTREL_KEYSTORE_PATH=$RUNNER_TEMP/kestrel-release.keystore"
-              echo "KESTREL_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-              echo "KESTREL_KEY_ALIAS=$KEY_ALIAS"
-              echo "KESTREL_KEY_PASSWORD=$KEY_PASSWORD"
-            } >> "$GITHUB_ENV"
-            echo "Signing with the private release key from Secrets."
-          else
-            echo "No signing secrets found - using the fallback debug.keystore."
+          set -euo pipefail
+          if [ -z "$SIGNING_PK8_BASE64" ] || [ -z "$SIGNING_CERT_BASE64" ]; then
+            echo "::error::Add the SIGNING_PK8_BASE64 and SIGNING_CERT_BASE64 repository secrets."
+            exit 1
           fi
+          umask 077
+          D="$RUNNER_TEMP/signing"; mkdir -p "$D"
+          echo "$SIGNING_PK8_BASE64" | base64 -d > "$D/key.pk8"
+          echo "$SIGNING_CERT_BASE64" | base64 -d > "$D/cert.pem"
+          openssl pkey -inform DER -in "$D/key.pk8" -out "$D/key.pem" 2>/dev/null || openssl pkey -in "$D/key.pk8" -out "$D/key.pem"
+          PASS="$(openssl rand -hex 24)"; echo "::add-mask::$PASS"
+          PASS="$PASS" openssl pkcs12 -export -name release -inkey "$D/key.pem" -in "$D/cert.pem" -out "$D/release.p12" -passout env:PASS
+          rm -f "$D/key.pk8" "$D/key.pem"
+          {
+            echo "KESTREL_KEYSTORE_PATH=$D/release.p12"
+            echo "KESTREL_KEYSTORE_PASSWORD=$PASS"
+            echo "KESTREL_KEY_ALIAS=release"
+            echo "KESTREL_KEY_PASSWORD=$PASS"
+          } >> "$GITHUB_ENV"
 
       # One variant per runner (see matrix above). Lint-vital is skipped for release because the
       # "Tests and Lint" workflow already covers it.
@@ -204,7 +208,7 @@ jobs:
               *arm64-v8a*)   abi="arm64-v8a" ;;
               *) continue ;;
             esac
-            cp "$f" "${STAGE}/Kizaku-${VERSION_NAME}-${abi}.apk"
+            cp "$f" "${STAGE}/DreamTV-${VERSION_NAME}-${abi}.apk"
             count=$((count + 1))
           done
           if [ "$count" -eq 0 ]; then
@@ -227,7 +231,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --target "$GITHUB_SHA" \
-            --title "Kizaku ${VERSION_NAME}" \
+            --title "DreamTV ${VERSION_NAME}" \
             --notes-file "$NOTES_FILE"
 
           {

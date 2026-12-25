@@ -553,7 +553,7 @@ fun AppUiEditorStudioPage(
                                 onValueChange = { draft = draft.copy(enabled = true, customBrandTitle = it.take(24)) },
                                 singleLine = true,
                                 label = { Text("Custom App Header Title", fontSize = 11.5.sp) },
-                                placeholder = { Text("Kizaku", color = colors.textMuted) },
+                                placeholder = { Text("DreamTV", color = colors.textMuted) },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(

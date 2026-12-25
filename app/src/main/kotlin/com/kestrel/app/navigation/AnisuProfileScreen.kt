@@ -288,7 +288,7 @@ fun AnisuProfileScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = "Geri",
                                 tint = colors.textPrimary
                             )
                         }
@@ -334,7 +334,7 @@ fun AnisuProfileScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Nothing in $overlayTitle yet. Open any movie or show and tap + or Watch to see it here.",
+                                text = "$overlayTitle henüz boş. Bir film veya dizi açıp + ya da İzle'ye dokunduğunda burada görünür.",
                                 color = KestrelTheme.colors.textSecondary,
                                 fontSize = 14.sp,
                                 textAlign = TextAlign.Center,
@@ -384,7 +384,7 @@ fun AnisuProfileScreen(
                         IconButton(onClick = onOpenSettings) {
                             Icon(
                                 imageVector = Icons.Outlined.Settings,
-                                contentDescription = "Settings",
+                                contentDescription = "Ayarlar",
                                 tint = KestrelTheme.colors.textPrimary,
                                 modifier = Modifier.size(25.dp)
                             )
@@ -622,7 +622,7 @@ fun AnisuProfileScreen(
                             IconButton(onClick = { showEditProfileDialog = true }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Edit profile",
+                                    contentDescription = "Profili düzenle",
                                     tint = if (hasBanner) Color.White else colors.textSecondary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -640,13 +640,13 @@ fun AnisuProfileScreen(
                     ) {
                         ProfileQuickActionButton(
                             icon = Icons.Outlined.Download,
-                            label = "Downloads",
+                            label = "İndirilenler",
                             onClick = onOpenDownloads,
                             modifier = Modifier.weight(1f)
                         )
                         ProfileQuickActionButton(
                             icon = Icons.Outlined.StarOutline,
-                            label = "My List",
+                            label = "Listem",
                             onClick = {
                                 selectedBucket = WatchlistBucket.FAVOURITES
                                 libraryOverlay = ProfileLibraryOverlay.MY_LIST
@@ -655,13 +655,13 @@ fun AnisuProfileScreen(
                         )
                         ProfileQuickActionButton(
                             icon = Icons.Outlined.PlayCircleOutline,
-                            label = "Continue",
+                            label = "Devam et",
                             onClick = { libraryOverlay = ProfileLibraryOverlay.CONTINUE },
                             modifier = Modifier.weight(1f)
                         )
                         ProfileQuickActionButton(
                             icon = Icons.Outlined.CollectionsBookmark,
-                            label = "Collection",
+                            label = "Koleksiyon",
                             onClick = { libraryOverlay = ProfileLibraryOverlay.COLLECTION },
                             modifier = Modifier.weight(1f)
                         )
@@ -697,10 +697,10 @@ fun AnisuProfileScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Recommend", tint = accent, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Rounded.Add, contentDescription = "Öner", tint = accent, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "Recommend",
+                                text = "Öner",
                                 color = KestrelTheme.colors.textPrimary,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -741,10 +741,10 @@ fun AnisuProfileScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Icon(Icons.Rounded.Groups, contentDescription = "Community", tint = accent, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Rounded.Groups, contentDescription = "Topluluk", tint = accent, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "Community",
+                                text = "Topluluk",
                                 color = KestrelTheme.colors.textPrimary,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -766,40 +766,35 @@ fun AnisuProfileScreen(
                     ) {
                         ProfileMenuCardRow(
                             icon = Icons.Outlined.Settings,
-                            title = "Settings",
+                            title = "Ayarlar",
                             onClick = onOpenSettings
                         )
                         ProfileMenuCardRow(
                             icon = Icons.Outlined.HelpOutline,
-                            title = "Help center",
+                            title = "Yardım merkezi",
                             onClick = { showHelpDialog = true }
                         )
                         ProfileMenuCardRow(
-                            icon = Icons.AutoMirrored.Rounded.Send,
-                            title = "Telegram",
-                            onClick = { openBrowser("https://t.me/KiazkuOfficials") }
-                        )
-                        ProfileMenuCardRow(
                             icon = Icons.Outlined.BugReport,
-                            title = "Report a bug",
-                            onClick = { openBrowser("https://t.me/KiazkuOfficials") }
+                            title = "Hata bildir",
+                            onClick = { openBrowser("https://github.com/darknesslord19/Dreamtv/issues") }
                         )
                         ProfileMenuCardRow(
                             icon = Icons.Rounded.Sync,
-                            title = "Update",
+                            title = "Güncelle",
                             subtitle = "v$appVersionName",
                             onClick = onOpenUpdates
                         )
                         ProfileToggleRow(
-                            title = "Incognito mode",
-                            subtitle = "Do not save watch or reading history",
+                            title = "Gizli mod",
+                            subtitle = "İzleme ve okuma geçmişini kaydetme",
                             checked = incognitoEnabled,
                             onCheckedChange = onToggleIncognito
                         )
                         val atelierConfig by KestrelAtelierStore.state.collectAsState()
                         ProfileToggleRow(
-                            title = "News tab",
-                            subtitle = "Show News in the navigation bar",
+                            title = "Haberler sekmesi",
+                            subtitle = "Haberleri alt menüde göster",
                             checked = AtelierNavTabId.NEWS in atelierConfig.canvasDock.visibleTabs,
                             onCheckedChange = { show ->
                                 KestrelAtelierStore.updateCanvasDock { cfg ->
@@ -845,13 +840,13 @@ fun AnisuProfileScreen(
             containerColor = colors.surfaceLow,
             titleContentColor = colors.textPrimary,
             textContentColor = colors.textSecondary,
-            title = { Text("Edit Profile", fontWeight = FontWeight.Bold) },
+            title = { Text("Profili Düzenle", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = draftName,
                         onValueChange = { draftName = it },
-                        label = { Text("Display Name") },
+                        label = { Text("Görünen Ad") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = colors.textPrimary,
@@ -864,7 +859,7 @@ fun AnisuProfileScreen(
                     OutlinedTextField(
                         value = draftAvatarUrl,
                         onValueChange = { draftAvatarUrl = it },
-                        label = { Text("Avatar Image URL (optional)") },
+                        label = { Text("Avatar resim adresi (isteğe bağlı)") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = colors.textPrimary,
@@ -927,12 +922,12 @@ fun AnisuProfileScreen(
                     )
                     showEditProfileDialog = false
                 }) {
-                    Text("Save", color = accent, fontWeight = FontWeight.Bold)
+                    Text("Kaydet", color = accent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEditProfileDialog = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text("İptal", color = colors.textSecondary)
                 }
             }
         )
@@ -944,21 +939,21 @@ fun AnisuProfileScreen(
             containerColor = colors.surfaceLow,
             titleContentColor = colors.textPrimary,
             textContentColor = colors.textSecondary,
-            title = { Text("Help Center", fontWeight = FontWeight.Bold) },
+            title = { Text("Yardım Merkezi", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "• Extensions & Sources: Open Settings -> Extensions & Sources to install CloudStream plugins, Stremio add-ons, or Manga & Novel repos.",
+                        "• Eklentiler ve Kaynaklar: CloudStream eklentileri, Stremio eklentileri veya Manga ve Roman depoları kurmak için Ayarlar -> Eklentiler ve Kaynaklar bölümünü aç.",
                         fontSize = 13.5.sp,
                         lineHeight = 19.sp
                     )
                     Text(
-                        "• Notifications: Tap the bell on Home or Notify on any title to enable release alerts when new episodes arrive.",
+                        "• Bildirimler: Yeni bölüm uyarıları için Ana Sayfa'daki zile veya herhangi bir içerikte Bildir'e dokun.",
                         fontSize = 13.5.sp,
                         lineHeight = 19.sp
                     )
                     Text(
-                        "• Aura Music: Open Music from your Profile quick strip for Listen Now, New Releases, Library, and Search.",
+                        "• Aura Müzik: Şimdi Dinle, Yeni Çıkanlar, Kitaplık ve Arama için Profil kısayollarından Müzik'i aç.",
                         fontSize = 13.5.sp,
                         lineHeight = 19.sp
                     )
@@ -967,14 +962,14 @@ fun AnisuProfileScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showHelpDialog = false
-                    openBrowser("https://github.com/mdzisan01898-art/KizaKu#readme")
+                    openBrowser("https://github.com/darknesslord19/Dreamtv#readme")
                 }) {
-                    Text("Open Docs", color = accent)
+                    Text("Belgeleri Aç", color = accent)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showHelpDialog = false }) {
-                    Text("Close", color = colors.textSecondary)
+                    Text("Kapat", color = colors.textSecondary)
                 }
             }
         )
@@ -1150,9 +1145,9 @@ private fun ProfileRecommendPickDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Recommend to Community", color = KestrelTheme.colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Topluluğa Öner", color = KestrelTheme.colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(
-                text = "Posting as $authorHandle · Shown on Home & Community (+25 pts)",
+                text = "$authorHandle olarak paylaşılıyor · Ana Sayfa ve Topluluk'ta görünür (+25 puan)",
                 color = accent,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
@@ -1240,8 +1235,8 @@ private fun ProfileRecommendPickDialog(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("Title Name", fontSize = 12.sp) },
-                placeholder = { Text("Pick from provider above or type title...", fontSize = 12.sp) },
+                label = { Text("İçerik Adı", fontSize = 12.sp) },
+                placeholder = { Text("Yukarıdaki kaynaktan seç veya ad yaz...", fontSize = 12.sp) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -1277,7 +1272,7 @@ private fun ProfileRecommendPickDialog(
                 }
             }
 
-            Text("Tags (up to 5)", color = KestrelTheme.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Etiketler (en fazla 5)", color = KestrelTheme.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1312,7 +1307,7 @@ private fun ProfileRecommendPickDialog(
                 OutlinedTextField(
                     value = customTagInput,
                     onValueChange = { customTagInput = it },
-                    label = { Text("Add custom tag", fontSize = 11.sp) },
+                    label = { Text("Özel etiket ekle", fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1333,15 +1328,15 @@ private fun ProfileRecommendPickDialog(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
                 ) {
-                    Text("Add", fontWeight = FontWeight.Bold)
+                    Text("Ekle", fontWeight = FontWeight.Bold)
                 }
             }
 
             OutlinedTextField(
                 value = reason,
                 onValueChange = { reason = it },
-                label = { Text("Why recommend this title?", fontSize = 12.sp) },
-                placeholder = { Text("Write a spoiler-free review for users...", fontSize = 12.sp) },
+                label = { Text("Bunu neden öneriyorsun?", fontSize = 12.sp) },
+                placeholder = { Text("Kullanıcılar için spoilersız bir yorum yaz...", fontSize = 12.sp) },
                 minLines = 3,
                 maxLines = 5,
                 modifier = Modifier.fillMaxWidth(),
@@ -1363,7 +1358,7 @@ private fun ProfileRecommendPickDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Tag as Mature / 18+ content", color = KestrelTheme.colors.textPrimary, fontSize = 13.sp)
+                Text("Yetişkin / 18+ olarak işaretle", color = KestrelTheme.colors.textPrimary, fontSize = 13.sp)
                 Text(
                     text = if (isMature) "Mature" else "Standard",
                     color = if (isMature) Color(0xFFFB7185) else accent,
@@ -1383,7 +1378,7 @@ private fun ProfileRecommendPickDialog(
                         .height(44.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Cancel", color = KestrelTheme.colors.textPrimary)
+                    Text("İptal", color = KestrelTheme.colors.textPrimary)
                 }
                 val dialogContext = LocalContext.current
                 val dialogScope = rememberCoroutineScope()
@@ -1419,7 +1414,7 @@ private fun ProfileRecommendPickDialog(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
                 ) {
-                    Text("Upload Pick", fontWeight = FontWeight.Bold)
+                    Text("Öneriyi Paylaş", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1673,8 +1668,8 @@ private fun ProfileStatsAndBadgeShopDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("$profileName Stats & Badges", color = KestrelTheme.colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Real watch time, reading streaks & XP rank", color = KestrelTheme.colors.textSecondary, fontSize = 11.5.sp)
+                    Text("$profileName İstatistik ve Rozetleri", color = KestrelTheme.colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Gerçek izleme süresi, okuma serisi ve XP sıralaması", color = KestrelTheme.colors.textSecondary, fontSize = 11.5.sp)
                 }
                 Row(
                     modifier = Modifier
@@ -1686,7 +1681,7 @@ private fun ProfileStatsAndBadgeShopDialog(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(Icons.Rounded.EmojiEvents, null, tint = accent, modifier = Modifier.size(14.dp))
-                    Text("$points pts", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("$points puan", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -1795,18 +1790,18 @@ private fun ProfileStatsAndBadgeShopDialog(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Daily averages", color = KestrelTheme.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Günlük ortalamalar", color = KestrelTheme.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("AVG EPISODES", color = KestrelTheme.colors.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("ORT. BÖLÜM", color = KestrelTheme.colors.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
                         Text(String.format(Locale.US, "%.1f /day", stats.avgEpisodesPerDay), color = KestrelTheme.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("AVG CHAPTERS", color = KestrelTheme.colors.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("ORT. KISIM", color = KestrelTheme.colors.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
                         Text(String.format(Locale.US, "%.1f /day", stats.avgChaptersPerDay), color = KestrelTheme.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("STREAK", color = KestrelTheme.colors.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("SERİ", color = KestrelTheme.colors.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
                         Text("${stats.currentStreakDays}d / ${stats.longestStreakDays}d", color = KestrelTheme.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -1841,7 +1836,7 @@ private fun ProfileStatsAndBadgeShopDialog(
                         }
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("FAVORITE TITLE", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("FAVORİ İÇERİK", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(
                             text = fav.title,
                             color = KestrelTheme.colors.textPrimary,
@@ -1883,8 +1878,8 @@ private fun ProfileStatsAndBadgeShopDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Activity Heatmap", color = KestrelTheme.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Last 91 days", color = KestrelTheme.colors.textMuted, fontSize = 10.5.sp)
+                    Text("Etkinlik Haritası", color = KestrelTheme.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Son 91 gün", color = KestrelTheme.colors.textMuted, fontSize = 10.5.sp)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1922,7 +1917,7 @@ private fun ProfileStatsAndBadgeShopDialog(
                     }
                 }
                 Text(
-                    text = "Time is counted while a video plays or a chapter is open.",
+                    text = "Süre, video oynarken veya bir kısım açıkken sayılır.",
                     color = KestrelTheme.colors.textMuted,
                     fontSize = 10.sp
                 )
@@ -1941,7 +1936,7 @@ private fun ProfileStatsAndBadgeShopDialog(
             }
 
             Text(
-                text = "Badge Shop · 30 Watching Points Each (${equippedBadgeIds.size}/3 Equipped)",
+                text = "Rozet Mağazası · Tanesi 30 İzleme Puanı (${equippedBadgeIds.size}/3 Takılı)",
                 color = KestrelTheme.colors.textPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
@@ -2024,7 +2019,7 @@ private fun ProfileStatsAndBadgeShopDialog(
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
             ) {
-                Text("Done", fontWeight = FontWeight.Bold)
+                Text("Tamam", fontWeight = FontWeight.Bold)
             }
         }
     }

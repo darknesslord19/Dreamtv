@@ -294,7 +294,7 @@ internal fun KizakuBoxedDetails(
                         item(key = "progress") {
                             InfoBox {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Watching progress", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("İzleme ilerlemesi", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text("${lastIndex + 1} / ${details.episodes.size}", color = colors.accent, fontSize = 12.sp)
                                 }
                                 WavyProgressBar(
@@ -317,7 +317,7 @@ internal fun KizakuBoxedDetails(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 ScallopSeal(rating?.let { String.format(Locale.US, "%.1f", it) } ?: "—", 60.dp, colors.accent, 16.sp)
                                 Column {
-                                    Text("Score", color = colors.textSecondary, fontSize = 11.sp)
+                                    Text("Puan", color = colors.textSecondary, fontSize = 11.sp)
                                     Text(
                                         text = when {
                                             rating == null -> "Not rated"
@@ -380,7 +380,7 @@ internal fun KizakuBoxedDetails(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Status", color = colors.textSecondary, fontSize = 11.sp)
+                                    Text("Durum", color = colors.textSecondary, fontSize = 11.sp)
                                     Text("● $status", color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -407,7 +407,7 @@ internal fun KizakuBoxedDetails(
                                 }
                                 val tags = extended.weightedTags.filterNot { it.isSpoiler }
                                 if (tags.isNotEmpty()) {
-                                    Text("Tags", color = colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("Etiketler", color = colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         (if (tagsOpen) tags else tags.take(8)).forEach { tag ->
                                             Text(
@@ -561,7 +561,7 @@ internal fun KizakuBoxedDetails(
                                     seasons.forEach { s -> Pill("Season $s", s == season) { season = s } }
                                 }
                             } else if (seasonEpisodes.isEmpty()) {
-                                Text("No episodes available.", color = colors.textSecondary, fontSize = 12.5.sp)
+                                Text("Bölüm yok.", color = colors.textSecondary, fontSize = 12.5.sp)
                             }
                         }
                     }
@@ -594,7 +594,7 @@ internal fun KizakuBoxedDetails(
                                 OutlinedTextField(
                                     value = draft,
                                     onValueChange = { draft = it },
-                                    placeholder = { Text("Share your thoughts…", fontSize = 12.sp) },
+                                    placeholder = { Text("Düşünceni paylaş…", fontSize = 12.sp) },
                                     singleLine = true,
                                     shape = CircleShape,
                                     colors = OutlinedTextFieldDefaults.colors(
@@ -944,7 +944,7 @@ fun KizakuVerticalEpisodeRowCard(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Download,
-                    contentDescription = "Download Episode",
+                    contentDescription = "Bölümü İndir",
                     tint = Color.White,
                     modifier = Modifier.size(16.dp)
                 )

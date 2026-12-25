@@ -301,7 +301,7 @@ fun AtelierCustomDetailsStage(
                                     modifier = Modifier.size(stage.actionIconSizeDp.coerceIn(16, 28).dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("Watch Now", color = onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Şimdi İzle", color = onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -319,7 +319,7 @@ fun AtelierCustomDetailsStage(
                             ) {
                                 Icon(
                                     imageVector = if (isSavedInWatchlist) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkAdd,
-                                    contentDescription = "Watchlist",
+                                    contentDescription = "İzleme Listesi",
                                     tint = if (isSavedInWatchlist) accent else Color.White,
                                     modifier = Modifier.size(stage.actionIconSizeDp.coerceIn(16, 28).dp)
                                 )

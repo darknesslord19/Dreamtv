@@ -477,7 +477,7 @@ fun AnisuHomeScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Menu,
-                                            contentDescription = "Open menu",
+                                            contentDescription = "Menüyü aç",
                                             tint = if (isLightTheme) themeColors.textPrimary else Color.White,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -557,7 +557,7 @@ fun AnisuHomeScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = "Reset",
+                                text = "Sıfırla",
                                 color = accent,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -656,7 +656,7 @@ fun AnisuHomeScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Text(
-                                            text = "Retry",
+                                            text = "Tekrar Dene",
                                             color = onAccent,
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.Bold
@@ -671,7 +671,7 @@ fun AnisuHomeScreen(
                                             .padding(horizontal = 16.dp, vertical = 9.dp)
                                     ) {
                                         Text(
-                                            text = "Switch Provider",
+                                            text = "Kaynak Değiştir",
                                             color = themeColors.textPrimary,
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -733,7 +733,7 @@ fun AnisuHomeScreen(
                                         .padding(horizontal = 18.dp, vertical = 9.dp)
                                 ) {
                                     Text(
-                                        text = "Load More Titles",
+                                        text = "Daha Fazla Yükle",
                                         color = themeColors.textPrimary,
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold
@@ -792,7 +792,7 @@ private fun HomeCirclePicksRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Community Recommendations",
+                    text = "Topluluk Önerileri",
                     color = KestrelTheme.colors.textPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -805,7 +805,7 @@ private fun HomeCirclePicksRow(
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "LIVE COMMUNITY",
+                        text = "CANLI TOPLULUK",
                         color = accent,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -1297,7 +1297,7 @@ private fun AnisuHeroCarouselBanner(
                         modifier = Modifier.size(21.dp)
                     )
                     Text(
-                        text = "Play",
+                        text = "Oynat",
                         color = Color.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
@@ -1332,7 +1332,7 @@ private fun AnisuHeroCarouselBanner(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = "Details",
+                        contentDescription = "Ayrıntılar",
                         tint = Color.White,
                         modifier = Modifier.size(21.dp)
                     )
@@ -1401,7 +1401,7 @@ private fun HeroTopRightControls(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Widgets,
-                contentDescription = "Select Provider",
+                contentDescription = "Kaynak Seç",
                 tint = accentColor,
                 modifier = Modifier.size(17.dp)
             )
@@ -1434,7 +1434,7 @@ private fun HeroTopRightControls(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Notifications,
-                contentDescription = "Notifications",
+                contentDescription = "Bildirimler",
                 tint = Color.White,
                 modifier = Modifier.size(20.dp)
             )
@@ -1510,7 +1510,7 @@ private fun AnisuHomePosterRow(
             )
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "See all ${row.title}",
+                contentDescription = "Tümünü gör: ${row.title}",
                 tint = KestrelTheme.colors.textSecondary
             )
         }
@@ -1922,7 +1922,7 @@ private fun AnisuHighlightedPosterCarousel(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "View Details",
+                                text = "Ayrıntıları Gör",
                                 color = Color(0xFF0E1015),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold

@@ -108,7 +108,7 @@ fun MusicArtistScreen(
                     IconButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterStart)) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Ink)
                     }
-                    Text("KizaKu Music", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("DreamTV Music", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
             item {
