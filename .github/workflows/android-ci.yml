@@ -22,7 +22,7 @@ jobs:
   build:
     name: build (${{ matrix.variant }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     # Release and debug are built on TWO SEPARATE runners at the same time. That keeps the wall
     # time at ~10 min (instead of ~20) and gives each Gradle JVM the whole machine, so the old
     # "OutOfMemoryError: Java heap space" in :app:packageDebug cannot happen any more.
