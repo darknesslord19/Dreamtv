@@ -144,6 +144,8 @@ class DetailsViewModel @Inject constructor(
     private var studioCatalogJob: Job? = null
     private var lastOnlyOriginProvider: Boolean = false
     private var autoPlayedInCurrentSearch: Boolean = false
+    private var lastSessionLinksPushAtMs: Long = 0L
+    private var lastSessionLinksCount: Int = 0
 
     init {
         observeAppCustomize()
@@ -168,8 +170,20 @@ class DetailsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            catalogRepository.loadDetails(providerId, mediaUrl)
-                .onSuccess { details ->
+            val detailsResult = withTimeoutOrNull(26_000L) {
+                catalogRepository.loadDetails(providerId, mediaUrl)
+            } ?: Result.failure(IllegalStateException("Provider timed out loading details. Tap Retry to try again."))
+            detailsResult
+                .onSuccess { rawDetails ->
+                    val inferredYear = rawDetails.year ?: Regex("""\((\d{4})\)|\b((?:19|20)\d{2})\b""")
+                        .find(rawDetails.title)
+                        ?.let { m -> (m.groupValues[1].ifBlank { m.groupValues[2] }).toIntOrNull() }
+                        ?.takeIf { it in 1900..2100 }
+                    val details = if (rawDetails.year == null && inferredYear != null) {
+                        rawDetails.copy(year = inferredYear)
+                    } else {
+                        rawDetails
+                    }
                     val firstSeason = details.episodes.mapNotNull { it.season }.minOrNull()
                     _uiState.update {
                         it.copy(
@@ -414,15 +428,38 @@ class DetailsViewModel @Inject constructor(
             return
         }
 
-        val onlyOrigin = forceOriginOnly ?: false
+        val hasAnyMultiProviderEnabled = settings.searchAllInstalled ||
+            settings.searchEveryNuvio ||
+            settings.searchEveryStremio ||
+            settings.searchEveryCloudStream ||
+            settings.searchEveryVega ||
+            settings.searchEveryZangetsu ||
+            settings.searchEverySkyStream ||
+            settings.searchEveryHikari ||
+            settings.selectedNuvioIds.isNotEmpty() ||
+            settings.selectedStremioIds.isNotEmpty() ||
+            settings.selectedCloudStreamIds.isNotEmpty() ||
+            settings.selectedVegaIds.isNotEmpty() ||
+            settings.selectedZangetsuIds.isNotEmpty() ||
+            settings.selectedSkyStreamIds.isNotEmpty() ||
+            settings.selectedHikariIds.isNotEmpty()
+
+        val onlyOrigin = forceOriginOnly ?: !hasAnyMultiProviderEnabled
         lastOnlyOriginProvider = onlyOrigin
         autoPlayedInCurrentSearch = false
 
         val episodeChanged = _uiState.value.resolvingEpisode?.id != targetEpisode?.id
-        val effectiveQueryOptions = overrideQueryOptions ?: if (episodeChanged) {
-            ServerQueryOptions()
-        } else {
-            _uiState.value.serverQueryOptions
+        val effectiveQueryOptions = when {
+            overrideQueryOptions != null -> overrideQueryOptions
+            episodeChanged -> ServerQueryOptions(
+                searchAcrossProviders = hasAnyMultiProviderEnabled,
+                targetProviderId = if (hasAnyMultiProviderEnabled) null else details.providerId
+            )
+            !forceShowSheet -> _uiState.value.serverQueryOptions.copy(
+                searchAcrossProviders = hasAnyMultiProviderEnabled,
+                targetProviderId = if (hasAnyMultiProviderEnabled) null else details.providerId
+            )
+            else -> _uiState.value.serverQueryOptions
         }
 
         val dataUrl = targetEpisode?.dataUrl
@@ -541,7 +578,9 @@ class DetailsViewModel @Inject constructor(
 
                         val activeFilter = state.selectedServerFilterProviderId
                         val keepFilter = activeFilter != null && knownList.any { it.providerId == activeFilter }
-                        val firstFailedMsg = update.providers.firstOrNull { !it.errorMessage.isNullOrBlank() }?.errorMessage
+                        val firstMeaningfulError = update.providers
+                            .mapNotNull { p -> p.errorMessage?.trim()?.takeIf { it.isNotBlank() } }
+                            .firstOrNull { !it.contains("Unable to resolve host", ignoreCase = true) }
                         state.copy(
                             isResolvingLinks = !update.isComplete,
                             resolvedLinks = if (update.allStreams.isNotEmpty() || update.allSubtitles.isNotEmpty()) links else null,
@@ -552,7 +591,7 @@ class DetailsViewModel @Inject constructor(
                             totalServerCount = update.totalCount,
                             linkError = errorMsg,
                             serverToastMessage = when {
-                                noStreamsAtEnd -> firstFailedMsg ?: errorMsg
+                                noStreamsAtEnd -> firstMeaningfulError ?: errorMsg
                                 else -> state.serverToastMessage
                             },
                             isWaitingForAutoPlay = if (shouldAutoPlayNow || update.isComplete) false else state.isWaitingForAutoPlay,
@@ -566,6 +605,8 @@ class DetailsViewModel @Inject constructor(
 
                     if (shouldAutoPlayNow) {
                         autoPlayedInCurrentSearch = true
+                        lastSessionLinksPushAtMs = android.os.SystemClock.elapsedRealtime()
+                        lastSessionLinksCount = update.allStreams.size
                         val orderedByPriority = applySourcePriorityOrder(
                             streams = update.allStreams,
                             priorityOrder = playbackPrefs.sourcePriorityOrder
@@ -591,11 +632,19 @@ class DetailsViewModel @Inject constructor(
                         )
                         _uiState.update { it.copy(autoPlayEvent = it.autoPlayEvent + 1) }
                     } else if (autoPlayedInCurrentSearch && update.allStreams.isNotEmpty()) {
-                        playbackSessionManager.updateSession { current ->
-                            if (current.details.id == details.id && current.selectedEpisode?.id == targetEpisode?.id) {
-                                current.copy(links = links)
-                            } else {
-                                current
+                        // Throttle live session list pushes during active video playback so 200-1000+
+                        // provider searches never trigger constant PlayerScreen recompositions.
+                        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+                        val grewSignificantly = (update.allStreams.size - lastSessionLinksCount) >= 10
+                        if (update.isComplete || grewSignificantly || (nowElapsed - lastSessionLinksPushAtMs) >= 1_500L) {
+                            lastSessionLinksPushAtMs = nowElapsed
+                            lastSessionLinksCount = update.allStreams.size
+                            playbackSessionManager.updateSession { current ->
+                                if (current.details.id == details.id && current.selectedEpisode?.id == targetEpisode?.id) {
+                                    current.copy(links = links)
+                                } else {
+                                    current
+                                }
                             }
                         }
                     }
@@ -682,16 +731,26 @@ class DetailsViewModel @Inject constructor(
                 selectedStreamId = null
             )
         }
-        // If the provider hasn't been fetched yet or has 0 streams with different options, trigger targeted search
-        val existingStreams = _uiState.value.resolvedLinks?.streams.orEmpty()
+        // Do not cancel an in-flight multi-provider search when the user inspects "All Providers"
+        // or a provider that is still actively fetching. Only run a targeted search once idle or
+        // when the chosen provider already finished empty.
+        val stateNow = _uiState.value
+        val existingStreams = stateNow.resolvedLinks?.streams.orEmpty()
         val hasStreamsForSelection = if (providerId == null) {
             existingStreams.isNotEmpty()
         } else {
             existingStreams.any { it.providerId == providerId }
         }
-        if (!hasStreamsForSelection || provider?.isFetching == false && provider.streams.isEmpty()) {
+        val shouldTriggerTargeted = when {
+            providerId == null -> !stateNow.isResolvingLinks && !hasStreamsForSelection
+            provider?.isFetching == true -> false
+            !hasStreamsForSelection -> true
+            provider != null && !provider.isFetching && provider.streams.isEmpty() -> true
+            else -> false
+        }
+        if (shouldTriggerTargeted) {
             resolveForPlay(
-                episode = _uiState.value.resolvingEpisode,
+                episode = stateNow.resolvingEpisode,
                 forceOriginOnly = lastOnlyOriginProvider,
                 forceShowSheet = true,
                 overrideQueryOptions = nextOpts
@@ -703,7 +762,15 @@ class DetailsViewModel @Inject constructor(
         transform: (ServerQueryOptions) -> ServerQueryOptions,
         triggerSearch: Boolean = true
     ) {
-        val nextOpts = transform(_uiState.value.serverQueryOptions)
+        val details = _uiState.value.details
+        val rawNext = transform(_uiState.value.serverQueryOptions)
+        val nextOpts = if (!rawNext.searchAcrossProviders && rawNext.targetProviderId.isNullOrBlank() && details != null) {
+            rawNext.copy(targetProviderId = details.providerId)
+        } else {
+            rawNext
+        }
+        val effectiveOnlyOrigin = !nextOpts.searchAcrossProviders
+        lastOnlyOriginProvider = effectiveOnlyOrigin
         _uiState.update {
             it.copy(
                 serverQueryOptions = nextOpts,
@@ -713,7 +780,7 @@ class DetailsViewModel @Inject constructor(
         if (triggerSearch) {
             resolveForPlay(
                 episode = _uiState.value.resolvingEpisode,
-                forceOriginOnly = lastOnlyOriginProvider,
+                forceOriginOnly = effectiveOnlyOrigin,
                 forceShowSheet = true,
                 overrideQueryOptions = nextOpts
             )
@@ -962,10 +1029,19 @@ class DetailsViewModel @Inject constructor(
             return "No enabled stream providers matched your server search settings."
         }
         val errors = providers.mapNotNull { p ->
-            p.errorMessage?.takeIf { it.isNotBlank() }?.let { "${p.providerName}: $it" }
+            p.errorMessage?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotBlank() }?.let { msg ->
+                val shortMsg = if (msg.contains("Unable to resolve host", ignoreCase = true)) {
+                    val host = Regex("\"([^\"]+)\"").find(msg)?.groupValues?.get(1) ?: "DNS error"
+                    "Dead domain ($host)"
+                } else msg.take(80)
+                p.providerName to shortMsg
+            }
         }
-        return if (errors.isNotEmpty()) {
-            "No playable streams found across ${providers.size} server(s). ${errors.take(2).joinToString(" • ")}"
+        val sortedErrors = errors.sortedBy { it.second.startsWith("Dead domain") }
+        return if (sortedErrors.isNotEmpty()) {
+            "No playable streams found across ${providers.size} server(s). ${
+                sortedErrors.take(2).joinToString(" • ") { "${it.first}: ${it.second}" }
+            }"
         } else {
             "No playable streams found across ${providers.size} server(s)."
         }

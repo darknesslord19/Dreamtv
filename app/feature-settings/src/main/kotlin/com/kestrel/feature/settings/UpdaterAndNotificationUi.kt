@@ -218,7 +218,7 @@ fun InAppUpdateDialog(
                                 contentColor = colors.onAccent
                             )
                         ) {
-                            Text("Close", fontWeight = FontWeight.Bold)
+                            Text("Kapat", fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -484,7 +484,7 @@ internal fun NotificationsSettingsPage(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "Geri",
                         tint = colors.textPrimary,
                         modifier = Modifier.size(20.dp)
                     )
@@ -743,7 +743,7 @@ internal fun NotificationsSettingsPage(
                             tint = colors.textSecondary,
                             modifier = Modifier.size(15.dp)
                         )
-                        Text("Clear", fontSize = 12.sp, color = colors.textSecondary)
+                        Text("Temizle", fontSize = 12.sp, color = colors.textSecondary)
                     }
                 }
             }

@@ -170,7 +170,7 @@ fun AppUiEditorStudioPage(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "Geri",
                             tint = colors.textPrimary,
                             modifier = Modifier.size(20.dp)
                         )

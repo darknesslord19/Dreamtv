@@ -1408,7 +1408,7 @@ fun TvDetailsScreen(
                             antiSpoiler = !antiSpoiler
                             episodeMenuTarget = null
                         },
-                        Triple("Close", "Return to episode list", false) to {
+                        Triple("Kapat", "Return to episode list", false) to {
                             episodeMenuTarget = null
                         }
                     ).forEach { (meta, action) ->

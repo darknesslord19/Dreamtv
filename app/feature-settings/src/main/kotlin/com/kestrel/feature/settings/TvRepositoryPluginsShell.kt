@@ -260,7 +260,7 @@ internal fun TvRepositoryPluginsShell(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "Geri",
                             tint = colors.textPrimary,
                             modifier = Modifier.size(17.dp)
                         )
@@ -669,7 +669,7 @@ internal fun TvRepositoryPluginsShell(
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Outlined.Close, contentDescription = "Clear", tint = colors.textSecondary, modifier = Modifier.size(15.dp))
+                                        Icon(Icons.Outlined.Close, contentDescription = "Temizle", tint = colors.textSecondary, modifier = Modifier.size(15.dp))
                                     }
                                 }
                             }

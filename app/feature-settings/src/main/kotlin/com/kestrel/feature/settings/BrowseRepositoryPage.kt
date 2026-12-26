@@ -221,7 +221,7 @@ fun BrowseRepositoryPage(
                             trailingIcon = {
                                 if (ui.searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { viewModel.setRepoSearchQuery("") }) {
-                                        Icon(Icons.Outlined.Close, "Clear", tint = style.textSecondary)
+                                        Icon(Icons.Outlined.Close, "Temizle", tint = style.textSecondary)
                                     }
                                 }
                             },

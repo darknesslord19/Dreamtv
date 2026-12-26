@@ -216,7 +216,7 @@ internal fun KizakuBoxedDetails(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alpha = 0.45f,
-            modifier = Modifier.fillMaxSize().blur(70.dp)
+            modifier = Modifier.fillMaxSize().blur(32.dp)
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.35f), tint.copy(alpha = 0.85f)))))
         LazyColumn(
@@ -714,7 +714,7 @@ private fun BoxedHero(
             modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            RoundAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
+            RoundAction(Icons.AutoMirrored.Rounded.ArrowBack, "Geri", onBack)
             Spacer(Modifier.weight(1f))
             RoundAction(if (isNotified) Icons.Rounded.NotificationsActive else Icons.Outlined.Notifications, "Notify", onToggleNotify)
             RoundAction(Icons.Outlined.Share, "Share", onShare)

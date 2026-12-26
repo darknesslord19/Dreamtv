@@ -141,7 +141,7 @@ internal fun KestrelSubPageHeader(
         ) {
             KestrelOrbIconButton(
                 icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = "Geri",
                 onClick = onBack
             )
             Text(
@@ -387,7 +387,7 @@ internal fun KestrelGlassSearchInput(
                     IconButton(onClick = { onValueChange("") }) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear",
+                            contentDescription = "Temizle",
                             tint = colors.textSecondary,
                             modifier = Modifier.size(18.dp)
                         )

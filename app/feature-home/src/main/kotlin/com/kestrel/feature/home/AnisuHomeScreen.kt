@@ -44,8 +44,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -179,7 +181,7 @@ fun AnisuHomeScreen(
     dynamicBackgroundEnabled: Boolean = settings.dynamicPosterBackground,
     onOpenMenu: (() -> Unit)? = null
 ) {
-    var expandedCategoryRow by remember { mutableStateOf<CatalogRow?>(null) }
+    var expandedCategoryRowKey by remember { mutableStateOf<String?>(null) }
 
     val heroSlice = remember(heroItems) { heroItems.take(8) }
     var activeHeroMedia by remember(heroSlice) { mutableStateOf(heroSlice.firstOrNull()) }
@@ -212,11 +214,20 @@ fun AnisuHomeScreen(
             enabled = effectiveDynamicBg
         )
 
+        val expandedCategoryRow = remember(expandedCategoryRowKey, catalogRows) {
+            expandedCategoryRowKey?.let { key ->
+                catalogRows.firstOrNull { "${it.providerId}_${it.id}" == key }
+                    ?: catalogRows.firstOrNull { key.endsWith("::${it.title.lowercase()}") && it.providerId == key.substringBefore("::") }
+            }
+        }
         if (expandedCategoryRow != null) {
             AnisuCategoryGridScreen(
-                row = expandedCategoryRow!!,
+                row = expandedCategoryRow,
                 settings = settings,
-                onBack = { expandedCategoryRow = null },
+                isLoadingMore = isLoadingMore,
+                hasMorePages = hasMorePages || expandedCategoryRow.hasNextPage,
+                onLoadMore = onLoadMore,
+                onBack = { expandedCategoryRowKey = null },
                 onOpenDetails = onOpenDetails
             )
             return@Box
@@ -243,7 +254,10 @@ fun AnisuHomeScreen(
                 }
             }
             val extraRows = remaining.filterNot { row ->
-                row.id.lowercase() in disabledIds || row.title.lowercase() in disabledTitles
+                val isBuiltInRow = row.providerId.equals("builtin", ignoreCase = true) ||
+                    row.providerId.equals("built-in", ignoreCase = true) ||
+                    row.providerId.equals("built_in", ignoreCase = true)
+                isBuiltInRow && (row.id.lowercase() in disabledIds || row.title.lowercase() in disabledTitles)
             }
             (prioritized + extraRows).distinctBy { "${it.providerId}_${it.id}" }
         }
@@ -351,11 +365,11 @@ fun AnisuHomeScreen(
                 }
         }
 
-        // Keep the skeleton up while providers boot, so the empty box and filter chips never flash.
+        // Keep the skeleton up briefly while providers boot, so empty box and filter chips don't flash.
         var loadGraceOver by remember(activeProviderName) { mutableStateOf(false) }
         LaunchedEffect(activeProviderName, orderedRows.isEmpty()) {
             loadGraceOver = false
-            delay(8_000L)
+            delay(3_000L)
             loadGraceOver = true
         }
         val showHomeSkeleton = orderedRows.isEmpty() &&
@@ -697,14 +711,14 @@ fun AnisuHomeScreen(
 
                 itemsIndexed(
                     orderedRows,
-                    key = { _, row -> "${row.providerId}_${row.id}" },
+                    key = { idx, row -> "${row.providerId}_${row.id}_$idx" },
                     contentType = { _, _ -> "catalog_row" }
                 ) { _, row ->
                     AnisuHomePosterRow(
                         row = row,
                         atelierState = atelier,
                         posterWidthDp = posterWidthDp,
-                        onSeeAll = { expandedCategoryRow = row },
+                        onSeeAll = { expandedCategoryRowKey = "${row.providerId}_${row.id}" },
                         onOpenDetails = onOpenDetails
                     )
                 }
@@ -1524,7 +1538,7 @@ private fun AnisuHomePosterRow(
             ) {
                 itemsIndexed(
                     items = stableItems,
-                    key = { _, item -> "${row.providerId}_${row.id}_${item.id}" },
+                    key = { idx, item -> "${row.providerId}_${row.id}_${item.id}_$idx" },
                     contentType = { _, _ -> "poster_card" }
                 ) { _, item ->
                     AnisuPosterCard(
@@ -1583,6 +1597,9 @@ fun AnisuPosterCard(
         width = POSTER_REQUEST_WIDTH,
         height = POSTER_REQUEST_HEIGHT
     )
+    val qualityBadge = remember(item.qualityLabel) {
+        item.qualityLabel?.trim()?.takeIf { it.isNotEmpty() }?.take(8)
+    }
     val ratingBadge = remember(showcase.showRatingBadge, item.rating) {
         if (showcase.showRatingBadge) {
             item.rating?.takeIf { it > 0.0 }?.let { "★ ${String.format(Locale.US, "%.1f", it)}" }
@@ -1649,21 +1666,46 @@ fun AnisuPosterCard(
                         )
                 )
             }
-            if (ratingBadge != null) {
-                Box(
+            if (qualityBadge != null || ratingBadge != null) {
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(7.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = 0.68f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .padding(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = ratingBadge,
-                        color = Color(0xFFFACC15),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    if (qualityBadge != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color.Black.copy(alpha = 0.72f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = qualityBadge,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    if (ratingBadge != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color.Black.copy(alpha = 0.68f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = ratingBadge,
+                                color = Color(0xFFFACC15),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
             if (showcase.showProviderBadge && item.providerName.isNotBlank()) {
@@ -1721,9 +1763,30 @@ fun AnisuPosterCard(
 fun AnisuCategoryGridScreen(
     row: CatalogRow,
     settings: AnisuUiRedesignSettings,
+    isLoadingMore: Boolean = false,
+    hasMorePages: Boolean = false,
+    onLoadMore: () -> Unit = {},
     onBack: () -> Unit,
     onOpenDetails: (MediaSummary) -> Unit
 ) {
+    val gridState = rememberLazyGridState()
+    val colors = KestrelTheme.colors
+
+    LaunchedEffect(gridState, row.items.size, hasMorePages, isLoadingMore) {
+        snapshotFlow {
+            val info = gridState.layoutInfo
+            val total = info.totalItemsCount
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            total > 0 && lastVisible >= (total - 6).coerceAtLeast(0)
+        }
+            .distinctUntilChanged()
+            .collect { nearEnd ->
+                if (nearEnd && hasMorePages && !isLoadingMore) {
+                    onLoadMore()
+                }
+            }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         val gridCols = when {
             settings.posterSizeScale >= 1.25f -> 2
@@ -1732,6 +1795,7 @@ fun AnisuCategoryGridScreen(
         }
         WithoutPlatformOverscroll {
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(gridCols),
                 contentPadding = PaddingValues(
                     top = 96.dp,
@@ -1753,6 +1817,44 @@ fun AnisuCategoryGridScreen(
                         item = item,
                         onClick = { onOpenDetails(item) }
                     )
+                }
+
+                if (isLoadingMore || hasMorePages) {
+                    item(
+                        key = "category_grid_load_more",
+                        span = { GridItemSpan(maxLineSpan) }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 18.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isLoadingMore) {
+                                KestrelMovingLineIndicator(
+                                    modifier = Modifier.width(72.dp),
+                                    active = true,
+                                    height = 3.5.dp
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(if (colors.isLightTheme) colors.surfaceLow else Color.White.copy(alpha = 0.08f))
+                                        .border(1.dp, if (colors.isLightTheme) colors.borderSubtle else Color.White.copy(alpha = 0.16f), CircleShape)
+                                        .clickable(onClick = onLoadMore)
+                                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                                ) {
+                                    Text(
+                                        text = "Daha Fazla Yükle",
+                                        color = colors.textPrimary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

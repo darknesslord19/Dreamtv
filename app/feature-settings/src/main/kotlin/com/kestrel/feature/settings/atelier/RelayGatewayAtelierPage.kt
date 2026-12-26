@@ -522,7 +522,7 @@ private fun TunnelProxyConfigDialog(
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, "Close", tint = Color.White.copy(alpha = 0.70f))
+                    Icon(Icons.Rounded.Close, "Kapat", tint = Color.White.copy(alpha = 0.70f))
                 }
             }
 

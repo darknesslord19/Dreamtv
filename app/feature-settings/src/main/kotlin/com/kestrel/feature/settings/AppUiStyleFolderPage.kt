@@ -494,7 +494,7 @@ private fun NativeStyleOptionRow(
             if (selected) {
                 Icon(
                     imageVector = Icons.Outlined.Check,
-                    contentDescription = "Selected",
+                    contentDescription = "Seçili",
                     tint = if (colors.isLightTheme) colors.onAccent else Color(0xFF0E1015),
                     modifier = Modifier.size(13.dp)
                 )

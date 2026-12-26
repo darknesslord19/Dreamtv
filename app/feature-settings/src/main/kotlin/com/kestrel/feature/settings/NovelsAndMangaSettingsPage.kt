@@ -293,7 +293,7 @@ internal fun NovelsAndMangaInstallsPage(
                                 trailingIcon = {
                                     if (searchQuery.isNotEmpty()) {
                                         IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Outlined.Close, "Clear", tint = style.textSecondary)
+                                            Icon(Icons.Outlined.Close, "Temizle", tint = style.textSecondary)
                                         }
                                     }
                                 },
@@ -856,7 +856,7 @@ internal fun NovelsAndMangaDownloadPage(
                                 trailingIcon = {
                                     if (state.searchQuery.isNotEmpty()) {
                                         IconButton(onClick = { onSearchChanged("") }) {
-                                            Icon(Icons.Outlined.Close, "Clear", tint = style.textSecondary)
+                                            Icon(Icons.Outlined.Close, "Temizle", tint = style.textSecondary)
                                         }
                                     }
                                 },

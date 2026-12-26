@@ -12,6 +12,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -19,13 +20,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +55,7 @@ import androidx.compose.material.icons.outlined.StayCurrentPortrait
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -105,6 +110,7 @@ fun KizakuUnifiedPlayerHud(
     hudStyle: KizakuLandscapePlayerStyle,
     session: PlaybackSession,
     isPlaying: Boolean,
+    isBuffering: Boolean = false,
     positionMs: Long,
     durationMs: Long,
     playbackSpeed: Float,
@@ -148,9 +154,9 @@ fun KizakuUnifiedPlayerHud(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.65f),
-                            Color.Black.copy(alpha = 0.12f),
-                            Color.Black.copy(alpha = 0.78f)
+                            Color(0xFF282D35).copy(alpha = 0.56f),
+                            Color(0xFF1F2329).copy(alpha = 0.14f),
+                            Color(0xFF262B33).copy(alpha = 0.64f)
                         )
                     )
                 )
@@ -240,12 +246,20 @@ fun KizakuUnifiedPlayerHud(
                         .clickable(onClick = onTogglePlayPause),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                        contentDescription = "Play/Pause",
-                        tint = colors.onAccent,
-                        modifier = Modifier.size(34.dp)
-                    )
+                    if (isBuffering) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(30.dp),
+                            strokeWidth = 3.dp,
+                            color = colors.onAccent
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                            contentDescription = "Play/Pause",
+                            tint = colors.onAccent,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
                 }
                 HudCircleButton(Icons.Outlined.Forward10, "Forward 15s", { onSeekByMs(15_000L) }, sizeDp = 46)
                 if (hudStyle == KizakuLandscapePlayerStyle.CAPSULE_DOCK_PRO && hasNextEpisode) {
@@ -352,7 +366,10 @@ fun KizakuSeparateAudioSheet(
     audioTracks: List<String>,
     selectedAudio: String,
     onSelectAudio: (String) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    internalEngineLabel: String? = null,
+    isBackupEngineActive: Boolean = false,
+    onToggleInternalEngine: (() -> Unit)? = null
 ) {
     val colors = KestrelTheme.colors
     Column(
@@ -360,8 +377,9 @@ fun KizakuSeparateAudioSheet(
             .fillMaxHeight()
             .width(360.dp)
             .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
-            .background(colors.canvas.copy(alpha = 0.96f))
-            .border(1.dp, colors.borderStrong, RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+            .background(Color(0xFF252930).copy(alpha = 0.94f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+            .navigationBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -373,8 +391,53 @@ fun KizakuSeparateAudioSheet(
             Text("Audio Tracks", color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             HudCircleButton(Icons.Outlined.Close, "Close", onClose, sizeDp = 34)
         }
+        if (onToggleInternalEngine != null && !internalEngineLabel.isNullOrBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (isBackupEngineActive) colors.accentDim else colors.surfaceLow)
+                    .border(
+                        1.dp,
+                        if (isBackupEngineActive) colors.accent else colors.borderSubtle,
+                        RoundedCornerShape(14.dp)
+                    )
+                    .clickable(onClick = onToggleInternalEngine)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Engine: $internalEngineLabel",
+                        color = colors.textPrimary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (isBackupEngineActive) {
+                            "Backup FFmpeg+ active · Tap to switch back"
+                        } else {
+                            "Tamil / dub silent? Tap to switch to FFmpeg+"
+                        },
+                        color = colors.textSecondary,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = "Switch",
+                    color = colors.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(audioTracks, key = { it }) { track ->
+            itemsIndexed(audioTracks, key = { idx, track -> "$idx:$track" }) { _, track ->
                 val active = track == selectedAudio
                 Row(
                     modifier = Modifier
@@ -414,8 +477,10 @@ fun KizakuSeparateSubtitlesSheet(
             .fillMaxHeight()
             .width(400.dp)
             .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
-            .background(colors.canvas.copy(alpha = 0.96f))
-            .border(1.dp, colors.borderStrong, RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+            .background(Color(0xFF252930).copy(alpha = 0.94f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+            .navigationBarsPadding()
+            .imePadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -459,12 +524,24 @@ fun KizakuSeparateSubtitlesSheet(
         }
 
         if (subTab == "Online") {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { onlineContent() }
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item(key = "online_subtitle_drawer") { onlineContent() }
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf("Off / None") + sourceSubtitles, key = { it }) { track ->
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                itemsIndexed(listOf("Off / None") + sourceSubtitles, key = { idx, track -> "$idx:$track" }) { _, track ->
                     val active = track == selectedSubtitle
                     Row(
                         modifier = Modifier
@@ -504,8 +581,9 @@ fun KizakuPosteredEpisodesSheet(
             .fillMaxHeight()
             .width(420.dp)
             .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
-            .background(colors.canvas.copy(alpha = 0.96f))
-            .border(1.dp, colors.borderStrong, RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+            .background(Color(0xFF252930).copy(alpha = 0.94f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+            .navigationBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -518,7 +596,7 @@ fun KizakuPosteredEpisodesSheet(
             HudCircleButton(Icons.Outlined.Close, "Close", onClose, sizeDp = 34)
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(session.details.episodes, key = { it.id }) { ep ->
+            itemsIndexed(session.details.episodes, key = { idx, ep -> "$idx:${ep.id}:${ep.dataUrl.hashCode()}" }) { _, ep ->
                 val active = ep.id == session.selectedEpisode?.id
                 Row(
                     modifier = Modifier
@@ -587,8 +665,9 @@ fun KizakuSourcesFilterSheet(
             .fillMaxHeight()
             .width(400.dp)
             .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
-            .background(colors.canvas.copy(alpha = 0.96f))
-            .border(1.dp, colors.borderStrong, RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+            .background(Color(0xFF252930).copy(alpha = 0.94f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+            .navigationBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -600,11 +679,10 @@ fun KizakuSourcesFilterSheet(
             Text("Stream Sources (${filtered.size})", color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             HudCircleButton(Icons.Outlined.Close, "Close", onClose, sizeDp = 34)
         }
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            providers.forEach { prov ->
+            itemsIndexed(providers, key = { idx, prov -> "$idx:$prov" }) { _, prov ->
                 val active = filterProvider == prov
                 Box(
                     modifier = Modifier
@@ -619,7 +697,11 @@ fun KizakuSourcesFilterSheet(
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filtered, key = { it.id }) { src ->
+            itemsIndexed(
+                items = filtered,
+                key = { idx, src -> "$idx:${src.providerId}:${src.id}:${src.url.hashCode()}" },
+                contentType = { _, _ -> "source_row" }
+            ) { _, src ->
                 val active = src.id == activeSourceId
                 Row(
                     modifier = Modifier
@@ -656,8 +738,8 @@ private fun HudCircleButton(
         modifier = Modifier
             .size(sizeDp.dp)
             .clip(CircleShape)
-            .background(if (highlight) colors.accentDim else Color.Black.copy(alpha = 0.56f))
-            .border(1.dp, if (highlight) colors.accentBorder else Color.White.copy(alpha = 0.2f), CircleShape)
+            .background(if (highlight) colors.accentDim else Color(0xFF3A3F47).copy(alpha = 0.64f))
+            .border(1.dp, if (highlight) colors.accentBorder else Color.White.copy(alpha = 0.24f), CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -687,8 +769,8 @@ private fun HudDockMenuPill(
     Row(
         modifier = Modifier
             .clip(CircleShape)
-            .background(colors.surfaceLow.copy(alpha = 0.88f))
-            .border(1.dp, colors.borderStrong.copy(alpha = 0.7f), CircleShape)
+            .background(Color(0xFF31363E).copy(alpha = 0.80f))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -11,6 +11,7 @@ import android.media.AudioManager
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.util.Rational
 import android.view.LayoutInflater
@@ -71,6 +72,8 @@ import com.kestrel.core.preferences.CinemaTonePalette
 import com.kestrel.core.preferences.CinemaFrameFit
 import com.kestrel.core.preferences.FrameCompositorEngine
 import com.kestrel.core.preferences.GpuPerformanceTier
+import com.kestrel.core.preferences.InternalPlayerEngine
+import com.kestrel.core.preferences.InternalPlayerEngineStore
 import androidx.compose.ui.text.style.TextAlign
 import com.kestrel.core.preferences.CinemaConsoleConfig
 import com.kestrel.core.preferences.SubtitlePrefsStore
@@ -170,14 +173,23 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import com.kestrel.core.network.DisguisedHlsMediaInterceptor
+import com.kestrel.core.network.KestrelGlobalInterceptors
+import com.kestrel.core.network.VideoInterceptorRegistry
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.kestrel.core.designsystem.EmptyStateView
@@ -395,13 +407,13 @@ fun PlayerScreen(
     var activeCustomCueText by remember(session.selectedSource.id, session.selectedEpisode?.id) {
         mutableStateOf<String?>(null)
     }
-    var hasReachedReadyForSource by remember(session.selectedSource.id, session.selectedEpisode?.id) {
+    var hasReachedReadyForSource by remember(session.selectedSource.id, session.selectedSource.url, session.selectedEpisode?.id) {
         mutableStateOf(false)
     }
-    var hasCustomAudioOverride by remember(session.selectedSource.id, session.selectedEpisode?.id) {
+    var hasCustomAudioOverride by remember(session.selectedSource.id, session.selectedSource.url, session.selectedEpisode?.id) {
         mutableStateOf(false)
     }
-    var hasCustomVideoOverride by remember(session.selectedSource.id, session.selectedEpisode?.id) {
+    var hasCustomVideoOverride by remember(session.selectedSource.id, session.selectedSource.url, session.selectedEpisode?.id) {
         mutableStateOf(false)
     }
     var tvVideoMaxHeightCap by remember(session.selectedSource.id, session.selectedEpisode?.id) {
@@ -567,10 +579,27 @@ fun PlayerScreen(
         }
     }
 
-    var decoderCompatMode by remember(session.selectedSource.id) { mutableStateOf(DecoderCompatMode.STANDARD) }
-    var firstFrameRenderedForSource by remember(session.selectedSource.id, decoderCompatMode, retryCounter) { mutableStateOf(false) }
-    var forceSurfaceView by remember(session.selectedSource.id, cinemaConfig.frameCompositor) {
-        mutableStateOf(cinemaConfig.frameCompositor == FrameCompositorEngine.MEDIACODEC_DIRECT)
+    var decoderCompatMode by remember(session.selectedSource.id, session.selectedSource.url) { mutableStateOf(DecoderCompatMode.STANDARD) }
+    // 0 = AUTO, 1 = FORCE_HLS, 2 = FORCE_PROGRESSIVE, 3 = FORCE_HLS_NO_REFERER
+    // (auto-recovers when disguised/non-standard streams or mismatched Referer/Origin break parsing)
+    var formatFallbackMode by remember(session.selectedSource.id, session.selectedSource.url) { mutableIntStateOf(0) }
+    var firstFormatError by remember(session.selectedSource.id, session.selectedSource.url) { mutableStateOf<String?>(null) }
+    var phoneStallRetried by remember(session.selectedSource.id, session.selectedSource.url) { mutableStateOf(false) }
+    var firstFrameRenderedForSource by remember(session.selectedSource.id, session.selectedSource.url, decoderCompatMode, formatFallbackMode, retryCounter) { mutableStateOf(false) }
+    val latestIsBuffering by rememberUpdatedState(isBuffering)
+    val latestPlayerError by rememberUpdatedState(playerError)
+    val latestIsHorizontalSeeking by rememberUpdatedState(isHorizontalSeeking)
+    val latestSheetMode by rememberUpdatedState(sheetMode)
+    val latestFormatFallbackMode by rememberUpdatedState(formatFallbackMode)
+    val latestFirstFormatError by rememberUpdatedState(firstFormatError)
+    val internalEngineStore = remember(context) { InternalPlayerEngineStore.get(context) }
+    val internalPlayerEngine by internalEngineStore.engine.collectAsStateWithLifecycle()
+    val pendingEngineResumePosRef = remember { longArrayOf(0L) }
+    var forceSurfaceView by remember(session.selectedSource.id, cinemaConfig.frameCompositor, internalPlayerEngine) {
+        mutableStateOf(
+            cinemaConfig.frameCompositor == FrameCompositorEngine.MEDIACODEC_DIRECT ||
+                internalPlayerEngine == InternalPlayerEngine.BACKUP_FFMPEG
+        )
     }
 
     // TV-only: single reusable TvPlaybackManager (NEVER recreates ExoPlayer/MediaCodec on
@@ -600,63 +629,85 @@ fun PlayerScreen(
         tvPlaybackManager?.applyRuntimeTvSettings(appCustomize)
     }
 
-    // Single persistent OkHttpClient reused across all phone HLS/progressive switches
-    // (no duplicate DisguisedHlsMediaInterceptor, no per-server client/pool allocation).
     // Single persistent OkHttpClient reused across all HLS/MP4/MKV switches.
-    // CoreModule already attaches core.network.DisguisedHlsMediaInterceptor; never stack a duplicate
-    // interceptor (double PassThroughSource wrapping halved throughput and caused 3s buffer stalls).
+    // Place DisguisedHlsMediaInterceptor BEFORE cloudflareBypass so CDN hotlink 403s
+    // (Gotaku, MegaCloud, HydraX, etc.) self-heal in ~120ms via header fallback instead
+    // of stalling for 14-18s inside the Cloudflare WebView solver.
     val sharedPlayerHttpClient = remember(viewModel.okHttpClient) {
-        viewModel.okHttpClient.newBuilder()
+        val http1Builder = viewModel.okHttpClient.newBuilder()
+            .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
             .retryOnConnectionFailure(true)
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+        http1Builder.interceptors().removeAll {
+            it === KestrelGlobalInterceptors.cloudflareBypass || it === DisguisedHlsMediaInterceptor
+        }
+        http1Builder.addInterceptor(DisguisedHlsMediaInterceptor)
+        http1Builder.addInterceptor(KestrelGlobalInterceptors.cloudflareBypass)
+        val http1Client = http1Builder.build()
+
+        val mainBuilder = viewModel.okHttpClient.newBuilder()
+        mainBuilder.interceptors().removeAll {
+            it === KestrelGlobalInterceptors.cloudflareBypass || it === DisguisedHlsMediaInterceptor
+        }
+        mainBuilder
+            .addInterceptor(DisguisedHlsMediaInterceptor)
+            .addInterceptor(KestrelGlobalInterceptors.cloudflareBypass)
+            .addInterceptor { chain ->
+                val req = chain.request()
+                try {
+                    chain.proceed(req)
+                } catch (io: java.io.IOException) {
+                    if (chain.call().isCanceled()) throw io
+                    val msg = io.message.orEmpty().lowercase()
+                    val retryable = io is java.io.EOFException ||
+                        io is java.net.ProtocolException ||
+                        "unexpected end of stream" in msg ||
+                        "stream was reset" in msg ||
+                        "connection reset" in msg ||
+                        "broken pipe" in msg
+                    if (!retryable) throw io
+                    val retryReq = req.newBuilder()
+                        .removeHeader("Accept-Encoding")
+                        .header("Connection", "close")
+                        .build()
+                    val retryCall = http1Client.newCall(retryReq)
+                    if (chain.call().isCanceled()) {
+                        retryCall.cancel()
+                        throw io
+                    }
+                    retryCall.execute()
+                }
+            }
+            .retryOnConnectionFailure(true)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .build()
     }
 
+    val lastLoadedSourceKeyRef = remember { arrayOf("") }
     val phoneExoPlayer = remember(
         isTvLayout,
-        if (isTvLayout) "tv_managed" else session.selectedSource.id,
+        if (isTvLayout) "tv_managed" else "phone_managed",
         decoderCompatMode,
+        internalPlayerEngine,
         retryCounter
     ) {
         if (isTvLayout) {
             null
         } else {
-            val rawHeaders = buildMap {
-                putAll(session.selectedSource.headers)
-                session.selectedSource.referer?.takeIf { it.isNotBlank() }?.let { ref ->
-                    if (keys.none { it.equals("referer", ignoreCase = true) }) {
-                        put("Referer", ref)
-                    }
-                }
-            }
-            val userAgent = rawHeaders.entries
-                .firstOrNull { it.key.equals("user-agent", ignoreCase = true) }
-                ?.value
-                ?.takeIf { it.isNotBlank() }
-                ?: DEFAULT_PLAYER_UA
-            val srcLower = session.selectedSource.url.lowercase()
-            val isSignedCloudUrl = srcLower.contains("r2.cloudflarestorage.com") ||
-                srcLower.contains("pixeldrain.") ||
-                srcLower.contains("x-amz-signature=")
-            val streamAuthority = runCatching { java.net.URI(session.selectedSource.url).authority }.getOrNull()
-            val requestHeaders = rawHeaders.filterKeys { k ->
-                !k.equals("user-agent", ignoreCase = true) &&
-                    !(isSignedCloudUrl && (k.equals("referer", ignoreCase = true) || k.equals("origin", ignoreCase = true))) &&
-                    !(k.equals("origin", ignoreCase = true) && streamAuthority != null &&
-                        !(rawHeaders[k]?.contains(streamAuthority, ignoreCase = true) == true))
-            }
-
+            val isBackupFfmpeg = internalPlayerEngine == InternalPlayerEngine.BACKUP_FFMPEG
             val okHttpFactory = OkHttpDataSource.Factory(sharedPlayerHttpClient)
-                .setUserAgent(userAgent)
-                .setDefaultRequestProperties(requestHeaders)
+                .setUserAgent(DEFAULT_PLAYER_UA)
 
             val renderersFactory = KestrelDecoderCompat.buildRenderersFactory(
                 context = context,
                 mode = decoderCompatMode,
                 forceAsyncQueueing = false,
-                audioProcessors = arrayOf(dubAudioProcessor)
+                audioProcessors = arrayOf(dubAudioProcessor),
+                forceBackupFfmpeg = isBackupFfmpeg
             )
             val phoneTrackSelector = DefaultTrackSelector(context).apply {
                 parameters = buildUponParameters()
@@ -673,17 +724,17 @@ fun PlayerScreen(
                     .setAllowAudioMixedChannelCountAdaptiveness(true)
                     .build()
             }
-            // Fast-start 4K buffer tuning: instant playback start (600ms), generous 96MB ahead buffer
-            // so high-bitrate 4K/HEVC/Remux streams play smoothly without rebuffering or stalls.
+            // Smooth, memory-safe buffer tuning: prevents 2-4s rebuffer stutter on variable-bitrate
+            // HLS CDNs while keeping RAM headroom when 200-1000+ providers are installed.
             val loadControl = DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
-                    /* minBufferMs = */ 30_000,
-                    /* maxBufferMs = */ 90_000,
+                    /* minBufferMs = */ 25_000,
+                    /* maxBufferMs = */ 60_000,
                     /* bufferForPlaybackMs = */ 1_500,
-                    /* bufferForPlaybackAfterRebufferMs = */ 3_500
+                    /* bufferForPlaybackAfterRebufferMs = */ 3_000
                 )
-                .setBackBuffer(/* backBufferDurationMs = */ 15_000, /* retainBackBufferFromKeyframe = */ true)
-                .setTargetBufferBytes(96 * 1024 * 1024)
+                .setBackBuffer(/* backBufferDurationMs = */ 12_000, /* retainBackBufferFromKeyframe = */ true)
+                .setTargetBufferBytes(48 * 1024 * 1024)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build()
             val audioAttrs = AudioAttributes.Builder()
@@ -691,8 +742,18 @@ fun PlayerScreen(
                 .setUsage(C.USAGE_MEDIA)
                 .build()
 
+            val extractorsFactory = DefaultExtractorsFactory()
+                .setConstantBitrateSeekingEnabled(true)
+                .apply {
+                    if (isBackupFfmpeg) {
+                        setTsExtractorFlags(
+                            DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                                DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+                        )
+                    }
+                }
             val defaultDataSourceFactory = DefaultDataSource.Factory(context, okHttpFactory)
-            val resilientMediaSourceFactory = DefaultMediaSourceFactory(defaultDataSourceFactory)
+            val resilientMediaSourceFactory = DefaultMediaSourceFactory(defaultDataSourceFactory, extractorsFactory)
                 .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
 
             ExoPlayer.Builder(context, renderersFactory)
@@ -709,6 +770,19 @@ fun PlayerScreen(
     }
 
     val exoPlayer = tvPlaybackManager?.exoPlayer ?: phoneExoPlayer!!
+
+    val switchInternalEngine: () -> Unit = {
+        pendingEngineResumePosRef[0] = exoPlayer.currentPosition.coerceAtLeast(0L)
+        lastLoadedSourceKeyRef[0] = ""
+        playerError = null
+        isBuffering = true
+        val next = internalEngineStore.toggleEngine()
+        android.widget.Toast.makeText(
+            context,
+            "Switched internal player to ${next.displayName}",
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
+    }
 
     // Universal black-screen safety net: if audio advances for >2.4s while video track exists
     // and ZERO video frames were rendered (common on broken HW codecs), automatically fall back
@@ -733,16 +807,42 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(
+        exoPlayer,
         session.selectedSource.id,
+        session.selectedSource.url,
         session.selectedEpisode?.id,
         disableExternalSubtitles,
         decoderCompatMode,
+        formatFallbackMode,
         retryCounter
     ) {
         val src = session.selectedSource
+        val currentSourceKey = "${src.id}|${src.url}|${session.selectedEpisode?.id.orEmpty()}"
+        val isSameSourceReload = lastLoadedSourceKeyRef[0] == currentSourceKey
+        val livePosBeforeReload = exoPlayer.currentPosition.coerceAtLeast(0L)
+        val pendingEnginePos = pendingEngineResumePosRef[0]
+        if (pendingEnginePos > 0L) pendingEngineResumePosRef[0] = 0L
+        val effectiveResumePos = when {
+            pendingEnginePos > 0L -> pendingEnginePos
+            isSameSourceReload && livePosBeforeReload > 1_000L -> livePosBeforeReload
+            else -> session.resumePositionMs
+        }
+        if (!isSameSourceReload && lastLoadedSourceKeyRef[0].isNotEmpty()) {
+            // Stop previous stream cleanly so stale HTTP loaders never compete with the new server.
+            runCatching { exoPlayer.stop() }
+            durationMs = 0L
+            positionMs = effectiveResumePos
+        }
+        lastLoadedSourceKeyRef[0] = currentSourceKey
+        val hasVideoInterceptor = VideoInterceptorRegistry.hasInterceptor(src.id, src.url)
+        val effectiveFallbackMode = if (hasVideoInterceptor) 0 else formatFallbackMode
         playerError = null
         isBuffering = true
-        val mimeType = inferStreamMime(src)
+        val mimeType = when (effectiveFallbackMode) {
+            1, 3 -> MimeTypes.APPLICATION_M3U8
+            2 -> null
+            else -> inferStreamMime(src)
+        }
         val subtitleConfigs = if (disableExternalSubtitles) {
             emptyList()
         } else {
@@ -764,7 +864,7 @@ fun PlayerScreen(
                 source = src,
                 subtitleConfigs = subtitleConfigs,
                 mimeType = mimeType,
-                resumePositionMs = session.resumePositionMs
+                resumePositionMs = effectiveResumePos
             )
             viewModel.prewarmTvBackupServers()
         } else {
@@ -776,48 +876,99 @@ fun PlayerScreen(
 
             exoPlayer.volume = 1f
             val isLocalFile = src.url.startsWith("file:", ignoreCase = true) || src.url.startsWith("/")
-            if (mimeType == MimeTypes.APPLICATION_M3U8 && !isLocalFile) {
+            val extractorsFactory = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+            if (!isLocalFile) {
                 val rawHeaders = buildMap {
                     putAll(src.headers)
                     src.referer?.takeIf { it.isNotBlank() }?.let { ref ->
                         if (keys.none { it.equals("referer", ignoreCase = true) }) put("Referer", ref)
                     }
+                    val effRef = entries.firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value
+                    if (!effRef.isNullOrBlank() && keys.none { it.equals("origin", ignoreCase = true) }) {
+                        runCatching {
+                            val u = java.net.URI(effRef)
+                            val scheme = u.scheme?.takeIf { it.isNotBlank() }
+                            val host = u.host?.takeIf { it.isNotBlank() }
+                            if (scheme != null && host != null) {
+                                val p = u.port
+                                val orig = if (p > 0 && p != 80 && p != 443) "$scheme://$host:$p" else "$scheme://$host"
+                                put("Origin", orig)
+                            }
+                        }
+                    }
+                    if (keys.none { it.equals("accept", ignoreCase = true) }) {
+                        put("Accept", "*/*")
+                    }
                 }
                 val ua = rawHeaders.entries.firstOrNull { it.key.equals("user-agent", true) }?.value ?: DEFAULT_PLAYER_UA
-                val streamAuth = runCatching { java.net.URI(src.url).authority }.getOrNull()
-                val hlsLower = src.url.lowercase()
-                val hlsSignedCloud = hlsLower.contains("r2.cloudflarestorage.com") ||
-                    hlsLower.contains("pixeldrain.") ||
-                    hlsLower.contains("x-amz-signature=")
+                val urlLower = src.url.lowercase()
+                val isSignedCloud = urlLower.contains("r2.cloudflarestorage.com") ||
+                    urlLower.contains("pixeldrain.") ||
+                    urlLower.contains("x-amz-signature=")
                 val safeHeaders = rawHeaders.filterKeys { k ->
-                    !k.equals("user-agent", true) &&
-                        !(hlsSignedCloud && (k.equals("referer", true) || k.equals("origin", true))) &&
-                        !(k.equals("origin", true) && streamAuth != null &&
-                            !(rawHeaders[k]?.contains(streamAuth, ignoreCase = true) == true))
+                    val lk = k.lowercase()
+                    val v = rawHeaders[k].orEmpty().trim()
+                    val isInvalidRefOrOrigin = (lk == "referer" || lk == "origin") &&
+                        !v.startsWith("http://", ignoreCase = true) &&
+                        !v.startsWith("https://", ignoreCase = true)
+                    lk !in setOf(
+                        "user-agent", "connection", "keep-alive", "host",
+                        "content-length", "transfer-encoding", "range", "accept-encoding"
+                    ) &&
+                        !isInvalidRefOrOrigin &&
+                        !((isSignedCloud || effectiveFallbackMode == 3) && (lk == "referer" || lk == "origin"))
                 }
-                val dsFactory = OkHttpDataSource.Factory(sharedPlayerHttpClient)
+                val sourceHttpClient = VideoInterceptorRegistry.clientFor(sharedPlayerHttpClient, src.id, src.url)
+                val dsFactory = OkHttpDataSource.Factory(sourceHttpClient)
                     .setUserAgent(ua)
                     .setDefaultRequestProperties(safeHeaders)
-                val hlsSource = HlsMediaSource.Factory(dsFactory)
-                    // Disable chunkless preparation so disguised/non-standard HLS manifests with
-                    // missing or inaccurate CODECS attributes never drop the video track.
-                    .setAllowChunklessPreparation(true)
-                    .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
-                    .createMediaSource(builtItem)
-                exoPlayer.setMediaSource(hlsSource)
-            } else if (mimeType == MimeTypes.APPLICATION_M3U8 && isLocalFile) {
+                val hlsExtractorFactory = DefaultHlsExtractorFactory(
+                    DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                        DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
+                    true
+                )
+                val mediaSource = when {
+                    mimeType == MimeTypes.APPLICATION_M3U8 -> HlsMediaSource.Factory(dsFactory)
+                        .setExtractorFactory(hlsExtractorFactory)
+                        // Disable chunkless preparation so disguised/non-standard HLS manifests with
+                        // missing or inaccurate CODECS attributes never drop the video track.
+                        .setAllowChunklessPreparation(false)
+                        .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+                        .createMediaSource(builtItem)
+                    effectiveFallbackMode == 2 -> ProgressiveMediaSource.Factory(
+                        DefaultDataSource.Factory(context, dsFactory),
+                        extractorsFactory
+                    )
+                        .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
+                        .createMediaSource(builtItem)
+                    else -> DefaultMediaSourceFactory(
+                        DefaultDataSource.Factory(context, dsFactory),
+                        extractorsFactory
+                    )
+                        .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+                        .createMediaSource(builtItem)
+                }
+                if (effectiveResumePos > 0L) {
+                    exoPlayer.setMediaSource(mediaSource, effectiveResumePos)
+                } else {
+                    exoPlayer.setMediaSource(mediaSource)
+                }
+            } else if (mimeType == MimeTypes.APPLICATION_M3U8) {
                 val localDsFactory = DefaultDataSource.Factory(context)
                 val hlsSource = HlsMediaSource.Factory(localDsFactory)
                     .setAllowChunklessPreparation(true)
                     .createMediaSource(builtItem)
-                exoPlayer.setMediaSource(hlsSource)
+                if (effectiveResumePos > 0L) {
+                    exoPlayer.setMediaSource(hlsSource, effectiveResumePos)
+                } else {
+                    exoPlayer.setMediaSource(hlsSource)
+                }
+            } else if (effectiveResumePos > 0L) {
+                exoPlayer.setMediaItem(builtItem, effectiveResumePos)
             } else {
                 exoPlayer.setMediaItem(builtItem)
             }
             exoPlayer.prepare()
-            if (session.resumePositionMs > 0L) {
-                exoPlayer.seekTo(session.resumePositionMs)
-            }
             exoPlayer.playWhenReady = true
         }
     }
@@ -902,6 +1053,9 @@ fun PlayerScreen(
 
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
+            private var midStreamReconnects = 0
+            private var lastListenerSourceId = ""
+
             override fun onRenderedFirstFrame() {
                 firstFrameRenderedForSource = true
             }
@@ -918,8 +1072,14 @@ fun PlayerScreen(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                val curId = latestSession.selectedSource.id
+                if (curId != lastListenerSourceId) {
+                    lastListenerSourceId = curId
+                    midStreamReconnects = 0
+                }
                 isBuffering = playbackState == Player.STATE_BUFFERING
                 if (playbackState == Player.STATE_READY) {
+                    midStreamReconnects = 0
                     hasReachedReadyForSource = true
                     tvPlaybackEnded = false
                     playerError = null
@@ -939,7 +1099,7 @@ fun PlayerScreen(
             override fun onTracksChanged(tracks: Tracks) {
                 currentTracks = tracks
                 val cust = latestPlayerCust
-                val sourceKey = "${latestSession.selectedSource.id}|${latestSession.selectedEpisode?.id.orEmpty()}"
+                val sourceKey = "${latestSession.selectedSource.id}|${latestSession.selectedSource.url}|${latestSession.selectedEpisode?.id.orEmpty()}"
                 if (tvPlaybackManager != null) {
                     tvPlaybackManager.ensureAudioTrackSelected(tracks)
                 } else {
@@ -1033,7 +1193,7 @@ fun PlayerScreen(
                         }
                     }
 
-                    if (tracks.groups.isNotEmpty()) {
+                    if (tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO || it.type == C.TRACK_TYPE_AUDIO }) {
                         appliedAutoTrackKey = sourceKey
                     }
                     if (paramsChanged) {
@@ -1045,20 +1205,46 @@ fun PlayerScreen(
                 }
             }
 
-            private var midStreamReconnects = 0
+            private fun formatPlaybackError(error: PlaybackException): String {
+                val causeChain = generateSequence<Throwable>(error) { it.cause }.take(6).toList()
+                val httpErr = causeChain.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+                if (httpErr != null) {
+                    val statusMsg = httpErr.responseMessage?.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                    return "HTTP ${httpErr.responseCode}$statusMsg (${error.errorCodeName})"
+                }
+                if (causeChain.any { it is UnrecognizedInputFormatException }) {
+                    return "Unsupported stream format (${error.errorCodeName})"
+                }
+                val specificCause = causeChain.drop(1).firstNotNullOfOrNull { c ->
+                    c.message?.takeIf { it.isNotBlank() && !it.equals("Source error", ignoreCase = true) }
+                }
+                val baseMsg = error.localizedMessage?.takeIf {
+                    it.isNotBlank() && !it.equals("Source error", ignoreCase = true)
+                }
+                return baseMsg ?: specificCause ?: error.errorCodeName
+            }
 
             override fun onPlayerError(error: PlaybackException) {
-                Log.e("KestrelPlayer", "PlaybackException: ${error.errorCodeName}", error)
+                Log.e("KestrelPlayer", "PlaybackException: ${error.errorCodeName} -> ${formatPlaybackError(error)}", error)
                 val curSession = latestSession
+                val httpStatusCode = generateSequence<Throwable>(error) { it.cause }
+                    .take(6)
+                    .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+                    .firstOrNull()
+                    ?.responseCode
+                val isTransientHttpBlip = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS &&
+                    httpStatusCode in setOf(429, 500, 502, 503, 504)
                 val isTransientNetworkDrop = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE ||
-                    error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT
+                    error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT ||
+                    error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
+                    isTransientHttpBlip
                 if (latestHasReachedReady && isTransientNetworkDrop && midStreamReconnects < 2) {
                     midStreamReconnects++
                     val resumeAt = exoPlayer.currentPosition.coerceAtLeast(0L)
-                    Log.w("KestrelPlayer", "Transient mid-stream drop (#$midStreamReconnects); reconnecting at ${resumeAt}ms")
+                    Log.w("KestrelPlayer", "Transient mid-stream drop (#$midStreamReconnects, http=$httpStatusCode); reconnecting at ${resumeAt}ms")
                     playerError = null
                     isBuffering = true
                     exoPlayer.seekTo(resumeAt)
@@ -1067,6 +1253,38 @@ fun PlayerScreen(
                     return
                 }
                 midStreamReconnects = 0
+                val isFormatMismatch = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED ||
+                    generateSequence<Throwable>(error) { it.cause }.take(6).any { it is UnrecognizedInputFormatException }
+                val hasCustomInterceptor = VideoInterceptorRegistry.hasInterceptor(
+                    curSession.selectedSource.id,
+                    curSession.selectedSource.url
+                )
+                if (!isTvLayout && isFormatMismatch && !hasCustomInterceptor &&
+                    !KestrelDecoderCompat.isLocalSource(curSession.selectedSource.url)
+                ) {
+                    val isDeclaredHls = inferStreamMime(curSession.selectedSource) == MimeTypes.APPLICATION_M3U8
+                    if (latestFirstFormatError == null) {
+                        firstFormatError = formatPlaybackError(error)
+                    }
+                    when (latestFormatFallbackMode) {
+                        0 -> {
+                            DisguisedHlsMediaInterceptor.clearHostCache()
+                            formatFallbackMode = if (isDeclaredHls) 3 else 1
+                            playerError = null
+                            isBuffering = true
+                            return
+                        }
+                        3 -> {
+                            formatFallbackMode = 2
+                            playerError = null
+                            isBuffering = true
+                            return
+                        }
+                    }
+                }
                 val hasExternalSubs = !latestDisableExternalSubtitles &&
                     (curSession.links.subtitles.isNotEmpty() || curSession.selectedSource.subtitles.isNotEmpty())
                 val isCapsOrDecoder = KestrelDecoderCompat.isCapabilitiesOrDecoderError(error)
@@ -1101,7 +1319,7 @@ fun PlayerScreen(
                         isBuffering = true
                     } else {
                         isBuffering = false
-                        playerError = error.localizedMessage ?: error.errorCodeName
+                        playerError = latestFirstFormatError ?: formatPlaybackError(error)
                     }
                 } else {
                     val resumeAt = if (latestHasReachedReady) exoPlayer.currentPosition.coerceAtLeast(0L) else 0L
@@ -1115,7 +1333,7 @@ fun PlayerScreen(
                         isBuffering = true
                     } else {
                         isBuffering = false
-                        playerError = error.localizedMessage ?: error.errorCodeName
+                        playerError = latestFirstFormatError ?: formatPlaybackError(error)
                     }
                 }
             }
@@ -1224,7 +1442,17 @@ fun PlayerScreen(
             }
         } else {
             var phoneSaveTick = 0
+            var phoneBufferingStartMs = 0L
+            var phoneLastObservedPosMs = -1L
+            var phoneLastSourceId = ""
             while (true) {
+                val curSrc = latestSession.selectedSource
+                val curSrcKey = "${curSrc.id}|${curSrc.url}"
+                if (curSrcKey != phoneLastSourceId) {
+                    phoneLastSourceId = curSrcKey
+                    phoneBufferingStartMs = 0L
+                    phoneLastObservedPosMs = -1L
+                }
                 val livePos = exoPlayer.currentPosition.coerceAtLeast(0L)
                 val liveDur = exoPlayer.duration.coerceAtLeast(0L)
                 if (liveDur > 0L && durationMs != liveDur) {
@@ -1232,10 +1460,45 @@ fun PlayerScreen(
                 }
                 // Only push UI position updates when controls/sheet are visible (avoids recomposing
                 // the entire PlayerScreen 4x/sec while watching, keeping video playback locked at 60fps).
-                if (latestControlsVisible || sheetMode != PlayerSheetMode.NONE || customSubtitleCues.isNotEmpty() ||
-                    session.selectedEpisode != null // Skip Intro/Outro needs a live position
+                if (latestControlsVisible || latestSheetMode != PlayerSheetMode.NONE || customSubtitleCues.isNotEmpty() ||
+                    latestSession.selectedEpisode != null // Skip Intro/Outro needs a live position
                 ) {
                     positionMs = livePos
+                }
+                // Phone stall watchdog: prevents infinite black-screen spinning on dead/hung servers
+                val actuallyBuffering = exoPlayer.playbackState == Player.STATE_BUFFERING && latestIsBuffering
+                if (actuallyBuffering && latestPlayerError == null && exoPlayer.playWhenReady &&
+                    !latestIsHorizontalSeeking && latestSheetMode == PlayerSheetMode.NONE &&
+                    !KestrelDecoderCompat.isLocalSource(curSrc.url)
+                ) {
+                    val nowMs = SystemClock.elapsedRealtime()
+                    if (livePos != phoneLastObservedPosMs && livePos > 0L) {
+                        phoneLastObservedPosMs = livePos
+                        phoneBufferingStartMs = nowMs
+                    } else if (phoneBufferingStartMs == 0L) {
+                        phoneBufferingStartMs = nowMs
+                    } else if (nowMs - phoneBufferingStartMs >= 22_000L) {
+                        phoneBufferingStartMs = nowMs
+                        val resumeAt = if (latestHasReachedReady) livePos else 0L
+                        val isHls = inferStreamMime(curSrc) == MimeTypes.APPLICATION_M3U8
+                        val hasCustomInterceptor = VideoInterceptorRegistry.hasInterceptor(curSrc.id, curSrc.url)
+                        if (!latestHasReachedReady && !phoneStallRetried && isHls && !hasCustomInterceptor && latestFormatFallbackMode == 0) {
+                            phoneStallRetried = true
+                            DisguisedHlsMediaInterceptor.clearHostCache()
+                            formatFallbackMode = 3
+                            playerError = null
+                            isBuffering = true
+                        } else if (latestSession.links.streams.size > 1 && viewModel.tryNextStreamSource(resumeAt) != null) {
+                            playerError = null
+                            isBuffering = true
+                        } else {
+                            isBuffering = false
+                            playerError = "Server timed out while buffering. Try Retry, another server, or External Player."
+                        }
+                    }
+                } else {
+                    phoneBufferingStartMs = 0L
+                    phoneLastObservedPosMs = livePos
                 }
                 dubEngine.onPlaybackClockTick(
                     positionMs = livePos,
@@ -1246,7 +1509,7 @@ fun PlayerScreen(
                 if (phoneSaveTick % 4 == 0 && exoPlayer.isPlaying && livePos > 2_000L) {
                     viewModel.saveProgress(livePos, durationMs)
                 }
-                delay(if (latestControlsVisible || sheetMode != PlayerSheetMode.NONE) 500L else 1_000L)
+                delay(if (latestControlsVisible || latestSheetMode != PlayerSheetMode.NONE) 500L else 1_000L)
             }
         }
     }
@@ -1341,7 +1604,7 @@ fun PlayerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color(0xFF14171C))
             .onPreviewKeyEvent { ev ->
                 if (!isTvLayout) return@onPreviewKeyEvent false
                 if (ev.type == KeyEventType.KeyUp && ev.key == Key.Back) {
@@ -1675,12 +1938,20 @@ fun PlayerScreen(
                                 if (view.resizeMode != targetResize) {
                                     view.resizeMode = targetResize
                                 }
-                                applyTvSubtitleStyle(
-                                    playerView = view,
-                                    customize = appCustomize,
-                                    subtitlePrefs = if (isTvLayout) null else subtitlePrefs,
-                                    verticalPositionPercent = if (isTvLayout) null else anisuSubtitles.verticalPositionPercent
+                                val styleTag = Triple(
+                                    appCustomize.hashCode(),
+                                    if (isTvLayout) 0 else subtitlePrefs.hashCode(),
+                                    if (isTvLayout) 0 else anisuSubtitles.verticalPositionPercent
                                 )
+                                if (view.tag != styleTag) {
+                                    view.tag = styleTag
+                                    applyTvSubtitleStyle(
+                                        playerView = view,
+                                        customize = appCustomize,
+                                        subtitlePrefs = if (isTvLayout) null else subtitlePrefs,
+                                        verticalPositionPercent = if (isTvLayout) null else anisuSubtitles.verticalPositionPercent
+                                    )
+                                }
                             },
                             onRelease = { view -> view.player = null },
                             modifier = Modifier.fillMaxSize()
@@ -1769,6 +2040,9 @@ fun PlayerScreen(
             }
         }
 
+        var adaptiveDrawerOpen by remember { mutableStateOf(false) }
+        var hostHandlesBufferingSpinner by remember { mutableStateOf(false) }
+
         if (useStylePlayer) {
             val audioOptions = remember(currentTracks) { extractTracks(currentTracks, C.TRACK_TYPE_AUDIO) }
             val subtitleOptions = remember(currentTracks) { extractTracks(currentTracks, C.TRACK_TYPE_TEXT) }
@@ -1811,7 +2085,7 @@ fun PlayerScreen(
                 previousEpisode = prevEp,
                 nextEpisode = nextEp,
                 autoPlayNext = plugAutoPlayEnabled,
-                activeSkipSegment = null,
+                activeSkipSegment = activeSkipSegment,
                 upscaleSettings = upscaleState.settings,
                 onUpdateUpscaleSettings = { updated: VideoUpscaleSettings ->
                     upscaleStore.updateSettings { updated }
@@ -1850,7 +2124,16 @@ fun PlayerScreen(
                 onSeekToFraction = { fraction ->
                     if (durationMs > 0L) seekTo((fraction * durationMs).toLong())
                 },
-                onSkipSegment = { segment -> seekTo(segment.endMs) },
+                onSkipSegment = { segment ->
+                    val maxDur = exoPlayer.duration.takeIf { it > 0L } ?: durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+                    val targetMs = if (segment.isHeuristic && segment.type == SkipSegmentType.INTRO) {
+                        (exoPlayer.currentPosition + 85_000L).coerceAtMost((maxDur - 1_000L).coerceAtLeast(0L))
+                    } else {
+                        segment.endMs
+                    }
+                    phoneDismissedSkipKeys = phoneDismissedSkipKeys + "${segment.type.name}:${segment.startMs}"
+                    seekTo(targetMs)
+                },
                 onSelectEpisode = { viewModel.playEpisode(it) },
                 onSelectSource = { viewModel.selectStreamSource(it, exoPlayer.currentPosition) },
                 onSelectAudioTrack = { name ->
@@ -1895,49 +2178,52 @@ fun PlayerScreen(
                 },
                 onInteract = { interactionNonce++ },
                 onOrientationChanged = { styleLandscape = it },
+                onOverlayOpenChanged = { adaptiveDrawerOpen = it },
+                onHudSpinnerActiveChanged = { hostHandlesBufferingSpinner = it },
                 audioTracks = audioNames,
                 subtitleTracks = subtitleNames,
+                internalEngineLabel = internalPlayerEngine.displayName,
+                isBackupEngineActive = internalPlayerEngine == InternalPlayerEngine.BACKUP_FFMPEG,
+                onToggleInternalEngine = switchInternalEngine,
                 onlineSubtitleContent = {
-                    Box(modifier = Modifier.fillMaxWidth().height(420.dp)) {
-                        InPlayerSubtitleAndTranslatorDrawer(
-                            okHttpClient = viewModel.okHttpClient,
-                            session = session,
-                            activeCues = customSubtitleCues,
-                            activeCustomLabel = customSubtitleLabel,
-                            onOnlineCuesLoaded = { label, cues ->
-                                customSubtitleCues = cues
-                                customSubtitleLabel = label
-                                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                                    .buildUpon()
-                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                                    .build()
-                            },
-                            onTranslatedCuesReady = { label, cues ->
-                                customSubtitleCues = cues
-                                customSubtitleLabel = label
-                                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                                    .buildUpon()
-                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                                    .build()
-                            },
-                            onClearCustomCues = {
-                                customSubtitleCues = emptyList()
-                                customSubtitleLabel = null
-                            }
-                        )
-                    }
+                    InPlayerSubtitleAndTranslatorDrawer(
+                        okHttpClient = viewModel.okHttpClient,
+                        session = session,
+                        activeCues = customSubtitleCues,
+                        activeCustomLabel = customSubtitleLabel,
+                        onOnlineCuesLoaded = { label, cues ->
+                            customSubtitleCues = cues
+                            customSubtitleLabel = label
+                            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+                                .buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                                .build()
+                        },
+                        onTranslatedCuesReady = { label, cues ->
+                            customSubtitleCues = cues
+                            customSubtitleLabel = label
+                            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+                                .buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                                .build()
+                        },
+                        onClearCustomCues = {
+                            customSubtitleCues = emptyList()
+                            customSubtitleLabel = null
+                        }
+                    )
                 }
             )
 
             // Watch Party and AI Dub are not part of the new landscape HUDs, so keep them reachable.
             if (isLandscapeLayout && controlsVisible && !isControlsLocked &&
-                sheetMode == PlayerSheetMode.NONE && !showWatchPartyDrawer
+                sheetMode == PlayerSheetMode.NONE && !showWatchPartyDrawer && !adaptiveDrawerOpen
             ) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
-                        .padding(top = 68.dp, end = 16.dp),
+                        .padding(top = 80.dp, end = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     IconButton(onClick = { showWatchPartyDrawer = true }) {
@@ -2046,8 +2332,15 @@ fun PlayerScreen(
             )
         }
 
-        // Center buffering spinner (when controls hidden or buffering during playback)
-        if (isBuffering && playerError == null && !showTvLoadingOverlay && (!controlsVisible || isControlsLocked)) {
+        // Center buffering spinner — suppress when the active HUD already renders a spinner inside its Play/Pause button.
+        val hudAlreadyShowingSpinner = useStylePlayer &&
+            hostHandlesBufferingSpinner &&
+            controlsVisible &&
+            !isControlsLocked &&
+            !adaptiveDrawerOpen
+        if (isBuffering && playerError == null && !showTvLoadingOverlay && !adaptiveDrawerOpen && !hudAlreadyShowingSpinner &&
+            (!controlsVisible || isControlsLocked || !hasReachedReadyForSource || !firstFrameRenderedForSource)
+        ) {
             val activeBufferingPack = if (!isTvLayout) plugState.activeBufferingUiPack else null
             if (activeBufferingPack != null) {
                 PlugAnimatedBufferingOverlay(
@@ -2216,6 +2509,10 @@ fun PlayerScreen(
                                 }
                             )
                         }
+                        KestrelOutlinedButton(
+                            text = if (internalPlayerEngine == InternalPlayerEngine.BACKUP_FFMPEG) "Use Exo+" else "Use FFmpeg+",
+                            onClick = switchInternalEngine
+                        )
                         KestrelOutlinedButton(
                             text = "External Player",
                             onClick = {
@@ -3698,7 +3995,10 @@ fun PlayerScreen(
                             onEnterPip = {
                                 sheetMode = PlayerSheetMode.NONE
                                 enterPip(context, playbackPrefs.pictureInPictureEnabled)
-                            }
+                            },
+                            internalEngineLabel = internalPlayerEngine.displayName,
+                            isBackupEngineActive = internalPlayerEngine == InternalPlayerEngine.BACKUP_FFMPEG,
+                            onToggleInternalEngine = switchInternalEngine
                         )
                     }
                 }
@@ -3874,7 +4174,10 @@ fun PlayerScreen(
                             onEnterPip = {
                                 sheetMode = PlayerSheetMode.NONE
                                 enterPip(context, playbackPrefs.pictureInPictureEnabled)
-                            }
+                            },
+                            internalEngineLabel = internalPlayerEngine.displayName,
+                            isBackupEngineActive = internalPlayerEngine == InternalPlayerEngine.BACKUP_FFMPEG,
+                            onToggleInternalEngine = switchInternalEngine
                         )
                     }
                 }
@@ -4001,7 +4304,10 @@ private fun PlayerDrawerContent(
     onCycleResize: () -> Unit,
     onReload: () -> Unit,
     isPipEnabled: Boolean = true,
-    onEnterPip: () -> Unit
+    onEnterPip: () -> Unit,
+    internalEngineLabel: String = InternalPlayerEngine.STANDARD_EXO.displayName,
+    isBackupEngineActive: Boolean = false,
+    onToggleInternalEngine: (() -> Unit)? = null
 ) {
     when (mode) {
         PlayerSheetMode.SOURCES -> {
@@ -4139,6 +4445,44 @@ private fun PlayerDrawerContent(
             ) {
                 item(key = "hdr_audio") {
                     DrawerSectionLabel("THIS STREAM")
+                }
+                if (onToggleInternalEngine != null) {
+                    item(key = "audio_internal_engine") {
+                        DrawerSelectableCard(
+                            selected = isBackupEngineActive,
+                            onClick = onToggleInternalEngine
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Engine: $internalEngineLabel",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = DrawerInkPrimary
+                                    )
+                                    Text(
+                                        text = if (isBackupEngineActive) {
+                                            "Backup FFmpeg+ active for Tamil/multi-dub audio · Tap to switch back"
+                                        } else {
+                                            "Tamil/dubbed audio silent? Tap to switch to Backup FFmpeg+"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = DrawerInkSecondary
+                                    )
+                                }
+                                Text(
+                                    text = "Switch",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DrawerAmber
+                                )
+                            }
+                        }
+                    }
                 }
                 item(key = "audio_default") {
                     DrawerSelectableCard(
@@ -4796,11 +5140,40 @@ private fun DrawerSelectableCard(
 }
 
 private fun uniqueTrackLabels(options: List<TrackOption>): List<String> {
+    val richLabels = options.map { option ->
+        val langPart = option.subLabel?.takeIf { it.isNotBlank() }?.let { raw ->
+            if (raw.startsWith("track", ignoreCase = true) && ':' in raw) {
+                val code = raw.substringAfter(':').trim()
+                if (code.isNotBlank() && !code.equals("und", ignoreCase = true)) {
+                    val display = Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH)
+                        .takeIf { it.isNotBlank() } ?: code.uppercase(Locale.US)
+                    "$display ($code)"
+                } else {
+                    null
+                }
+            } else {
+                raw
+            }
+        }
+        buildList {
+            add(option.label)
+            if (!langPart.isNullOrBlank()) {
+                val langNameOnly = langPart.substringBefore(" (").trim()
+                if (langNameOnly.isNotBlank() && !option.label.contains(langNameOnly, ignoreCase = true)) {
+                    add(langPart)
+                }
+            }
+            option.channelTag?.takeIf { it.isNotBlank() }?.let { add(it) }
+        }.joinToString(" • ")
+    }
     val seen = mutableSetOf<String>()
-    return options.map { option ->
-        var label = option.label
+    return richLabels.map { base ->
+        var label = base
         var n = 2
-        while (!seen.add(label)) label = "${option.label} (${n++})"
+        while (!seen.add(label)) {
+            label = "$base ($n)"
+            n++
+        }
         label
     }
 }
@@ -4828,13 +5201,25 @@ private fun extractTracks(tracks: Tracks, trackType: Int): List<TrackOption> {
                     else -> null
                 }
                 val channelTag = if (trackType == C.TRACK_TYPE_AUDIO) {
-                    when (fmt.channelCount) {
+                    val ch = when (fmt.channelCount) {
                         1 -> "Mono"
                         2 -> "Stereo"
                         6 -> "5.1"
                         8 -> "7.1"
                         else -> if (fmt.channelCount > 0) "${fmt.channelCount}ch" else null
                     }
+                    val codecTag = when (fmt.sampleMimeType?.lowercase(Locale.US)) {
+                        MimeTypes.AUDIO_AAC -> "AAC"
+                        MimeTypes.AUDIO_AC3 -> "AC3"
+                        MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC -> "EAC3"
+                        MimeTypes.AUDIO_DTS, MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS -> "DTS"
+                        MimeTypes.AUDIO_TRUEHD -> "TrueHD"
+                        MimeTypes.AUDIO_OPUS -> "OPUS"
+                        MimeTypes.AUDIO_FLAC -> "FLAC"
+                        MimeTypes.AUDIO_MPEG -> "MP3"
+                        else -> null
+                    }
+                    listOfNotNull(ch, codecTag).joinToString(" ").takeIf { it.isNotBlank() }
                 } else {
                     null
                 }
@@ -4909,9 +5294,12 @@ private fun extractVideoTracks(tracks: Tracks): List<TrackOption> {
 private fun inferStreamMime(src: StreamSource): String? {
     val lower = src.url.lowercase()
     return when {
-        src.format == StreamFormat.HLS || ".m3u8" in lower || "/hls/" in lower || "m3u8" in lower ->
+        src.format == StreamFormat.HLS ||
+            ".m3u8" in lower || ".m3u" in lower || "/hls/" in lower || "m3u8" in lower ||
+            "master.txt" in lower || "playlist.txt" in lower ||
+            "format=hls" in lower || "type=hls" in lower || "mime=hls" in lower ->
             MimeTypes.APPLICATION_M3U8
-        src.format == StreamFormat.DASH || ".mpd" in lower ->
+        src.format == StreamFormat.DASH || ".mpd" in lower || "/dash/" in lower ->
             MimeTypes.APPLICATION_MPD
         ".mkv" in lower || ".webm" in lower ->
             MimeTypes.VIDEO_MATROSKA

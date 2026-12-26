@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.pluginhost.cloudstream
 
+import com.kestrel.core.network.VideoInterceptorRegistry
 import com.kestrel.core.perf.BackgroundThreadPriority
 import com.kestrel.domain.model.CatalogRow
 import com.kestrel.domain.model.MediaDetails
@@ -15,6 +16,9 @@ import com.kestrel.pluginhost.PluginSandbox
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageData
 import com.lagradost.cloudstream3.MainPageRequest
+import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.extractorApis
+import okhttp3.Interceptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -23,8 +27,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.UnknownHostException
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SSLHandshakeException
 
 /**
  * Adapts a single CloudStream [MainAPI] instance to Kizaku's [SourceProvider],
@@ -59,7 +65,8 @@ class CloudStreamAdapter(
     override suspend fun getCatalog(page: Int): Result<List<CatalogRow>> =
         sandbox.execute(
             pluginId = pluginId,
-            timeoutMs = maxOf(api.getMainPageTimeoutMs ?: 0L, 45_000L)
+            timeoutMs = maxOf(api.getMainPageTimeoutMs ?: 0L, 42_000L),
+            maxRetries = 0
         ) {
             if (!api.hasMainPage) return@execute emptyList()
             val allSections = api.mainPage
@@ -85,7 +92,7 @@ class CloudStreamAdapter(
 
             val sectionErrors = Collections.synchronizedList(mutableListOf<Throwable>())
             val completedByIndex = ConcurrentHashMap<Int, List<CatalogRow>>()
-            val sectionSemaphore = Semaphore(4)
+            val sectionSemaphore = Semaphore(8)
 
             withTimeoutOrNull(CATALOG_SOFT_BUDGET_MS) {
                 coroutineScope {
@@ -97,19 +104,29 @@ class CloudStreamAdapter(
                                     data = section.data,
                                     horizontalImages = section.horizontalImages
                                 )
+                                var firstError: Throwable? = null
                                 var response = withTimeoutOrNull(18_000L) {
                                     try {
                                         api.getMainPage(sectionPage, req)
                                     } catch (ce: CancellationException) {
                                         throw ce
                                     } catch (t: Throwable) {
+                                        firstError = t
                                         sectionErrors.add(t)
                                         null
                                     }
                                 }
-                                if (response == null) {
-                                    delay(250L)
-                                    response = withTimeoutOrNull(14_000L) {
+                                if (response == null && firstError == null) {
+                                    sectionErrors.add(IllegalStateException("Section '${section.name.ifBlank { name }}' timed out"))
+                                }
+                                val isFatal = firstError is UnknownHostException ||
+                                    firstError is SSLHandshakeException ||
+                                    firstError?.message?.let { msg ->
+                                        "HTTP 403" in msg || "HTTP 404" in msg || "Unable to resolve host" in msg
+                                    } == true
+                                if (response == null && !isFatal) {
+                                    delay(200L)
+                                    response = withTimeoutOrNull(10_000L) {
                                         try {
                                             api.getMainPage(sectionPage, req)
                                         } catch (ce: CancellationException) {
@@ -150,10 +167,32 @@ class CloudStreamAdapter(
         }
 
     companion object {
-        private const val MAX_SECTIONS_PER_HOME_BATCH = 8
-        private const val MAX_ITEMS_PER_CATALOG_ROW = 50
-        private const val MAX_ROWS_PER_PROVIDER_CALL = 18
-        private const val CATALOG_SOFT_BUDGET_MS = 26_000L
+        private const val MAX_SECTIONS_PER_HOME_BATCH = 36
+        private const val MAX_ITEMS_PER_CATALOG_ROW = 100
+        private const val MAX_ROWS_PER_PROVIDER_CALL = 72
+        private const val CATALOG_SOFT_BUDGET_MS = 40_000L
+
+        private fun resolveVideoInterceptor(api: MainAPI, link: ExtractorLink): Interceptor? {
+            // Check MainAPI.getVideoInterceptor(extractorLink) first (e.g. Gotaku's GotakuInterceptor
+            // decrypting encrypted HLS manifests and AES segments), then matching ExtractorApi.
+            val fromMainApi = runCatching {
+                val method = api.javaClass.getMethod("getVideoInterceptor", ExtractorLink::class.java)
+                method.invoke(api, link) as? Interceptor
+            }.getOrNull()
+            if (fromMainApi != null) return fromMainApi
+
+            val match = runCatching {
+                extractorApis.firstOrNull { ext ->
+                    ext.name.equals(link.source, ignoreCase = true) ||
+                        ext.name.equals(link.name, ignoreCase = true)
+                }
+            }.getOrNull() ?: return null
+
+            return runCatching {
+                val method = match.javaClass.getMethod("getVideoInterceptor", ExtractorLink::class.java)
+                method.invoke(match, link) as? Interceptor
+            }.getOrNull()
+        }
     }
 
     override suspend fun search(query: String, page: Int): Result<List<MediaSummary>> =
@@ -219,6 +258,9 @@ class CloudStreamAdapter(
                     callback = { link ->
                         val mapped = CloudStreamMappers.mapExtractorLink(link, providerId, name)
                         if (mapped.url.isNotBlank() && seenStreamKeys.add("${mapped.url}|${mapped.extractorName}")) {
+                            resolveVideoInterceptor(api, link)?.let { interceptor ->
+                                VideoInterceptorRegistry.register(mapped.id, mapped.url, interceptor)
+                            }
                             collectedStreams.add(mapped)
                             onStream(mapped)
                         }

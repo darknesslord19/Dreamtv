@@ -14,15 +14,18 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.kestrel.domain.model.StreamFormat
 import com.kestrel.domain.model.StreamSource
-import com.kestrel.pluginhost.scraper.DisguisedHlsMediaInterceptor
+import com.kestrel.core.network.DisguisedHlsMediaInterceptor
+import com.kestrel.core.network.KestrelGlobalInterceptors
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -55,9 +58,6 @@ object KestrelFastPlaybackHelper {
         sharedPlayerClient?.let { return it }
         synchronized(this) {
             sharedPlayerClient?.let { return it }
-            val hasScraperInterceptor = baseClient.interceptors.any {
-                it is DisguisedHlsMediaInterceptor
-            }
             val builder = baseClient.newBuilder()
                 .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
                 .connectionPool(ConnectionPool(20, 5, TimeUnit.MINUTES))
@@ -67,9 +67,11 @@ object KestrelFastPlaybackHelper {
                 .connectTimeout(8, TimeUnit.SECONDS)
                 .readTimeout(25, TimeUnit.SECONDS)
                 .writeTimeout(15, TimeUnit.SECONDS)
-            if (!hasScraperInterceptor) {
-                builder.addInterceptor(DisguisedHlsMediaInterceptor())
+            builder.interceptors().removeAll {
+                it === KestrelGlobalInterceptors.cloudflareBypass || it === DisguisedHlsMediaInterceptor
             }
+            builder.addInterceptor(DisguisedHlsMediaInterceptor)
+            builder.addInterceptor(KestrelGlobalInterceptors.cloudflareBypass)
             return builder.build().also { sharedPlayerClient = it }
         }
     }
@@ -133,12 +135,16 @@ object KestrelFastPlaybackHelper {
             ?.takeIf { it.isNotBlank() }
             ?: DEFAULT_USER_AGENT
 
-        val streamUri = runCatching { URI(source.url) }.getOrNull()
+        val srcLower = source.url.lowercase()
+        val isSignedCloud = srcLower.contains("r2.cloudflarestorage.com") ||
+            srcLower.contains("pixeldrain.") ||
+            srcLower.contains("x-amz-signature=")
         val requestHeaders = rawHeaders.filterKeys { k ->
-            !k.equals("user-agent", ignoreCase = true) &&
-                !(k.equals("origin", ignoreCase = true) && streamUri?.authority != null &&
-                    rawHeaders[k]?.contains(streamUri.authority, ignoreCase = true) == false &&
-                    source.url.contains(".m3u8", ignoreCase = true))
+            val lk = k.lowercase()
+            lk !in setOf(
+                "user-agent", "connection", "keep-alive", "host",
+                "content-length", "transfer-encoding", "range", "accept-encoding"
+            ) && !(isSignedCloud && (lk == "referer" || lk == "origin"))
         }
 
         return OkHttpDataSource.Factory(playerClient)
@@ -150,7 +156,9 @@ object KestrelFastPlaybackHelper {
         val lower = source.url.lowercase()
         return when {
             source.format == StreamFormat.HLS ||
-                ".m3u8" in lower || "/hls/" in lower || "m3u8" in lower -> MimeTypes.APPLICATION_M3U8
+                ".m3u8" in lower || ".m3u" in lower || "/hls/" in lower || "m3u8" in lower ||
+                "master.txt" in lower || "playlist.txt" in lower ||
+                "format=hls" in lower || "type=hls" in lower || "mime=hls" in lower -> MimeTypes.APPLICATION_M3U8
             source.format == StreamFormat.DASH ||
                 ".mpd" in lower || "/dash/" in lower -> MimeTypes.APPLICATION_MPD
             ".mp4" in lower || ".m4v" in lower -> MimeTypes.VIDEO_MP4
@@ -199,7 +207,14 @@ object KestrelFastPlaybackHelper {
 
         return when (mimeType) {
             MimeTypes.APPLICATION_M3U8 -> HlsMediaSource.Factory(httpDs)
-                .setAllowChunklessPreparation(true)
+                .setExtractorFactory(
+                    DefaultHlsExtractorFactory(
+                        DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                            DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
+                        true
+                    )
+                )
+                .setAllowChunklessPreparation(false)
                 .setLoadErrorHandlingPolicy(errorPolicy)
                 .createMediaSource(mediaItem)
             MimeTypes.APPLICATION_MPD -> DashMediaSource.Factory(httpDs)

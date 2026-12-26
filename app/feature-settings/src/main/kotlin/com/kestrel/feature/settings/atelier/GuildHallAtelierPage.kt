@@ -2472,7 +2472,7 @@ private fun CirclePickNotesDialog(
                     Spacer(Modifier.width(1.dp))
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Close", color = accent, fontWeight = FontWeight.Bold)
+                    Text("Kapat", color = accent, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2510,7 +2510,7 @@ private fun SubmitCirclePickDialog(
     var posterUrl by remember { mutableStateOf("") }
     var mediaUrl by remember { mutableStateOf("") }
     var providerId by remember { mutableStateOf("") }
-    var providerName by remember { mutableStateOf("Community") }
+    var providerName by remember { mutableStateOf("Topluluk") }
     var rating by remember { mutableStateOf(8.8) }
     var year by remember { mutableIntStateOf(2025) }
     var isMature by remember { mutableStateOf(false) }
@@ -2908,7 +2908,7 @@ private fun MemberDossierDialog(
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) {
-                    Text("Close", color = accent, fontWeight = FontWeight.Bold)
+                    Text("Kapat", color = accent, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -410,7 +410,7 @@ fun ContentCatalogSettingsPage(
                             .clickable { showLanguageDialog = false },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Close", fontWeight = FontWeight.Bold, color = onAccent)
+                        Text("Kapat", fontWeight = FontWeight.Bold, color = onAccent)
                     }
                 }
             }

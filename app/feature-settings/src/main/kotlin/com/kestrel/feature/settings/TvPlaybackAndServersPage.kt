@@ -125,7 +125,7 @@ internal fun TvPlaybackAndServersPage(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "Geri",
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)
                     )
@@ -193,7 +193,7 @@ internal fun TvPlaybackAndServersPage(
 
         item(key = "tv_srv_family_cloudstream") {
             TvServerFamilyBlock(
-                toggleTitle = "Search every CloudStream",
+                toggleTitle = "Tüm CloudStream kaynaklarında ara",
                 toggleSubtitle = if (s.searchEveryCloudStream) "All enabled CloudStream plugins are searched" else "Plays from the CloudStream repo you opened it from",
                 pickerTitle = "Allowed CloudStream Plugins",
                 pickerSubtitle = if (s.searchEveryCloudStream) {
@@ -852,7 +852,7 @@ private fun TvServerRadioRow(
             if (selected) {
                 Icon(
                     imageVector = Icons.Outlined.Check,
-                    contentDescription = "Selected",
+                    contentDescription = "Seçili",
                     tint = Color.White,
                     modifier = Modifier.size(14.dp)
                 )
@@ -885,7 +885,7 @@ internal fun TvServerExtensionPickerDialog(
         RepoType.ECHO -> "Echo"
         RepoType.SEANIME -> "Seanime"
         RepoType.LEGADO -> "Legado"
-        RepoType.HOME_SERVER -> "Home Server"
+        RepoType.HOME_SERVER -> "Ev Sunucusu"
     }
     val filtered = remember(extensions, query) {
         val q = query.trim().lowercase(Locale.US)
@@ -937,7 +937,7 @@ internal fun TvServerExtensionPickerDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close",
+                        contentDescription = "Kapat",
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -973,7 +973,7 @@ internal fun TvServerExtensionPickerDialog(
                     onClick = onSelectAll
                 )
                 TvPickerPill(
-                    label = "Clear",
+                    label = "Temizle",
                     selected = selectedIds.isEmpty(),
                     onClick = onClearAll
                 )

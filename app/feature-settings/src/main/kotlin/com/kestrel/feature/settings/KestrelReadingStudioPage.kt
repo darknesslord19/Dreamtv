@@ -1329,7 +1329,7 @@ internal fun <T> StudioRadioPickerDialog(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) {
-                        Text("Close", color = accent, fontWeight = FontWeight.SemiBold)
+                        Text("Kapat", color = accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

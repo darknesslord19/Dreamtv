@@ -28,11 +28,15 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.kestrel.core.designsystem.TvDisplayPerformanceController
+import com.kestrel.core.network.VideoInterceptorRegistry
 import com.kestrel.domain.model.AppCustomizeSettings
 import com.kestrel.domain.model.StreamSource
 import com.kestrel.domain.model.TvAutoFrameRateMode
@@ -458,9 +462,25 @@ class TvPlaybackManager(
             ?.value
             ?.takeIf { it.isNotBlank() }
             ?: defaultUserAgent
-        val requestHeaders = rawHeaders.filterKeys { !it.equals("user-agent", ignoreCase = true) }
+        val srcLower = source.url.lowercase()
+        val isSignedCloud = srcLower.contains("r2.cloudflarestorage.com") ||
+            srcLower.contains("pixeldrain.") ||
+            srcLower.contains("x-amz-signature=")
+        val requestHeaders = rawHeaders.filterKeys { k ->
+            val lk = k.lowercase()
+            val v = rawHeaders[k].orEmpty().trim()
+            val isInvalidRefOrOrigin = (lk == "referer" || lk == "origin") &&
+                !v.startsWith("http://", ignoreCase = true) &&
+                !v.startsWith("https://", ignoreCase = true)
+            lk !in setOf(
+                "user-agent", "connection", "keep-alive", "host",
+                "content-length", "transfer-encoding", "range", "accept-encoding"
+            ) &&
+                !isInvalidRefOrOrigin &&
+                !(isSignedCloud && (lk == "referer" || lk == "origin"))
+        }
 
-        dataSourceFactory.updateRequestConfig(userAgent, requestHeaders)
+        dataSourceFactory.updateRequestConfig(userAgent, requestHeaders, source.id, source.url)
         serverManager.recordPlaybackStart(source)
 
         val mediaItemBuilder = MediaItem.Builder()
@@ -472,10 +492,29 @@ class TvPlaybackManager(
 
         val startPosition = resumePositionMs.coerceAtLeast(0L)
         exoPlayer.volume = 1f
-        if (startPosition > 0L) {
-            exoPlayer.setMediaItem(mediaItemBuilder.build(), startPosition)
+        val builtItem = mediaItemBuilder.build()
+        val isLocal = KestrelDecoderCompat.isLocalSource(source.url)
+        if (mimeType == MimeTypes.APPLICATION_M3U8 && !isLocal) {
+            val hlsSource = HlsMediaSource.Factory(dataSourceFactory)
+                .setExtractorFactory(
+                    DefaultHlsExtractorFactory(
+                        DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                            DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
+                        true
+                    )
+                )
+                .setAllowChunklessPreparation(false)
+                .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+                .createMediaSource(builtItem)
+            if (startPosition > 0L) {
+                exoPlayer.setMediaSource(hlsSource, startPosition)
+            } else {
+                exoPlayer.setMediaSource(hlsSource)
+            }
+        } else if (startPosition > 0L) {
+            exoPlayer.setMediaItem(builtItem, startPosition)
         } else {
-            exoPlayer.setMediaItem(mediaItemBuilder.build())
+            exoPlayer.setMediaItem(builtItem)
         }
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
@@ -690,19 +729,31 @@ class TvPlaybackManager(
     ) : DataSource.Factory {
         private data class RequestConfig(
             val userAgent: String,
-            val headers: Map<String, String>
+            val headers: Map<String, String>,
+            val sourceId: String? = null,
+            val sourceUrl: String? = null
         )
 
         @Volatile
         private var config: RequestConfig = RequestConfig(defaultUserAgent, emptyMap())
 
-        fun updateRequestConfig(userAgent: String, headers: Map<String, String>) {
-            config = RequestConfig(userAgent, headers.toMap())
+        fun updateRequestConfig(
+            userAgent: String,
+            headers: Map<String, String>,
+            sourceId: String? = null,
+            sourceUrl: String? = null
+        ) {
+            config = RequestConfig(userAgent, headers.toMap(), sourceId, sourceUrl)
         }
 
         override fun createDataSource(): DataSource {
             val snapshot = config
-            val httpFactory = OkHttpDataSource.Factory(okHttpClient)
+            val effectiveClient = VideoInterceptorRegistry.clientFor(
+                baseClient = okHttpClient,
+                sourceId = snapshot.sourceId,
+                url = snapshot.sourceUrl
+            )
+            val httpFactory = OkHttpDataSource.Factory(effectiveClient)
                 .setUserAgent(snapshot.userAgent)
                 .setDefaultRequestProperties(snapshot.headers)
             return DefaultDataSource.Factory(appContext, httpFactory).createDataSource()

@@ -1903,7 +1903,7 @@ private fun LaunchEmblemAnimatorDialog(
                                 replayToken++
                             }
                         ) {
-                            Text("Clear", color = colors.statusError, fontSize = 12.sp)
+                            Text("Temizle", color = colors.statusError, fontSize = 12.sp)
                         }
                     }
                 }
@@ -2998,7 +2998,7 @@ private fun StudioPageHeader(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = "Geri",
                 tint = colors.textPrimary,
                 modifier = Modifier.size(20.dp)
             )

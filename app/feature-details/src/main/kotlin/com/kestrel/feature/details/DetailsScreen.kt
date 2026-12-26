@@ -18,11 +18,15 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -1102,47 +1106,75 @@ fun DetailsScreen(
         }
 
         if (state.isSourceSheetOpen) {
-            val serverSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            ModalBottomSheet(
+            // Host ServerSelectionSheet in a non-draggable bottom-anchored Dialog instead of a
+            // draggable ModalBottomSheet so scrolling all the way to the top never fights the
+            // sheet's AnchoredDraggable physics or causes vertical jitter.
+            Dialog(
                 onDismissRequest = viewModel::dismissSourcePicker,
-                sheetState = serverSheetState,
-                containerColor = Color(0xFF0B0B0F),
-                dragHandle = null
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false
+                )
             ) {
-                ServerSelectionSheet(
-                    title = state.details?.title ?: "Select Server",
-                    episode = state.resolvingEpisode,
-                    streams = state.resolvedLinks?.streams.orEmpty(),
-                    providers = state.serverSearchProgress,
-                    allKnownProviders = state.allKnownProviders,
-                    selectedProviderId = state.selectedServerFilterProviderId,
-                    queryOptions = state.serverQueryOptions,
-                    selectedStreamId = state.selectedStreamId,
-                    isResolving = state.isResolvingLinks,
-                    isResolvingSelectedPlay = state.isResolvingSelectedPlay,
-                    completedCount = state.completedServerCount,
-                    totalCount = state.totalServerCount,
-                    linkError = state.linkError,
-                    toastMessage = state.serverToastMessage,
-                    onSelectProvider = viewModel::selectProviderFromDropdown,
-                    onUpdateQueryOptions = { transform, trigger ->
-                        viewModel.updateServerQueryOptions(transform, trigger)
-                    },
-                    onSelectStreamCard = viewModel::selectStreamCard,
-                    onRefresh = viewModel::refreshStreams,
-                    onClose = viewModel::dismissSourcePicker,
-                    onStartSelectedOrAuto = { visible ->
-                        viewModel.startSelectedOrAutoPlayback(visible, onPlayStarted)
-                    },
-                    onCopyStream = viewModel::resolveAndCopyStreamUrl,
-                    onDismissToast = viewModel::dismissServerToast,
-                    onDownloadSource = { source ->
-                        viewModel.startHighSpeedDownload(
-                            source = source,
-                            overrideEpisode = state.resolvingEpisode
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.62f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = viewModel::dismissSourcePicker
+                        )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .imePadding()
+                            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                            .background(Color(0xFF0B0B0F))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {}
+                            )
+                    ) {
+                        ServerSelectionSheet(
+                            title = state.details?.title ?: "Select Server",
+                            episode = state.resolvingEpisode,
+                            streams = state.resolvedLinks?.streams.orEmpty(),
+                            providers = state.serverSearchProgress,
+                            allKnownProviders = state.allKnownProviders,
+                            selectedProviderId = state.selectedServerFilterProviderId,
+                            queryOptions = state.serverQueryOptions,
+                            selectedStreamId = state.selectedStreamId,
+                            isResolving = state.isResolvingLinks,
+                            isResolvingSelectedPlay = state.isResolvingSelectedPlay,
+                            completedCount = state.completedServerCount,
+                            totalCount = state.totalServerCount,
+                            linkError = state.linkError,
+                            toastMessage = state.serverToastMessage,
+                            onSelectProvider = viewModel::selectProviderFromDropdown,
+                            onUpdateQueryOptions = { transform, trigger ->
+                                viewModel.updateServerQueryOptions(transform, trigger)
+                            },
+                            onSelectStreamCard = viewModel::selectStreamCard,
+                            onRefresh = viewModel::refreshStreams,
+                            onClose = viewModel::dismissSourcePicker,
+                            onStartSelectedOrAuto = { visible ->
+                                viewModel.startSelectedOrAutoPlayback(visible, onPlayStarted)
+                            },
+                            onCopyStream = viewModel::resolveAndCopyStreamUrl,
+                            onDismissToast = viewModel::dismissServerToast,
+                            onDownloadSource = { source ->
+                                viewModel.startHighSpeedDownload(
+                                    source = source,
+                                    overrideEpisode = state.resolvingEpisode
+                                )
+                            }
                         )
                     }
-                )
+                }
             }
         }
 
@@ -1178,14 +1210,19 @@ fun DetailsScreen(
                     onDismiss = viewModel::dismissDownloadPicker,
                     isMovie = d.episodes.isEmpty(),
                     sourceNameHint = d.providerId.takeIf { it.isNotBlank() },
-                    onStartDownloads = { episodesToQueue, source, qualityLabel, subtitleLang, _, _ ->
+                    onStartDownloads = { episodesToQueue, source, qualityLabel, subtitleLang, _, _, audioLabel ->
                         val chosen = source ?: return@KizakuDownloadFlowSheet
+                        val combinedLanguage = when {
+                            subtitleLang.equals("None", ignoreCase = true) || subtitleLang.isBlank() -> audioLabel
+                            subtitleLang.contains("all", ignoreCase = true) -> "$audioLabel • All Subs"
+                            else -> "$audioLabel • $subtitleLang Sub"
+                        }
                         val targets = episodesToQueue.ifEmpty { listOfNotNull(state.downloadTargetEpisode) }
                         if (targets.isEmpty()) {
                             viewModel.startHighSpeedDownload(
                                 source = chosen,
                                 qualityLabel = qualityLabel,
-                                languageLabel = subtitleLang,
+                                languageLabel = combinedLanguage,
                                 overrideEpisode = state.downloadTargetEpisode
                             )
                         } else {
@@ -1193,7 +1230,7 @@ fun DetailsScreen(
                                 viewModel.startHighSpeedDownload(
                                     source = chosen,
                                     qualityLabel = qualityLabel,
-                                    languageLabel = subtitleLang,
+                                    languageLabel = combinedLanguage,
                                     overrideEpisode = ep
                                 )
                             }
@@ -2564,7 +2601,7 @@ private fun SourcePickerSheet(
                             onClick = { onSelectFilter(null) }
                         )
                     }
-                    items(filterProviders, key = { it.providerId }) { prov ->
+                    itemsIndexed(filterProviders, key = { idx, prov -> "fp_${prov.providerId}_$idx" }) { _, prov ->
                         val suffix = if (prov.isFetching) "…" else "${prov.streams.size}"
                         GlassChip(
                             text = "${prov.providerName} ($suffix)",
@@ -2838,7 +2875,7 @@ private fun HighSpeedDownloadSheet(
                                 onClick = { selectedQuality = null }
                             )
                         }
-                        items(availableQualities, key = { "q_$it" }) { quality ->
+                        itemsIndexed(availableQualities, key = { idx, quality -> "q_${quality}_$idx" }) { _, quality ->
                             GlassChip(
                                 text = quality,
                                 selected = selectedQuality == quality,
@@ -2868,7 +2905,7 @@ private fun HighSpeedDownloadSheet(
                                 onClick = { selectedLanguage = null }
                             )
                         }
-                        items(availableLanguages, key = { "l_$it" }) { lang ->
+                        itemsIndexed(availableLanguages, key = { idx, lang -> "l_${lang}_$idx" }) { _, lang ->
                             GlassChip(
                                 text = lang,
                                 selected = selectedLanguage == lang,
@@ -2898,7 +2935,7 @@ private fun HighSpeedDownloadSheet(
                                 onClick = { selectedProviderId = null }
                             )
                         }
-                        items(activeProviders, key = { "p_${it.providerId}" }) { prov ->
+                        itemsIndexed(activeProviders, key = { idx, prov -> "p_${prov.providerId}_$idx" }) { _, prov ->
                             val suffix = if (prov.isFetching) "…" else "${prov.streams.size}"
                             GlassChip(
                                 text = "${prov.providerName} ($suffix)",

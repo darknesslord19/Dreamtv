@@ -1194,7 +1194,7 @@ private fun SkinBlueprintVaultDialog(
                     ) { Text("Import JSON", fontSize = 12.sp) }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Close", color = Color.White.copy(alpha = 0.72f)) }
+                    TextButton(onClick = onDismiss) { Text("Kapat", color = Color.White.copy(alpha = 0.72f)) }
                 }
             }
         }

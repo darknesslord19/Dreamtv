@@ -13,6 +13,7 @@ import com.kestrel.domain.model.CatalogRow
 import com.kestrel.domain.model.MediaDetails
 import com.kestrel.domain.model.MediaSummary
 import com.kestrel.domain.model.MediaType
+import com.kestrel.domain.model.ProviderSettingsUiTarget
 import com.kestrel.domain.model.RepoType
 import com.kestrel.domain.model.StreamingServiceFilter
 import com.kestrel.domain.repository.CatalogRepository
@@ -20,6 +21,7 @@ import com.kestrel.domain.repository.ExtensionRepository
 import com.kestrel.domain.repository.LibraryRepository
 import androidx.compose.runtime.Immutable
 import com.kestrel.core.designsystem.KestrelPerfGuards
+import com.kestrel.core.network.KestrelGlobalInterceptors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -57,7 +59,8 @@ data class ProviderOption(
     val language: String = "en",
     val authors: List<String> = emptyList(),
     val supportedTypes: Set<MediaType> = emptySet(),
-    val isAnimeSource: Boolean = false
+    val isAnimeSource: Boolean = false,
+    val hasSettings: Boolean = false
 )
 
 @Immutable
@@ -120,7 +123,18 @@ class HomeViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private val _activeProviderSettingsTarget = MutableStateFlow<ProviderSettingsUiTarget?>(null)
+    val activeProviderSettingsTarget: StateFlow<ProviderSettingsUiTarget?> = _activeProviderSettingsTarget.asStateFlow()
+
+    private val _isSavingProviderSettings = MutableStateFlow(false)
+    val isSavingProviderSettings: StateFlow<Boolean> = _isSavingProviderSettings.asStateFlow()
+
+    private val _providerSettingsError = MutableStateFlow<String?>(null)
+    val providerSettingsError: StateFlow<String?> = _providerSettingsError.asStateFlow()
+
     private var fetchJob: Job? = null
+    private var fetchGeneration: Long = 0L
+    private var inFlightProviderId: String? = null
     private var allCachedRows: List<CatalogRow> = emptyList()
     private var allCachedErrors: Map<String, String> = emptyMap()
     private val explicitlyLoadedProviderIds = HashSet<String>()
@@ -183,8 +197,8 @@ class HomeViewModel @Inject constructor(
             viewModelScope.launch(Dispatchers.IO) {
                 try {
                     PluginLoadPriority.preferredProviderId = homePrefs.getString(KEY_LAST_PROVIDER, null) ?: "builtin"
-                    // PERF: let the first screen draw before plugins start using the CPU and memory.
-                    delay(600L)
+                    // PERF: let the first frame draw before plugins start using CPU and memory.
+                    delay(150L)
                     catalogRepository.syncEnabledPlugins(force = false)
                 } finally {
                     pluginSyncDone.value = true
@@ -213,8 +227,9 @@ class HomeViewModel @Inject constructor(
             combine(
                 catalogRepository.activeProviders,
                 installedPluginMetaFlow,
+                extensionRepository.configurablePluginIds,
                 pluginSyncDone
-            ) { list, pluginById, syncDone ->
+            ) { list, pluginById, configurableIds, syncDone ->
                 list.mapNotNull { provider ->
                     runCatching {
                         if (!provider.hasCatalog) return@runCatching null
@@ -226,6 +241,8 @@ class HomeViewModel @Inject constructor(
                             providerName.contains("anime", ignoreCase = true) ||
                             (meta?.tvTypes?.any { it.contains("anime", ignoreCase = true) } == true)
                         val isUniversalScraper = provider.providerId.startsWith("uscraper_")
+                        val canConfigure = provider.pluginId.isNotBlank() &&
+                            (provider.pluginId in configurableIds || provider.repoType == RepoType.STREMIO)
                         ProviderOption(
                             providerId = provider.providerId,
                             pluginId = provider.pluginId,
@@ -235,7 +252,8 @@ class HomeViewModel @Inject constructor(
                             language = provider.language.ifBlank { meta?.language ?: "en" },
                             authors = if (isUniversalScraper) listOf("Web Scraper") else meta?.authors.orEmpty(),
                             supportedTypes = supportedTypes,
-                            isAnimeSource = animeFlag
+                            isAnimeSource = animeFlag,
+                            hasSettings = canConfigure
                         )
                     }.getOrNull()
                 }.distinctBy { it.providerId } to syncDone
@@ -310,14 +328,18 @@ class HomeViewModel @Inject constructor(
                         val selected = _uiState.value.selectedProviderId
                         val waitingForSaved = selected == null && !providerRestored &&
                             !userPickedProvider && !syncDone
+                        val alreadyFetchingSelected = selected != null &&
+                            fetchJob?.isActive == true &&
+                            inFlightProviderId == selected
                         val shouldFetch = when {
                             waitingForSaved -> false
-                            selected != null -> selected !in lastLoadedProviderIds
+                            alreadyFetchingSelected -> false
+                            selected != null -> selected !in lastLoadedProviderIds && allCachedRows.none { it.providerId == selected }
                             else -> syncDone
                         }
                         if (shouldFetch) {
                             lastLoadedProviderIds = optionIds
-                            refreshCatalogs()
+                            refreshCatalogs(forceInvalidate = false)
                         }
                     }
                 }
@@ -336,6 +358,73 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun openProviderSettings(provider: ProviderOption) {
+        val pluginId = provider.pluginId.ifBlank { return }
+        _providerSettingsError.value = null
+        viewModelScope.launch {
+            extensionRepository.openOrLoadSettings(pluginId)
+                .onSuccess { target ->
+                    when (target) {
+                        is ProviderSettingsUiTarget.NativeCloudStreamOpened -> Unit
+                        is ProviderSettingsUiTarget.NuvioConfig,
+                        is ProviderSettingsUiTarget.StremioConfig -> {
+                            _activeProviderSettingsTarget.value = target
+                        }
+                    }
+                }
+                .onFailure { err ->
+                    _providerSettingsError.value = err.message ?: "Settings not available for ${provider.name}"
+                }
+        }
+    }
+
+    fun dismissProviderSettings() {
+        _activeProviderSettingsTarget.value = null
+        _isSavingProviderSettings.value = false
+        _providerSettingsError.value = null
+    }
+
+    fun saveNuvioProviderSettings(
+        pluginId: String,
+        values: Map<String, String>,
+        customHeaders: Map<String, String>
+    ) {
+        viewModelScope.launch {
+            _isSavingProviderSettings.value = true
+            _providerSettingsError.value = null
+            extensionRepository.saveNuvioSettings(pluginId, values, customHeaders)
+                .onSuccess {
+                    _isSavingProviderSettings.value = false
+                    _activeProviderSettingsTarget.value = null
+                }
+                .onFailure { err ->
+                    _isSavingProviderSettings.value = false
+                    _providerSettingsError.value = err.message ?: "Failed to save settings"
+                }
+        }
+    }
+
+    fun saveStremioProviderSettings(
+        pluginId: String,
+        manifestUrl: String,
+        configValues: Map<String, String>,
+        customHeaders: Map<String, String>
+    ) {
+        viewModelScope.launch {
+            _isSavingProviderSettings.value = true
+            _providerSettingsError.value = null
+            extensionRepository.saveStremioSettings(pluginId, manifestUrl, configValues, customHeaders)
+                .onSuccess {
+                    _isSavingProviderSettings.value = false
+                    _activeProviderSettingsTarget.value = null
+                }
+                .onFailure { err ->
+                    _isSavingProviderSettings.value = false
+                    _providerSettingsError.value = err.message ?: "Failed to save settings"
+                }
+        }
+    }
+
     /**
      * Toggles a provider chip (used by Classic Kizaku bar).
      */
@@ -350,6 +439,8 @@ class HomeViewModel @Inject constructor(
      */
     fun chooseProvider(providerId: String?) {
         userPickedProvider = true
+        PluginLoadPriority.preferredProviderId = providerId ?: "builtin"
+        KestrelGlobalInterceptors.resetTransientBlocks()
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 homePrefs.edit().putString(KEY_LAST_PROVIDER, providerId ?: "").apply()
@@ -359,17 +450,23 @@ class HomeViewModel @Inject constructor(
         if (providerId != null) {
             allCachedErrors = allCachedErrors - providerId
         }
+        val cachedForProvider = filterRows(allCachedRows, providerId)
+        val shouldRefresh = (providerId != null && (hadError || cachedForProvider.isEmpty() || providerId !in explicitlyLoadedProviderIds)) ||
+            (providerId == null && allCachedRows.isEmpty())
+        val initialVisibleRows = cachedForProvider.ifEmpty {
+            if (shouldRefresh) filterRows(snapshotFallbackRows, providerId) else emptyList()
+        }
         _uiState.update { state ->
             state.copy(
                 selectedProviderId = providerId,
-                rows = filterRows(allCachedRows, providerId),
+                rows = initialVisibleRows,
+                isLoading = shouldRefresh && initialVisibleRows.isEmpty(),
+                isRefreshing = shouldRefresh,
                 providerErrors = filterErrors(allCachedErrors, providerId)
             )
         }
-        if (providerId != null && (hadError || allCachedRows.none { it.providerId == providerId } || providerId !in explicitlyLoadedProviderIds)) {
-            refreshCatalogs()
-        } else if (providerId == null && allCachedRows.isEmpty()) {
-            refreshCatalogs()
+        if (shouldRefresh) {
+            refreshCatalogs(forceInvalidate = false)
         }
     }
 
@@ -938,9 +1035,12 @@ class HomeViewModel @Inject constructor(
                 val merged = appendPageItems(current.rows, incomingRows)
                 val addedAny = merged.sumOf { it.items.size } > current.rows.sumOf { it.items.size }
                 if (addedAny) {
+                    val incomingIds = incomingRows.map { it.providerId }.toSet()
+                    val existingForTarget = allCachedRows.filter { it.providerId in incomingIds }
+                    val others = allCachedRows.filterNot { it.providerId in incomingIds }
                     allCachedRows = capCatalogRows(
-                        appendPageItems(allCachedRows, incomingRows),
-                        maxRows = if (providerFilter != null) MAX_CACHED_ROWS_SINGLE_PROVIDER else MAX_TOTAL_CACHED_ROWS,
+                        appendPageItems(existingForTarget, incomingRows) + others,
+                        maxRows = MAX_TOTAL_CACHED_ROWS,
                         maxItemsPerRow = MAX_ITEMS_PER_ROW_PAGINATED
                     )
                 }
@@ -953,7 +1053,7 @@ class HomeViewModel @Inject constructor(
                     it.copy(
                         isLoadingMore = false,
                         currentCatalogPage = if (addedAny) nextPage else current.currentCatalogPage,
-                        hasMoreCatalogPages = addedAny && nextPage < 15 && finalMerged.size < MAX_TOTAL_CACHED_ROWS,
+                        hasMoreCatalogPages = addedAny && nextPage < 50 && finalMerged.size < MAX_TOTAL_CACHED_ROWS,
                         rows = finalMerged
                     )
                 }
@@ -961,16 +1061,22 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun refreshCatalogs() {
+    fun refreshCatalogs(forceInvalidate: Boolean = true) {
         fetchJob?.cancel()
         discoverJob?.cancel()
         loadMoreJob?.cancel()
+        val generation = ++fetchGeneration
         val stateAtStart = _uiState.value
         val selectedAtStart = stateAtStart.selectedProviderId
+        inFlightProviderId = selectedAtStart
         val activeType = stateAtStart.activeDiscoverType
         val activeGenre = stateAtStart.activeDiscoverGenre
         if (selectedAtStart != null) {
             explicitlyLoadedProviderIds.add(selectedAtStart)
+            PluginLoadPriority.preferredProviderId = selectedAtStart
+        }
+        if (forceInvalidate) {
+            KestrelGlobalInterceptors.resetTransientBlocks()
         }
 
         // Refresh live community recommendations in parallel on every pull-to-refresh
@@ -981,7 +1087,9 @@ class HomeViewModel @Inject constructor(
         fetchJob = viewModelScope.launch {
             lastPublishAt = 0L
             publishJob?.cancel()
-            catalogRepository.invalidateCatalogCaches()
+            if (forceInvalidate) {
+                catalogRepository.invalidateCatalogCaches()
+            }
 
             if (activeType != null || activeGenre != null) {
                 val effectiveType = activeType ?: HomeDiscoverType.FOR_YOU
@@ -1001,6 +1109,7 @@ class HomeViewModel @Inject constructor(
                         forceRefresh = true
                     )
                 }.getOrDefault(emptyList())
+                if (generation != fetchGeneration) return@launch
                 discoverRowsCache = freshDiscover
                 val merged = buildDiscoverMergedRows(
                     discoverRows = freshDiscover,
@@ -1049,10 +1158,15 @@ class HomeViewModel @Inject constructor(
                 page = 1
             )
                 .catch { err ->
+                    if (err is CancellationException) throw err
                     val msg = err.message ?: "Catalog refresh failed"
-                    allCachedErrors = allCachedErrors + ("_stream" to msg)
+                    if (generation == fetchGeneration) {
+                        val errKey = selectedAtStart ?: "_stream"
+                        allCachedErrors = allCachedErrors + (errKey to msg)
+                    }
                 }
                 .collect { result ->
+                    if (generation != fetchGeneration) return@collect
                     if (result.rows.isNotEmpty()) {
                         val trimmedIncoming = result.rows
                             .take(MAX_CACHED_ROWS_SINGLE_PROVIDER)
@@ -1060,9 +1174,12 @@ class HomeViewModel @Inject constructor(
                                 if (row.items.size > MAX_ITEMS_PER_ROW) row.copy(items = row.items.take(MAX_ITEMS_PER_ROW))
                                 else row
                             }
+                        // Always prepend incoming rows BEFORE other cached providers so capping
+                        // MAX_TOTAL_CACHED_ROWS can NEVER evict the provider the user just selected.
+                        val others = allCachedRows.filterNot { it.providerId == result.providerId }
                         allCachedRows = capCatalogRows(
-                            allCachedRows.filterNot { it.providerId == result.providerId } + trimmedIncoming,
-                            maxRows = if (selectedAtStart != null) MAX_CACHED_ROWS_SINGLE_PROVIDER else MAX_TOTAL_CACHED_ROWS,
+                            trimmedIncoming + others,
+                            maxRows = MAX_TOTAL_CACHED_ROWS,
                             maxItemsPerRow = MAX_ITEMS_PER_ROW
                         )
                     }
@@ -1086,11 +1203,17 @@ class HomeViewModel @Inject constructor(
                     } else if (publishJob?.isActive != true) {
                         publishJob = launch {
                             delay(interval)
-                            publishRows(keepRefreshing = true)
+                            if (generation == fetchGeneration) {
+                                publishRows(keepRefreshing = true)
+                            }
                         }
                     }
                 }
             publishJob?.cancel()
+            if (generation != fetchGeneration) return@launch
+            if (inFlightProviderId == selectedAtStart) {
+                inFlightProviderId = null
+            }
 
             val finalFilter = _uiState.value.selectedProviderId
             val finalRows = filterRows(allCachedRows, finalFilter).ifEmpty {
@@ -1240,10 +1363,10 @@ class HomeViewModel @Inject constructor(
         const val HOME_CATALOG_CACHE_FILE = "home_catalog_cache_v1.json"
         const val MAX_SNAPSHOT_ROWS = 16
         const val MAX_SNAPSHOT_ITEMS_PER_ROW = 20
-        const val MAX_CACHED_ROWS_SINGLE_PROVIDER = 24
-        const val MAX_TOTAL_CACHED_ROWS = 48
-        const val MAX_ITEMS_PER_ROW = 48
-        const val MAX_ITEMS_PER_ROW_PAGINATED = 96
+        const val MAX_CACHED_ROWS_SINGLE_PROVIDER = 120
+        const val MAX_TOTAL_CACHED_ROWS = 240
+        const val MAX_ITEMS_PER_ROW = 120
+        const val MAX_ITEMS_PER_ROW_PAGINATED = 500
     }
 
     private fun capCatalogRows(

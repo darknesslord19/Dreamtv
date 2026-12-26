@@ -146,13 +146,13 @@ internal fun AppAppearancePage(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "Geri",
                             tint = colors.textPrimary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                     Text(
-                        text = "App Appearance",
+                        text = "Uygulama Görünümü",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary

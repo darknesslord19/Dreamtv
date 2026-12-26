@@ -114,13 +114,13 @@ internal fun AppCustomizePage(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "Geri",
                         tint = inkPrimary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
                 Text(
-                    text = "App Customize",
+                    text = "Uygulamayı Özelleştir",
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     color = inkPrimary

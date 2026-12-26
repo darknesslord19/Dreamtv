@@ -923,7 +923,7 @@ fun TvSettingsScreen(
                                                                 if (selected) {
                                                                     Icon(
                                                                         imageVector = Icons.Outlined.Check,
-                                                                        contentDescription = "Selected",
+                                                                        contentDescription = "Seçili",
                                                                         tint = colors.accent,
                                                                         modifier = Modifier.size(16.dp)
                                                                     )
@@ -1105,7 +1105,7 @@ fun TvSettingsScreen(
                                                                 if (selected) {
                                                                     Icon(
                                                                         imageVector = Icons.Outlined.Check,
-                                                                        contentDescription = "Selected",
+                                                                        contentDescription = "Seçili",
                                                                         tint = colors.accent,
                                                                         modifier = Modifier.size(16.dp)
                                                                     )
@@ -1654,7 +1654,7 @@ fun TvSettingsScreen(
             TvSettingsModal.CONFIRM_CLEAR_CW_CACHE -> TvConfirmDialog(
                 title = "Clear Continue Watching?",
                 message = "This will clear saved playback positions and Continue Watching entries from your local library.",
-                confirmLabel = "Clear",
+                confirmLabel = "Temizle",
                 onConfirm = viewModel::clearContinueWatchingCache,
                 onDismiss = { activeModal = TvSettingsModal.NONE }
             )

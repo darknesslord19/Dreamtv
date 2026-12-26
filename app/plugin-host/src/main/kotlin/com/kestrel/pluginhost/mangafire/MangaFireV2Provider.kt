@@ -188,6 +188,7 @@ class MangaFireV2Provider(
         runCatching {
             val rawUrl = chapter.url.trim()
             if (rawUrl.isBlank() || rawUrl.startsWith("/")) {
+                detailsCache.keys.removeAll { it.startsWith("$sourceId:$langCode:") }
                 throw IllegalStateException("Refresh Chapter List")
             }
             val endpoint = if (rawUrl.startsWith(VOLUME_PREFIX)) {
@@ -198,8 +199,14 @@ class MangaFireV2Provider(
             val url = "${baseUrl.trimEnd('/')}/api/v2/$endpoint".toHttpUrl()
             val body = executeSignedGet(url)
             val root = JSONObject(body)
-            val data = root.optJSONObject("data") ?: throw IllegalStateException("Refresh Chapter List")
-            val pagesObj = data.optJSONObject("pages") ?: throw IllegalStateException("Refresh Chapter List")
+            val data = root.optJSONObject("data") ?: run {
+                detailsCache.keys.removeAll { it.startsWith("$sourceId:$langCode:") }
+                throw IllegalStateException("Refresh Chapter List")
+            }
+            val pagesObj = data.optJSONObject("pages") ?: run {
+                detailsCache.keys.removeAll { it.startsWith("$sourceId:$langCode:") }
+                throw IllegalStateException("Refresh Chapter List")
+            }
             val items = pagesObj.optJSONArray("items") ?: JSONArray()
             val hdrs = imageHeaders()
             val pages = ArrayList<MangaPage>(items.length())
@@ -515,7 +522,7 @@ class MangaFireV2Provider(
             }
             resp.body?.string().orEmpty()
         }
-        val scriptUrl = POLYFILL_SCRIPT_REGEX.find(homeHtml)?.value
+        val scriptUrl = POLYFILL_SCRIPT_REGEX.find(homeHtml)?.value?.let(::resolveMediaUrl)
             ?: throw IOException("MangaFire security script not found on homepage")
         val ctx = resolveWebViewContext()
             ?: throw IOException("WebView unavailable to load MangaFire security keys")
@@ -801,7 +808,7 @@ class MangaFireV2Provider(
         private const val CATALOG_CACHE_TTL_MS = 5 * 60_000L
         private const val DETAILS_CACHE_TTL_MS = 2 * 60_000L
 
-        private val POLYFILL_SCRIPT_REGEX = Regex("""https:[^"']+/polyfill-[^"']+\.js""")
+        private val POLYFILL_SCRIPT_REGEX = Regex("""(?:https?:|//|/)[^"']*/polyfill-[^"']+\.js""")
         private val BLOCKED_SUBRESOURCE_REGEX = Regex(
             """\.(png|jpe?g|gif|webp|avif|svg|ico|bmp|woff2?|ttf|otf|eot|css)(\?|$|#)|doubleclick\.net|googlesyndication\.com|googletagmanager\.com|google-analytics\.com""",
             RegexOption.IGNORE_CASE

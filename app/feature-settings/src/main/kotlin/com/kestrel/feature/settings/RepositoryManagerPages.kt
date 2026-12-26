@@ -248,7 +248,7 @@ private val SOURCE_ECOSYSTEM_SPECS: List<SourceEcosystemSpec> = listOf(
     ),
     SourceEcosystemSpec(
         type = RepoType.HOME_SERVER,
-        title = "Home Server",
+        title = "Ev Sunucusu",
         subtitle = "Self-hosted Jellyfin, Plex & LAN media endpoints",
         group = "MEDIA & SELF-HOSTED",
         icon = Icons.Outlined.Dns
@@ -464,7 +464,7 @@ private fun SourceEcosystemsHubContent(
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Outlined.Close, "Clear", tint = style.textSecondary)
+                                        Icon(Icons.Outlined.Close, "Temizle", tint = style.textSecondary)
                                     }
                                 }
                             },
@@ -874,7 +874,7 @@ private fun EcosystemRepositoriesContent(
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Outlined.Close, "Clear", tint = style.textSecondary)
+                                        Icon(Icons.Outlined.Close, "Temizle", tint = style.textSecondary)
                                     }
                                 }
                             },
@@ -1370,7 +1370,7 @@ internal fun RepoDetailPage(
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Outlined.Close, "Clear", tint = style.textSecondary)
+                                        Icon(Icons.Outlined.Close, "Temizle", tint = style.textSecondary)
                                     }
                                 }
                             },
@@ -1586,7 +1586,7 @@ internal fun PluginDownloadPage(
                             trailingIcon = {
                                 if (state.actions.pluginSearchQuery.isNotEmpty()) {
                                     IconButton(onClick = { onSearchChanged("") }) {
-                                        Icon(Icons.Outlined.Close, "Clear", tint = style.textSecondary)
+                                        Icon(Icons.Outlined.Close, "Temizle", tint = style.textSecondary)
                                     }
                                 }
                             },

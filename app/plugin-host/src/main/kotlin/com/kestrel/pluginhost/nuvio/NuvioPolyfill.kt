@@ -23,6 +23,83 @@ internal object NuvioPolyfill {
           global.window = global;
           global.self = global;
 
+          if (typeof Object.fromEntries !== 'function') {
+            Object.fromEntries = function(iterable) {
+              var obj = {};
+              if (iterable == null) return obj;
+              if (typeof iterable.forEach === 'function' && !Array.isArray(iterable)) {
+                iterable.forEach(function(v, k) { obj[String(k)] = v; });
+                return obj;
+              }
+              var arr = Array.from(iterable);
+              for (var i = 0; i < arr.length; i++) {
+                var entry = arr[i];
+                if (entry != null) obj[String(entry[0])] = entry[1];
+              }
+              return obj;
+            };
+          }
+          if (typeof Array.prototype.at !== 'function') {
+            Array.prototype.at = function(idx) {
+              var n = Math.trunc(Number(idx)) || 0;
+              if (n < 0) n += this.length;
+              return (n < 0 || n >= this.length) ? undefined : this[n];
+            };
+          }
+          if (typeof String.prototype.replaceAll !== 'function') {
+            String.prototype.replaceAll = function(search, replacement) {
+              if (search instanceof RegExp) return this.replace(search, replacement);
+              return this.split(String(search)).join(String(replacement));
+            };
+          }
+          if (typeof Promise.allSettled !== 'function') {
+            Promise.allSettled = function(promises) {
+              return Promise.all(Array.from(promises).map(function(p) {
+                return Promise.resolve(p).then(
+                  function(value) { return { status: 'fulfilled', value: value }; },
+                  function(reason) { return { status: 'rejected', reason: reason }; }
+                );
+              }));
+            };
+          }
+          if (typeof Object.hasOwn !== 'function') {
+            Object.hasOwn = function(obj, key) {
+              return Object.prototype.hasOwnProperty.call(obj, key);
+            };
+          }
+          if (typeof Array.prototype.findLast !== 'function') {
+            Array.prototype.findLast = function(predicate, thisArg) {
+              for (var i = this.length - 1; i >= 0; i--) {
+                if (predicate.call(thisArg, this[i], i, this)) return this[i];
+              }
+              return undefined;
+            };
+          }
+          if (typeof Array.prototype.findLastIndex !== 'function') {
+            Array.prototype.findLastIndex = function(predicate, thisArg) {
+              for (var i = this.length - 1; i >= 0; i--) {
+                if (predicate.call(thisArg, this[i], i, this)) return i;
+              }
+              return -1;
+            };
+          }
+          if (typeof global.queueMicrotask !== 'function') {
+            global.queueMicrotask = function(fn) {
+              Promise.resolve().then(fn);
+            };
+          }
+          if (typeof global.performance === 'undefined' || typeof global.performance.now !== 'function') {
+            var __perfEpoch = Date.now();
+            global.performance = Object.assign(global.performance || {}, {
+              now: function() { return Date.now() - __perfEpoch; }
+            });
+          }
+          if (typeof global.structuredClone !== 'function') {
+            global.structuredClone = function(val) {
+              return val === undefined ? undefined : JSON.parse(JSON.stringify(val));
+            };
+          }
+
           global.console = {
             log: function() { __nuvioCall(JSON.stringify({ op: 'log', message: Array.prototype.slice.call(arguments).join(' ') })); },
             warn: function() { __nuvioCall(JSON.stringify({ op: 'log', message: '[WARN] ' + Array.prototype.slice.call(arguments).join(' ') })); },
@@ -116,6 +193,15 @@ internal object NuvioPolyfill {
             return out;
           }
 
+          // Expose binary/hex encoding helpers on globalThis so scrapers like AnimeCube
+          // calling bytesToHex/hexToBytes directly never throw ReferenceError.
+          global.bytesToHex = global.bytesToHex || bytesToHex;
+          global.hexToBytes = global.hexToBytes || hexToBytes;
+          global.utf8StrToBytes = global.utf8StrToBytes || utf8StrToBytes;
+          global.bytesToUtf8Str = global.bytesToUtf8Str || bytesToUtf8Str;
+          global.latin1StrToBytes = global.latin1StrToBytes || latin1StrToBytes;
+          global.bytesToLatin1Str = global.bytesToLatin1Str || bytesToLatin1Str;
+
           if (typeof global.TextEncoder === 'undefined') {
             global.TextEncoder = function() {};
             global.TextEncoder.prototype.encode = function(str) {
@@ -197,13 +283,42 @@ internal object NuvioPolyfill {
             global.AbortController = function() {
               this.signal = {
                 aborted: false,
+                reason: undefined,
                 addEventListener: function() {},
                 removeEventListener: function() {},
-                dispatchEvent: function() { return true; }
+                dispatchEvent: function() { return true; },
+                throwIfAborted: function() {
+                  if (this.aborted) throw this.reason || new Error('The operation was aborted.');
+                }
               };
-              this.abort = function() {
+              this.abort = function(reason) {
                 this.signal.aborted = true;
+                this.signal.reason = reason;
               };
+            };
+          }
+          if (typeof global.AbortSignal === 'undefined') {
+            global.AbortSignal = {
+              abort: function(reason) {
+                var c = new global.AbortController();
+                c.abort(reason);
+                return c.signal;
+              },
+              timeout: function(ms) {
+                var c = new global.AbortController();
+                if (typeof global.setTimeout === 'function') {
+                  global.setTimeout(function() { c.abort(new Error('TimeoutError')); }, Number(ms) || 0);
+                }
+                return c.signal;
+              },
+              any: function(signals) {
+                var c = new global.AbortController();
+                var list = Array.from(signals || []);
+                for (var i = 0; i < list.length; i++) {
+                  if (list[i] && list[i].aborted) { c.abort(list[i].reason); break; }
+                }
+                return c.signal;
+              }
             };
           }
 
@@ -228,6 +343,24 @@ internal object NuvioPolyfill {
               var m = this._map;
               Object.keys(m).forEach(function(k) { cb(m[k], k); });
             };
+            global.Headers.prototype.getSetCookie = function() {
+              var v = this.get('set-cookie');
+              return v ? String(v).split('\n').filter(Boolean) : [];
+            };
+            global.Headers.prototype.entries = function() {
+              var m = this._map;
+              return Object.keys(m).map(function(k) { return [k, m[k]]; });
+            };
+            global.Headers.prototype.keys = function() { return Object.keys(this._map); };
+            global.Headers.prototype.values = function() {
+              var m = this._map;
+              return Object.keys(m).map(function(k) { return m[k]; });
+            };
+            if (typeof Symbol !== 'undefined' && Symbol.iterator) {
+              global.Headers.prototype[Symbol.iterator] = function() {
+                return this.entries()[Symbol.iterator]();
+              };
+            }
           }
 
           if (typeof global.URLSearchParams === 'undefined') {
@@ -245,6 +378,14 @@ internal object NuvioPolyfill {
                     selfParams._entries.push([k, v]);
                   });
                 }
+              } else if (init && typeof init.forEach === 'function' && !Array.isArray(init)) {
+                init.forEach(function(v, k) { selfParams._entries.push([String(k), String(v)]); });
+              } else if (Array.isArray(init)) {
+                init.forEach(function(pair) {
+                  if (Array.isArray(pair) && pair.length >= 2) {
+                    selfParams._entries.push([String(pair[0]), String(pair[1])]);
+                  }
+                });
               } else if (init && typeof init === 'object') {
                 Object.keys(init).forEach(function(k) {
                   selfParams._entries.push([String(k), String(init[k])]);
@@ -277,6 +418,14 @@ internal object NuvioPolyfill {
               var selfParams = this;
               this._entries.forEach(function(e) { cb(e[1], e[0], selfParams); });
             };
+            global.URLSearchParams.prototype.entries = function() { return this._entries.slice(); };
+            global.URLSearchParams.prototype.keys = function() { return this._entries.map(function(e) { return e[0]; }); };
+            global.URLSearchParams.prototype.values = function() { return this._entries.map(function(e) { return e[1]; }); };
+            if (typeof Symbol !== 'undefined' && Symbol.iterator) {
+              global.URLSearchParams.prototype[Symbol.iterator] = function() {
+                return this._entries[Symbol.iterator]();
+              };
+            }
             global.URLSearchParams.prototype.toString = function() {
               return this._entries.map(function(e) {
                 return encodeURIComponent(e[0]) + '=' + encodeURIComponent(e[1]);
@@ -426,6 +575,14 @@ internal object NuvioPolyfill {
             if (res.error) throw new Error(res.error);
             var bodyText = res.body || '';
             var rawHeaders = res.headers || {};
+            var rawSetCookies = Array.isArray(res.setCookies) ? res.setCookies : (function() {
+              for (var sck in rawHeaders) {
+                if (String(sck).toLowerCase() === 'set-cookie' && rawHeaders[sck]) {
+                  return String(rawHeaders[sck]).split('\n').filter(Boolean);
+                }
+              }
+              return [];
+            })();
 
             function buildResponseHeaders() {
               var hdrs = {};
@@ -448,6 +605,7 @@ internal object NuvioPolyfill {
                 }
                 return null;
               });
+              def('getSetCookie', function() { return rawSetCookies.slice(); });
               def('has', function(name) { return hdrs.get(name) !== null; });
               def('entries', function() {
                 return Object.keys(rawHeaders).map(function(key) { return [key, rawHeaders[key]]; });
@@ -626,6 +784,112 @@ internal object NuvioPolyfill {
                 var isPassphrase = typeof key === 'string';
                 var req = {
                   op: 'cryptoAes',
+                  action: 'decrypt',
+                  inputBase64: inputB64,
+                  inputHex: inputHex,
+                  passphrase: isPassphrase ? key : null,
+                  keyHex: isPassphrase ? null : toHexFromInput(key),
+                  ivHex: cfg.iv ? toHexFromInput(cfg.iv) : null,
+                  cipherMode: cfg.mode || 'CBC',
+                  padding: cfg.padding || 'Pkcs7'
+                };
+                var res = JSON.parse(__nuvioCall(JSON.stringify(req)) || '{}');
+                return makeWordArray(res.hex || '');
+              }
+            },
+            TripleDES: {
+              encrypt: function(message, key, cfg) {
+                cfg = cfg || {};
+                var isPassphrase = typeof key === 'string';
+                var req = {
+                  op: 'cryptoDes',
+                  triple: true,
+                  action: 'encrypt',
+                  inputHex: toHexFromInput(message),
+                  passphrase: isPassphrase ? key : null,
+                  keyHex: isPassphrase ? null : toHexFromInput(key),
+                  ivHex: cfg.iv ? toHexFromInput(cfg.iv) : null,
+                  cipherMode: cfg.mode || 'CBC',
+                  padding: cfg.padding || 'Pkcs7'
+                };
+                var res = JSON.parse(__nuvioCall(JSON.stringify(req)) || '{}');
+                var ctWa = makeWordArray(res.hex || '');
+                return {
+                  ciphertext: ctWa,
+                  toString: function(formatter) {
+                    if (formatter === CryptoJSImpl.enc.Hex) return res.hex || '';
+                    return res.base64 || '';
+                  }
+                };
+              },
+              decrypt: function(cipherParams, key, cfg) {
+                cfg = cfg || {};
+                var inputB64 = null;
+                var inputHex = null;
+                if (typeof cipherParams === 'string') {
+                  inputB64 = cipherParams;
+                } else if (cipherParams && cipherParams.ciphertext && cipherParams.ciphertext._hex) {
+                  inputHex = cipherParams.ciphertext._hex;
+                } else if (cipherParams && typeof cipherParams.toString === 'function') {
+                  inputB64 = cipherParams.toString();
+                }
+                var isPassphrase = typeof key === 'string';
+                var req = {
+                  op: 'cryptoDes',
+                  triple: true,
+                  action: 'decrypt',
+                  inputBase64: inputB64,
+                  inputHex: inputHex,
+                  passphrase: isPassphrase ? key : null,
+                  keyHex: isPassphrase ? null : toHexFromInput(key),
+                  ivHex: cfg.iv ? toHexFromInput(cfg.iv) : null,
+                  cipherMode: cfg.mode || 'CBC',
+                  padding: cfg.padding || 'Pkcs7'
+                };
+                var res = JSON.parse(__nuvioCall(JSON.stringify(req)) || '{}');
+                return makeWordArray(res.hex || '');
+              }
+            },
+            DES: {
+              encrypt: function(message, key, cfg) {
+                cfg = cfg || {};
+                var isPassphrase = typeof key === 'string';
+                var req = {
+                  op: 'cryptoDes',
+                  triple: false,
+                  action: 'encrypt',
+                  inputHex: toHexFromInput(message),
+                  passphrase: isPassphrase ? key : null,
+                  keyHex: isPassphrase ? null : toHexFromInput(key),
+                  ivHex: cfg.iv ? toHexFromInput(cfg.iv) : null,
+                  cipherMode: cfg.mode || 'CBC',
+                  padding: cfg.padding || 'Pkcs7'
+                };
+                var res = JSON.parse(__nuvioCall(JSON.stringify(req)) || '{}');
+                var ctWa = makeWordArray(res.hex || '');
+                return {
+                  ciphertext: ctWa,
+                  toString: function(formatter) {
+                    if (formatter === CryptoJSImpl.enc.Hex) return res.hex || '';
+                    return res.base64 || '';
+                  }
+                };
+              },
+              decrypt: function(cipherParams, key, cfg) {
+                cfg = cfg || {};
+                var inputB64 = null;
+                var inputHex = null;
+                if (typeof cipherParams === 'string') {
+                  inputB64 = cipherParams;
+                } else if (cipherParams && cipherParams.ciphertext && cipherParams.ciphertext._hex) {
+                  inputHex = cipherParams.ciphertext._hex;
+                } else if (cipherParams && typeof cipherParams.toString === 'function') {
+                  inputB64 = cipherParams.toString();
+                }
+                var isPassphrase = typeof key === 'string';
+                var req = {
+                  op: 'cryptoDes',
+                  triple: false,
                   action: 'decrypt',
                   inputBase64: inputB64,
                   inputHex: inputHex,
@@ -1014,7 +1278,7 @@ internal object NuvioPolyfill {
             function resolveUrl(baseURL, u) {
               var raw = String(u || '');
               if (baseURL && !/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(raw)) {
-                return String(baseURL).replace(/\/+$/, '') + '/' + raw.replace(/^\/+/, '');
+                return global.absUrl ? global.absUrl(raw, String(baseURL)) : (String(baseURL).replace(/\/+$/, '') + '/' + raw.replace(/^\/+/, ''));
               }
               return raw;
             }
@@ -1202,8 +1466,94 @@ internal object NuvioPolyfill {
             }
           };
 
+          if (typeof global.WebSocket === 'undefined' && typeof __nuvioWsOpen === 'function') {
+            function KestrelWebSocket(url) {
+              var ws = this;
+              this.url = String(url || '');
+              this.readyState = 0;
+              this.onopen = null;
+              this.onmessage = null;
+              this.onerror = null;
+              this.onclose = null;
+              this._listeners = { open: [], message: [], error: [], close: [] };
+              this._closed = false;
+              var openRes = JSON.parse(__nuvioWsOpen(this.url) || '{}');
+              if (openRes.error || !openRes.id) {
+                this.readyState = 3;
+                this._closed = true;
+                Promise.resolve().then(function() {
+                  ws._emit('error', { message: openRes.error || 'WebSocket failed' });
+                  ws._emit('close', { code: 1006, reason: openRes.error || 'WebSocket failed' });
+                });
+                return;
+              }
+              this._id = openRes.id;
+              (async function pollLoop() {
+                while (!ws._closed) {
+                  var raw = await __nuvioWsPollAsync(ws._id);
+                  var events = [];
+                  try { events = JSON.parse(raw || '[]'); } catch (_) { events = []; }
+                  for (var i = 0; i < events.length; i++) {
+                    var ev = events[i];
+                    if (!ev) continue;
+                    if (ev.type === 'open') {
+                      ws.readyState = 1;
+                      ws._emit('open', {});
+                    } else if (ev.type === 'message') {
+                      ws._emit('message', { data: ev.data || '' });
+                    } else if (ev.type === 'error') {
+                      ws._emit('error', { message: ev.message || 'WebSocket error' });
+                    } else if (ev.type === 'close') {
+                      ws.readyState = 3;
+                      ws._closed = true;
+                      ws._emit('close', { code: ev.code || 1000, reason: ev.reason || '' });
+                      return;
+                    }
+                  }
+                }
+              })();
+            }
+            KestrelWebSocket.CONNECTING = 0;
+            KestrelWebSocket.OPEN = 1;
+            KestrelWebSocket.CLOSING = 2;
+            KestrelWebSocket.CLOSED = 3;
+            KestrelWebSocket.prototype._emit = function(type, evt) {
+              var handler = this['on' + type];
+              if (typeof handler === 'function') {
+                try { handler.call(this, evt); } catch (_) {}
+              }
+              var list = this._listeners[type] || [];
+              for (var i = 0; i < list.length; i++) {
+                try { list[i].call(this, evt); } catch (_) {}
+              }
+            };
+            KestrelWebSocket.prototype.addEventListener = function(type, fn) {
+              if (!this._listeners[type]) this._listeners[type] = [];
+              if (typeof fn === 'function') this._listeners[type].push(fn);
+            };
+            KestrelWebSocket.prototype.removeEventListener = function(type, fn) {
+              var list = this._listeners[type];
+              if (!list) return;
+              this._listeners[type] = list.filter(function(item) { return item !== fn; });
+            };
+            KestrelWebSocket.prototype.on = function(type, fn) { this.addEventListener(type, fn); };
+            KestrelWebSocket.prototype.send = function(data) {
+              if (this._closed || !this._id) return;
+              __nuvioWsSend(this._id, typeof data === 'string' ? data : String(data));
+            };
+            KestrelWebSocket.prototype.close = function(code, reason) {
+              if (this._closed) return;
+              this._closed = true;
+              this.readyState = 3;
+              if (this._id) __nuvioWsClose(this._id, Number(code || 1000), String(reason || ''));
+            };
+            global.WebSocket = KestrelWebSocket;
+          }
+
           global.require = function(modName) {
             var name = String(modName || '').toLowerCase();
+            if (name === 'ws' || name === 'isomorphic-ws') return global.WebSocket;
+            if (name === 'buffer' || name === 'node:buffer') return { Buffer: global.Buffer };
             if (name.indexOf('cheerio') >= 0) return global.cheerio;
             if (name === 'node-fetch' || name === 'cross-fetch' || name === 'undici') return global.fetch;
             if (name === 'crypto-js' || name.indexOf('crypto-js/') >= 0) return global.CryptoJS;

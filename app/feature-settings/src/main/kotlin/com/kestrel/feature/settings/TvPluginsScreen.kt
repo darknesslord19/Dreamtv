@@ -285,5 +285,5 @@ private fun RepoType.displayLabel(): String = when (this) {
     RepoType.ECHO -> "Echo"
     RepoType.SEANIME -> "Seanime"
     RepoType.LEGADO -> "Legado"
-    RepoType.HOME_SERVER -> "Home Server"
+    RepoType.HOME_SERVER -> "Ev Sunucusu"
 }

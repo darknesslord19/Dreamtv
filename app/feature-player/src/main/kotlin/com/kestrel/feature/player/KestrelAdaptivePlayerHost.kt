@@ -99,7 +99,12 @@ fun KestrelAdaptivePlayerHost(
     onlineSubtitleContent: @Composable () -> Unit = {},
     audioTracks: List<String> = emptyList(),
     subtitleTracks: List<String> = emptyList(),
+    internalEngineLabel: String? = null,
+    isBackupEngineActive: Boolean = false,
+    onToggleInternalEngine: (() -> Unit)? = null,
     onOrientationChanged: (Boolean) -> Unit = {},
+    onOverlayOpenChanged: (Boolean) -> Unit = {},
+    onHudSpinnerActiveChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -114,6 +119,14 @@ fun KestrelAdaptivePlayerHost(
 
     LaunchedEffect(isLandscapeMode) {
         onOrientationChanged(isLandscapeMode)
+    }
+    LaunchedEffect(activeDrawer, showColorShadersDrawer) {
+        onOverlayOpenChanged(activeDrawer != KizakuPlayerDrawerKind.NONE || showColorShadersDrawer)
+    }
+    val hudHandlesSpinner = (isLandscapeMode && uiStyle.landscapePlayerStyle != KizakuLandscapePlayerStyle.KIZAKU_CINEMA) ||
+        (!isLandscapeMode && uiStyle.portraitPlayerStyle == KizakuPortraitPlayerStyle.CLASSIC_PORTRAIT)
+    LaunchedEffect(hudHandlesSpinner) {
+        onHudSpinnerActiveChanged(hudHandlesSpinner)
     }
 
     DisposableEffect(activity, isLandscapeMode) {
@@ -148,7 +161,7 @@ fun KestrelAdaptivePlayerHost(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black)
+                        .background(Color(0xFF14171C))
                         .pointerInput(Unit) {
                             detectTapGestures(onTap = {
                                 if (activeDrawer != KizakuPlayerDrawerKind.NONE) {
@@ -208,6 +221,7 @@ fun KestrelAdaptivePlayerHost(
                                 hudStyle = uiStyle.landscapePlayerStyle,
                                 session = session,
                                 isPlaying = isPlaying,
+                                isBuffering = isBuffering,
                                 positionMs = positionMs,
                                 durationMs = durationMs,
                                 playbackSpeed = playbackSpeed,
@@ -323,7 +337,10 @@ fun KestrelAdaptivePlayerHost(
                             onSelectAudioTrack(it)
                             activeDrawer = KizakuPlayerDrawerKind.NONE
                         },
-                        onClose = { activeDrawer = KizakuPlayerDrawerKind.NONE }
+                        onClose = { activeDrawer = KizakuPlayerDrawerKind.NONE },
+                        internalEngineLabel = internalEngineLabel,
+                        isBackupEngineActive = isBackupEngineActive,
+                        onToggleInternalEngine = onToggleInternalEngine
                     )
                 }
 

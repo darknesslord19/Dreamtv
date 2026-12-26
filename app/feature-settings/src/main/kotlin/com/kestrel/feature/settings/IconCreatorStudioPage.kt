@@ -231,7 +231,7 @@ fun IconCreatorStudioPage(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Geri", tint = colors.textPrimary)
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -279,7 +279,7 @@ fun IconCreatorStudioPage(
                         )
                     }
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close", tint = colors.textPrimary)
+                        Icon(Icons.Outlined.Close, contentDescription = "Kapat", tint = colors.textPrimary)
                     }
                 }
             }
@@ -386,12 +386,12 @@ fun IconCreatorStudioPage(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = "Clear",
+                                contentDescription = "Temizle",
                                 tint = colors.statusError,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "Clear",
+                                text = "Temizle",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.textPrimary,

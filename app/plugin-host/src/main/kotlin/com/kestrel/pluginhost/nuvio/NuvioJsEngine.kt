@@ -28,22 +28,30 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.select.Elements
+import java.io.ByteArrayInputStream
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.IdentityHashMap
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.GZIPInputStream
+import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
@@ -411,6 +419,7 @@ class NuvioJsEngine @Inject constructor(
     ): JSONObject {
         val resultDeferred = CompletableDeferred<String>()
         val capturedJson = AtomicReference<String?>(null)
+        val lastSiteBaseUrl = AtomicReference<String?>(null)
         val domRegistry = DomRegistry()
 
         val savedSettings = settingsStore.getValues(pluginId)
@@ -425,6 +434,9 @@ class NuvioJsEngine @Inject constructor(
             JsExecutionLane.INTERACTIVE -> interactiveLane
             JsExecutionLane.BACKGROUND -> backgroundLane
         }
+        val wsSockets = ConcurrentHashMap<Int, WebSocket>()
+        val wsQueues = ConcurrentHashMap<Int, ConcurrentLinkedQueue<JSONObject>>()
+        val wsNextId = AtomicInteger(1)
 
         val raw = workerLane.semaphore.withPermit {
             val qjsDispatcher = workerLane.dispatchers.poll()
@@ -458,7 +470,7 @@ class NuvioJsEngine @Inject constructor(
                                 "__nuvioFetchAsync",
                                 object : AsyncFunctionBinding<String> {
                                     override suspend fun invoke(args: Array<Any?>): String =
-                                        performFetch(args.firstOrNull() as? String ?: "{}", savedSettings)
+                                        performFetch(args.firstOrNull() as? String ?: "{}", savedSettings, lastSiteBaseUrl)
                                 }
                             )
 
@@ -466,7 +478,7 @@ class NuvioJsEngine @Inject constructor(
                                 "__nuvioWebViewFetchAsync",
                                 object : AsyncFunctionBinding<String> {
                                     override suspend fun invoke(args: Array<Any?>): String =
-                                        performWebViewFetch(args.firstOrNull() as? String ?: "{}")
+                                        performWebViewFetch(args.firstOrNull() as? String ?: "{}", lastSiteBaseUrl)
                                 }
                             )
 
@@ -477,6 +489,117 @@ class NuvioJsEngine @Inject constructor(
                                         val ms = (args.firstOrNull() as? Number)?.toLong() ?: 0L
                                         delay(ms.coerceIn(0L, 15_000L))
                                         return null
+                                    }
+                                }
+                            )
+
+                            defineBinding(
+                                "__nuvioWsOpen",
+                                object : FunctionBinding<String> {
+                                    override fun invoke(args: Array<Any?>): String {
+                                        val wsUrl = (args.firstOrNull() as? String)?.trim().orEmpty()
+                                        if (!wsUrl.startsWith("wss://", true) && !wsUrl.startsWith("ws://", true)) {
+                                            return JSONObject().put("error", "Unsupported WebSocket URL: $wsUrl").toString()
+                                        }
+                                        val id = wsNextId.getAndIncrement()
+                                        val queue = ConcurrentLinkedQueue<JSONObject>()
+                                        wsQueues[id] = queue
+                                        val req = Request.Builder()
+                                            .url(wsUrl)
+                                            .header("User-Agent", KestrelCookieJar.getEffectiveUserAgent(wsUrl))
+                                            .build()
+                                        val wsClient = obtainFetchClient(readTimeoutMs = 30_000L, followRedirects = true)
+                                            .newBuilder()
+                                            .readTimeout(0L, TimeUnit.MILLISECONDS)
+                                            .build()
+                                        val listener = object : WebSocketListener() {
+                                            override fun onOpen(webSocket: WebSocket, response: Response) {
+                                                queue.offer(JSONObject().put("type", "open"))
+                                            }
+
+                                            override fun onMessage(webSocket: WebSocket, text: String) {
+                                                queue.offer(JSONObject().put("type", "message").put("data", text))
+                                            }
+
+                                            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                                                queue.offer(
+                                                    JSONObject()
+                                                        .put("type", "error")
+                                                        .put("message", t.message ?: "WebSocket error")
+                                                )
+                                                queue.offer(
+                                                    JSONObject()
+                                                        .put("type", "close")
+                                                        .put("code", 1006)
+                                                        .put("reason", t.message.orEmpty())
+                                                )
+                                                wsSockets.remove(id)
+                                            }
+
+                                            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                                                queue.offer(
+                                                    JSONObject()
+                                                        .put("type", "close")
+                                                        .put("code", code)
+                                                        .put("reason", reason)
+                                                )
+                                                wsSockets.remove(id)
+                                            }
+                                        }
+                                        return try {
+                                            wsSockets[id] = wsClient.newWebSocket(req, listener)
+                                            JSONObject().put("id", id).toString()
+                                        } catch (t: Throwable) {
+                                            wsQueues.remove(id)
+                                            JSONObject().put("error", t.message ?: "WebSocket open failed").toString()
+                                        }
+                                    }
+                                }
+                            )
+
+                            defineBinding(
+                                "__nuvioWsSend",
+                                object : FunctionBinding<String> {
+                                    override fun invoke(args: Array<Any?>): String {
+                                        val id = (args.getOrNull(0) as? Number)?.toInt() ?: return "{}"
+                                        val data = args.getOrNull(1)?.toString().orEmpty()
+                                        val ok = wsSockets[id]?.send(data) ?: false
+                                        return JSONObject().put("ok", ok).toString()
+                                    }
+                                }
+                            )
+
+                            defineBinding(
+                                "__nuvioWsClose",
+                                object : FunctionBinding<String> {
+                                    override fun invoke(args: Array<Any?>): String {
+                                        val id = (args.getOrNull(0) as? Number)?.toInt() ?: return "{}"
+                                        val code = (args.getOrNull(1) as? Number)?.toInt() ?: 1000
+                                        val reason = args.getOrNull(2)?.toString().orEmpty()
+                                        wsSockets.remove(id)?.let { ws ->
+                                            runCatching { ws.close(code, reason) }
+                                        }
+                                        wsQueues.remove(id)
+                                        return "{}"
+                                    }
+                                }
+                            )
+
+                            defineBinding(
+                                "__nuvioWsPollAsync",
+                                object : AsyncFunctionBinding<String> {
+                                    override suspend fun invoke(args: Array<Any?>): String {
+                                        val id = (args.firstOrNull() as? Number)?.toInt() ?: return "[]"
+                                        val queue = wsQueues[id] ?: return "[]"
+                                        if (queue.isEmpty()) {
+                                            delay(40L)
+                                        }
+                                        val out = JSONArray()
+                                        while (out.length() < 64) {
+                                            val ev = queue.poll() ?: break
+                                            out.put(ev)
+                                        }
+                                        return out.toString()
                                     }
                                 }
                             )
@@ -519,8 +642,12 @@ class NuvioJsEngine @Inject constructor(
                                     evaluate<Unit>(scriptCode + "\n;undefined;", "$scraperId.js")
                                 }.exceptionOrNull()
                                 if (scriptError != null) {
+                                    val firstLine = scriptError.message?.lineSequence()
+                                        ?.map { it.trim() }
+                                        ?.firstOrNull { it.isNotEmpty() }
+                                        ?: "Script evaluation error"
                                     return@quickJs JSONObject()
-                                        .put("error", scriptError.message ?: "Script evaluation error")
+                                        .put("error", firstLine)
                                         .toString()
                                 }
                             }
@@ -528,8 +655,12 @@ class NuvioJsEngine @Inject constructor(
                                 evaluate<Unit>(callScript + "\n;undefined;", "nuvio-invoke.js")
                             }.exceptionOrNull()
                             if (invokeError != null && capturedJson.get() == null) {
+                                val firstLine = invokeError.message?.lineSequence()
+                                    ?.map { it.trim() }
+                                    ?.firstOrNull { it.isNotEmpty() }
+                                    ?: "Script invocation error"
                                 return@quickJs JSONObject()
-                                    .put("error", invokeError.message ?: "Script invocation error")
+                                    .put("error", firstLine)
                                     .toString()
                             }
 
@@ -543,6 +674,9 @@ class NuvioJsEngine @Inject constructor(
                     }
                 }
             } finally {
+                wsSockets.values.forEach { ws -> runCatching { ws.cancel() } }
+                wsSockets.clear()
+                wsQueues.clear()
                 workerLane.dispatchers.offer(qjsDispatcher)
             }
         } ?: capturedJson.get()
@@ -581,7 +715,12 @@ class NuvioJsEngine @Inject constructor(
                     JSONObject().put("value", Base64.encodeToString(bytes, Base64.NO_WRAP)).toString()
                 }
                 "atob" -> {
-                    val b64 = req.optString("value").trim()
+                    val normalized = req.optString("value").trim()
+                        .replace('-', '+')
+                        .replace('_', '/')
+                        .replace(Regex("\\s+"), "")
+                    val padLen = (4 - (normalized.length % 4)) % 4
+                    val b64 = if (padLen > 0 && padLen < 4) normalized + "=".repeat(padLen) else normalized
                     val decoded = runCatching {
                         String(Base64.decode(b64, Base64.DEFAULT), Charsets.ISO_8859_1)
                     }.getOrDefault("")
@@ -596,6 +735,7 @@ class NuvioJsEngine @Inject constructor(
                 "cryptoDigest" -> handleCryptoDigest(req)
                 "cryptoHmac" -> handleCryptoHmac(req)
                 "cryptoAes" -> handleCryptoAes(req)
+                "cryptoDes" -> handleCryptoDes(req)
                 "domLoad" -> domRegistry.load(req.optString("html"))
                 "domSelect" -> domRegistry.select(
                     docId = req.optInt("docId", 0),
@@ -804,8 +944,101 @@ class NuvioJsEngine @Inject constructor(
         else -> bytes.copyOf(32)
     }
 
+    private fun handleCryptoDes(req: JSONObject): String {
+        val action = req.optString("action", "decrypt").lowercase()
+        val isTriple = req.optBoolean("triple", true)
+        val algoName = if (isTriple) "DESede" else "DES"
+        val keyLen = if (isTriple) 24 else 8
+        val mode = req.optString("cipherMode", "CBC").uppercase()
+        val jceMode = if (mode == "ECB") "ECB" else "CBC"
+        val padding = req.optString("padding", "Pkcs7")
+        val jcePad = when {
+            padding.equals("NoPadding", ignoreCase = true) ||
+                padding.equals("ZeroPadding", ignoreCase = true) -> "NoPadding"
+            else -> "PKCS5Padding"
+        }
+        val transformation = "$algoName/$jceMode/$jcePad"
+        val passphrase = optNullableString(req, "passphrase")
+        val keyHex = optNullableString(req, "keyHex")
+        val ivHex = optNullableString(req, "ivHex")
+
+        fun normalizeDesKey(raw: ByteArray): ByteArray = when {
+            isTriple && raw.size == 16 -> raw + raw.copyOfRange(0, 8)
+            raw.size == keyLen -> raw
+            else -> raw.copyOf(keyLen)
+        }
+
+        val cipher = Cipher.getInstance(transformation)
+        if (action == "encrypt") {
+            val plain = hexToBytes(req.optString("inputHex"))
+            if (passphrase != null) {
+                val salt = ByteArray(8)
+                SecureRandom().nextBytes(salt)
+                val (derivedKey, derivedIv) = evpBytesToKey(
+                    keyLen = keyLen,
+                    ivLen = if (jceMode == "ECB") 0 else 8,
+                    data = passphrase.toByteArray(Charsets.UTF_8),
+                    salt = salt
+                )
+                val keySpec = SecretKeySpec(derivedKey, algoName)
+                if (jceMode == "ECB") cipher.init(Cipher.ENCRYPT_MODE, keySpec)
+                else cipher.init(Cipher.ENCRYPT_MODE, keySpec, IvParameterSpec(derivedIv))
+                val cipherBytes = cipher.doFinal(plain)
+                val openSslBytes = "Salted__".toByteArray(Charsets.US_ASCII) + salt + cipherBytes
+                return JSONObject()
+                    .put("hex", bytesToHex(cipherBytes))
+                    .put("base64", Base64.encodeToString(openSslBytes, Base64.NO_WRAP))
+                    .toString()
+            } else {
+                val keySpec = SecretKeySpec(normalizeDesKey(hexToBytes(keyHex.orEmpty())), algoName)
+                if (jceMode == "ECB") cipher.init(Cipher.ENCRYPT_MODE, keySpec)
+                else cipher.init(Cipher.ENCRYPT_MODE, keySpec, IvParameterSpec(adjustBlock8(ivHex?.let(::hexToBytes))))
+                val cipherBytes = cipher.doFinal(plain)
+                return JSONObject()
+                    .put("hex", bytesToHex(cipherBytes))
+                    .put("base64", Base64.encodeToString(cipherBytes, Base64.NO_WRAP))
+                    .toString()
+            }
+        } else {
+            val rawCipherBytes = when {
+                !req.isNull("inputHex") -> hexToBytes(req.optString("inputHex"))
+                !req.isNull("inputBase64") -> Base64.decode(req.optString("inputBase64"), Base64.DEFAULT)
+                else -> ByteArray(0)
+            }
+            if (rawCipherBytes.isEmpty()) return JSONObject().put("hex", "").toString()
+            val plainBytes = if (passphrase != null) {
+                val magic = "Salted__".toByteArray(Charsets.US_ASCII)
+                val hasSalt = rawCipherBytes.size >= 16 && rawCipherBytes.copyOfRange(0, 8).contentEquals(magic)
+                val salt = if (hasSalt) rawCipherBytes.copyOfRange(8, 16) else ByteArray(0)
+                val cipherBytes = if (hasSalt) rawCipherBytes.copyOfRange(16, rawCipherBytes.size) else rawCipherBytes
+                val (derivedKey, derivedIv) = evpBytesToKey(
+                    keyLen = keyLen,
+                    ivLen = if (jceMode == "ECB") 0 else 8,
+                    data = passphrase.toByteArray(Charsets.UTF_8),
+                    salt = salt
+                )
+                val keySpec = SecretKeySpec(derivedKey, algoName)
+                if (jceMode == "ECB") cipher.init(Cipher.DECRYPT_MODE, keySpec)
+                else cipher.init(Cipher.DECRYPT_MODE, keySpec, IvParameterSpec(derivedIv))
+                cipher.doFinal(cipherBytes)
+            } else {
+                val keySpec = SecretKeySpec(normalizeDesKey(hexToBytes(keyHex.orEmpty())), algoName)
+                if (jceMode == "ECB") cipher.init(Cipher.DECRYPT_MODE, keySpec)
+                else cipher.init(Cipher.DECRYPT_MODE, keySpec, IvParameterSpec(adjustBlock8(ivHex?.let(::hexToBytes))))
+                cipher.doFinal(rawCipherBytes)
+            }
+            return JSONObject().put("hex", bytesToHex(plainBytes)).toString()
+        }
+    }
+
     private fun adjustBlock16(bytes: ByteArray): ByteArray =
         if (bytes.size == 16) bytes else bytes.copyOf(16)
+
+    private fun adjustBlock8(bytes: ByteArray?): ByteArray = when {
+        bytes == null -> ByteArray(8)
+        bytes.size == 8 -> bytes
+        else -> bytes.copyOf(8)
+    }
 
     private fun optNullableString(obj: JSONObject, key: String): String? =
         if (!obj.has(key) || obj.isNull(key)) null else obj.optString(key)
@@ -861,6 +1094,37 @@ class NuvioJsEngine @Inject constructor(
             return JSONObject().put("docId", docId).toString()
         }
 
+        private fun normalizeCheerioSelector(raw: String): String {
+            // Jsoup's :contains(...) / :containsOwn(...) treats surrounding quotes literally,
+            // breaking Nuvio/Cheerio scrapers like 4KHDHub (`:contains("Series")`, `a:contains("HubCloud")`).
+            return raw.replace(QUOTED_CONTAINS_REGEX) { m ->
+                ":${m.groupValues[1]}(${m.groupValues[3]})"
+            }
+        }
+
+        private fun selectWithJqueryPseudos(root: Element, rawSelector: String): Elements {
+            val normalized = normalizeCheerioSelector(rawSelector.trim())
+            if (normalized.isEmpty()) return Elements()
+            val eqMatch = JQUERY_EQ_TAIL_REGEX.matchEntire(normalized)
+            if (eqMatch != null) {
+                val baseSel = eqMatch.groupValues[1].trim()
+                val idx = eqMatch.groupValues[2].toIntOrNull() ?: return Elements()
+                val base = if (baseSel.isEmpty()) Elements(root) else runCatching { root.select(baseSel) }.getOrElse { Elements() }
+                val resolvedIdx = if (idx < 0) base.size + idx else idx
+                return if (resolvedIdx in base.indices) Elements(base[resolvedIdx]) else Elements()
+            }
+            val firstLastMatch = JQUERY_FIRST_LAST_TAIL_REGEX.matchEntire(normalized)
+            if (firstLastMatch != null) {
+                val baseSel = firstLastMatch.groupValues[1].trim()
+                val kind = firstLastMatch.groupValues[2].lowercase()
+                val base = if (baseSel.isEmpty()) Elements(root) else runCatching { root.select(baseSel) }.getOrElse { Elements() }
+                if (base.isEmpty()) return Elements()
+                val picked = if (kind == "first") base.first() else base.last()
+                return if (picked != null) Elements(picked) else Elements()
+            }
+            return runCatching { root.select(normalized) }.getOrElse { Elements() }
+        }
+
         fun select(
             docId: Int,
             selector: String,
@@ -873,7 +1137,7 @@ class NuvioJsEngine @Inject constructor(
                 val seen = IdentityHashMap<Element, Boolean>()
                 for (i in 0 until contextNodeIds.length()) {
                     val el = nodesById[contextNodeIds.optInt(i)] ?: continue
-                    val matched = runCatching { el.select(selector) }.getOrNull() ?: continue
+                    val matched = selectWithJqueryPseudos(el, selector)
                     for (m in matched) {
                         if (seen.put(m, true) == null) {
                             combined.add(m)
@@ -889,7 +1153,7 @@ class NuvioJsEngine @Inject constructor(
             } else {
                 return "[]"
             }
-            val matched = runCatching { doc.select(selector) }.getOrElse { Elements() }
+            val matched = selectWithJqueryPseudos(doc, selector)
             return serializeElements(matched)
         }
 
@@ -907,8 +1171,8 @@ class NuvioJsEngine @Inject constructor(
             if (nodeIds == null || nodeIds.length() == 0) return "[]"
             val out = Elements()
             val seen = IdentityHashMap<Element, Boolean>()
-            val selFilter = selector?.trim()?.takeIf { it.isNotEmpty() }
-            val extraFilter = filterSelector?.trim()?.takeIf { it.isNotEmpty() }
+            val selFilter = selector?.trim()?.takeIf { it.isNotEmpty() }?.let(::normalizeCheerioSelector)
+            val extraFilter = filterSelector?.trim()?.takeIf { it.isNotEmpty() }?.let(::normalizeCheerioSelector)
 
             fun addCandidate(el: Element?, explicitFilter: String? = selFilter) {
                 if (el == null || out.size >= MAX_SERIALIZED_NODES) return
@@ -962,7 +1226,7 @@ class NuvioJsEngine @Inject constructor(
         ): String {
             if (nodeIds == null || nodeIds.length() == 0) return "[]"
             val out = Elements()
-            val cleanSel = selector.trim()
+            val cleanSel = normalizeCheerioSelector(selector.trim())
             for (i in 0 until nodeIds.length()) {
                 val el = nodesById[nodeIds.optInt(i)] ?: continue
                 val matches = if (cleanSel.isEmpty()) true else runCatching { el.`is`(cleanSel) }.getOrDefault(false)
@@ -975,7 +1239,7 @@ class NuvioJsEngine @Inject constructor(
         }
 
         fun matchesIs(nodeIds: JSONArray?, selector: String): String {
-            val cleanSel = selector.trim()
+            val cleanSel = normalizeCheerioSelector(selector.trim())
             if (nodeIds == null || cleanSel.isEmpty()) {
                 return JSONObject().put("match", false).toString()
             }
@@ -1086,13 +1350,73 @@ class NuvioJsEngine @Inject constructor(
         }
     }
 
+    private fun resolveScriptUrl(
+        rawUrl: String,
+        refererHeader: String?,
+        lastSiteBaseUrl: AtomicReference<String?>
+    ): String {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return trimmed
+        if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+            return trimmed
+        }
+        if (trimmed.startsWith("//")) {
+            return "https:$trimmed"
+        }
+        // Leave explicit non-HTTP schemes untouched so callers see an error
+        if (EXPLICIT_SCHEME_REGEX.containsMatchIn(trimmed)) {
+            return trimmed
+        }
+        val baseCandidate = refererHeader?.takeIf {
+            it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+        } ?: lastSiteBaseUrl.get()
+        if (!baseCandidate.isNullOrBlank()) {
+            val resolved = runCatching { java.net.URI(baseCandidate).resolve(trimmed).toString() }.getOrNull()
+            if (!resolved.isNullOrBlank() &&
+                (resolved.startsWith("http://", ignoreCase = true) || resolved.startsWith("https://", ignoreCase = true))
+            ) {
+                return resolved
+            }
+        }
+        if (BARE_DOMAIN_URL_REGEX.matches(trimmed)) {
+            return "https://$trimmed"
+        }
+        return trimmed
+    }
+
+    private fun recordSiteBaseUrlIfEligible(
+        finalUrl: String,
+        lastSiteBaseUrl: AtomicReference<String?>
+    ) {
+        if (!finalUrl.startsWith("http://", ignoreCase = true) &&
+            !finalUrl.startsWith("https://", ignoreCase = true)
+        ) return
+        val host = runCatching { java.net.URI(finalUrl).host?.lowercase() }.getOrNull() ?: return
+        if (host in METADATA_API_HOSTS) return
+        lastSiteBaseUrl.set(finalUrl)
+    }
+
     private suspend fun performFetch(
         reqJson: String,
-        savedSettings: Map<String, String>
+        savedSettings: Map<String, String>,
+        lastSiteBaseUrl: AtomicReference<String?>
     ): String = withContext(Dispatchers.IO) {
         try {
             val payload = JSONObject(reqJson)
-            var url = payload.optString("url").trim()
+            val headersObj = payload.optJSONObject("headers")
+            val refererHeader = headersObj?.let { h ->
+                var found: String? = null
+                val ks = h.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    if (k.equals("referer", ignoreCase = true) && !h.isNull(k)) {
+                        found = h.optString(k).trim().takeIf { it.isNotBlank() }
+                        break
+                    }
+                }
+                found
+            }
+            var url = resolveScriptUrl(payload.optString("url"), refererHeader, lastSiteBaseUrl)
             if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
                 return@withContext JSONObject().put("error", "Unsupported URL scheme: $url").toString()
             }
@@ -1113,7 +1437,6 @@ class NuvioJsEngine @Inject constructor(
             val solvedUa = KestrelCookieJar.getUserAgentForHost(url)
             var hasUa = false
             var contentType: String? = null
-            val headersObj = payload.optJSONObject("headers")
             if (headersObj != null) {
                 val keys = headersObj.keys()
                 while (keys.hasNext()) {
@@ -1121,12 +1444,23 @@ class NuvioJsEngine @Inject constructor(
                     if (headersObj.isNull(k)) continue
                     val v = headersObj.optString(k)
                     if (v.isBlank()) continue
-                    if (k.equals("user-agent", ignoreCase = true)) {
+                    val lowerKey = k.lowercase()
+                    // Strip manual Accept-Encoding (unless identity) so OkHttp transparently
+                    // decompresses gzip instead of handing raw compressed bytes to JS parsers.
+                    if (lowerKey == "accept-encoding" && !v.equals("identity", ignoreCase = true)) {
+                        continue
+                    }
+                    if (lowerKey == "connection" || lowerKey == "content-length" ||
+                        lowerKey == "transfer-encoding" || lowerKey == "host"
+                    ) {
+                        continue
+                    }
+                    if (lowerKey == "user-agent") {
                         hasUa = true
                         // Always match the exact WebView User-Agent when cf_clearance was solved for this host.
                         builder.header(k, solvedUa ?: v)
                     } else {
-                        if (k.equals("content-type", ignoreCase = true)) contentType = v
+                        if (lowerKey == "content-type") contentType = v
                         builder.header(k, v)
                     }
                 }
@@ -1164,51 +1498,36 @@ class NuvioJsEngine @Inject constructor(
 
             val firstResult = callClient.newCall(builder.build()).execute().use { resp ->
                 val respHeaders = JSONObject()
+                val setCookieArr = JSONArray()
                 resp.headers.names().forEach { hName ->
                     val values = resp.headers.values(hName)
                     if (values.isNotEmpty()) {
-                        respHeaders.put(hName, values.joinToString(", "))
+                        if (hName.equals("set-cookie", ignoreCase = true)) {
+                            values.forEach { setCookieArr.put(it) }
+                            respHeaders.put(hName, values.joinToString("\n"))
+                        } else {
+                            respHeaders.put(hName, values.joinToString(", "))
+                        }
                     }
                 }
-                val bodyText = readBoundedBody(resp.body)
-                val isCfChallenge = method == "GET" &&
-                    !payload.optBoolean("noCloudflareBypass", false) &&
-                    (resp.code == 403 || resp.code == 503 || resp.code == 520) &&
-                    (resp.header("cf-mitigated")?.contains("challenge", ignoreCase = true) == true ||
-                        bodyText.contains("Just a moment", ignoreCase = true) ||
-                        bodyText.contains("cf-browser-verification", ignoreCase = true) ||
-                        bodyText.contains("Attention Required! | Cloudflare", ignoreCase = true) ||
-                        bodyText.contains("Checking your browser", ignoreCase = true))
-                Pair(
-                    isCfChallenge,
-                    JSONObject()
-                        .put("status", resp.code)
-                        .put("ok", resp.isSuccessful)
-                        .put("statusText", resp.message)
-                        .put("url", resp.request.url.toString())
-                        .put("redirected", resp.priorResponse != null)
-                        .put("headers", respHeaders)
-                        .put("body", bodyText)
-                        .toString()
-                )
+                val bodyText = readBoundedBody(resp.body, resp.header("Content-Encoding"))
+                val finalUrl = resp.request.url.toString()
+                recordSiteBaseUrlIfEligible(finalUrl, lastSiteBaseUrl)
+                JSONObject()
+                    .put("status", resp.code)
+                    .put("ok", resp.isSuccessful)
+                    .put("statusText", resp.message)
+                    .put("url", finalUrl)
+                    .put("redirected", resp.priorResponse != null)
+                    .put("headers", respHeaders)
+                    .put("setCookies", setCookieArr)
+                    .put("body", bodyText)
+                    .toString()
             }
-            if (firstResult.first) {
-                val wvFallback = runCatching {
-                    performWebViewFetch(
-                        JSONObject()
-                            .put("url", url)
-                            .put("timeoutMs", 12_000L)
-                            .toString()
-                    )
-                }.getOrNull()
-                if (!wvFallback.isNullOrBlank()) {
-                    val parsed = runCatching { JSONObject(wvFallback) }.getOrNull()
-                    if (parsed != null && parsed.optBoolean("ok", false) && parsed.optString("body").length > 80) {
-                        return@withContext wvFallback
-                    }
-                }
-            }
-            firstResult.second
+            // Global CloudflareInterceptor on CoreModule's OkHttpClient now solves Cloudflare
+            // automatically across GET/POST and caches cf_clearance + UA globally, avoiding
+            // duplicate WebView stalls inside QuickJS.
+            firstResult
         } catch (t: Throwable) {
             JSONObject().put("error", t.message ?: "fetch error").toString()
         }
@@ -1223,14 +1542,14 @@ class NuvioJsEngine @Inject constructor(
                 .connectTimeout(8_000L.coerceAtMost(bucketMs), TimeUnit.MILLISECONDS)
                 .readTimeout(bucketMs, TimeUnit.MILLISECONDS)
                 .writeTimeout(12_000L, TimeUnit.MILLISECONDS)
-                .callTimeout((bucketMs + 4_000L).coerceAtMost(35_000L), TimeUnit.MILLISECONDS)
+                .callTimeout((bucketMs + 14_000L).coerceAtMost(32_000L), TimeUnit.MILLISECONDS)
                 .followRedirects(followRedirects)
                 .followSslRedirects(followRedirects)
                 .build()
         }
     }
 
-    private fun readBoundedBody(body: okhttp3.ResponseBody?): String {
+    private fun readBoundedBody(body: okhttp3.ResponseBody?, contentEncoding: String? = null): String {
         if (body == null) return ""
         return runCatching {
             val source = body.source()
@@ -1238,35 +1557,80 @@ class NuvioJsEngine @Inject constructor(
             source.request(MAX_BODY_BYTES + 1L)
             val buffer = source.buffer
             val toRead = minOf(buffer.size, MAX_BODY_BYTES)
-            val bytes = buffer.clone().readByteArray(toRead)
+            val rawBytes = buffer.clone().readByteArray(toRead)
+            val enc = contentEncoding.orEmpty().lowercase()
+            val bytes = when {
+                "gzip" in enc || (rawBytes.size >= 2 && rawBytes[0] == 0x1F.toByte() && rawBytes[1] == 0x8B.toByte()) -> {
+                    runCatching {
+                        GZIPInputStream(ByteArrayInputStream(rawBytes)).use { gis ->
+                            readBoundedStream(gis, MAX_BODY_BYTES.toInt())
+                        }
+                    }.getOrDefault(rawBytes)
+                }
+                "deflate" in enc -> {
+                    runCatching {
+                        InflaterInputStream(ByteArrayInputStream(rawBytes)).use { iis ->
+                            readBoundedStream(iis, MAX_BODY_BYTES.toInt())
+                        }
+                    }.getOrElse {
+                        runCatching {
+                            InflaterInputStream(ByteArrayInputStream(rawBytes), Inflater(true)).use { iis ->
+                                readBoundedStream(iis, MAX_BODY_BYTES.toInt())
+                            }
+                        }.getOrDefault(rawBytes)
+                    }
+                }
+                else -> rawBytes
+            }
             val charset = body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
             String(bytes, charset).take(MAX_BODY_CHARS)
         }.getOrDefault("")
     }
 
-    private suspend fun performWebViewFetch(reqJson: String): String {
+    private fun readBoundedStream(input: java.io.InputStream, maxBytes: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (total < maxBytes) {
+            val n = input.read(buf, 0, minOf(buf.size, maxBytes - total))
+            if (n <= 0) break
+            out.write(buf, 0, n)
+            total += n
+        }
+        return out.toByteArray()
+    }
+
+    private suspend fun performWebViewFetch(
+        reqJson: String,
+        lastSiteBaseUrl: AtomicReference<String?>
+    ): String {
         return try {
             val payload = JSONObject(reqJson)
-            val url = payload.optString("url").trim()
-            if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-                return JSONObject().put("error", "Unsupported URL scheme: $url").toString()
-            }
             val headersMap = LinkedHashMap<String, String>()
             val headersObj = payload.optJSONObject("headers")
+            var refererHeader: String? = null
             if (headersObj != null) {
                 val keys = headersObj.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()
                     if (!headersObj.isNull(k)) {
                         val v = headersObj.optString(k)
-                        if (v.isNotBlank()) headersMap[k] = v
+                        if (v.isNotBlank()) {
+                            headersMap[k] = v
+                            if (k.equals("referer", ignoreCase = true)) refererHeader = v
+                        }
                     }
                 }
+            }
+            val url = resolveScriptUrl(payload.optString("url"), refererHeader, lastSiteBaseUrl)
+            if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
+                return JSONObject().put("error", "Unsupported URL scheme: $url").toString()
             }
             val requestedTimeout = payload.optLong("timeoutMs", payload.optLong("timeout", 18_000L))
             val timeoutMs = if (requestedTimeout > 0L) requestedTimeout.coerceIn(5_000L, 35_000L) else 18_000L
             val rendered = Http.renderPageForWaf(url = url, headers = headersMap, timeoutMs = timeoutMs)
             val finalUrl = rendered.finalUrl.ifBlank { url }
+            recordSiteBaseUrlIfEligible(finalUrl, lastSiteBaseUrl)
             val respHeaders = JSONObject()
             KestrelCookieJar.syncFromWebView(finalUrl, rendered.userAgent, rendered.cookies)
             if (finalUrl != url) {
@@ -1336,8 +1700,8 @@ class NuvioJsEngine @Inject constructor(
         private const val MAX_BODY_BYTES = 2_500_000L
         private const val MAX_NODE_TEXT_CHARS = 65_536
         private const val MAX_NODE_HTML_CHARS = 512_000
-        private const val MAX_INTERACTIVE_VMS = 4
-        private const val MAX_BACKGROUND_VMS = 4
+        private const val MAX_INTERACTIVE_VMS = 6
+        private const val MAX_BACKGROUND_VMS = 3
         private const val MAX_PREPARED_SCRIPTS = 32
         private const val MAX_NODES = 12_000
         private const val MAX_SERIALIZED_NODES = 500
@@ -1348,5 +1712,20 @@ class NuvioJsEngine @Inject constructor(
         private val IMPORT_STAR_REGEX = Regex("(?m)^\\s*import\\s+\\*\\s+as\\s+(\\w+)\\s+from\\s+['\"]([^'\"]+)['\"];?\\s*$")
         private val IMPORT_NAMED_REGEX = Regex("(?m)^\\s*import\\s+\\{([^}]+)\\}\\s+from\\s+['\"]([^'\"]+)['\"];?\\s*$")
         private val IMPORT_DEFAULT_REGEX = Regex("(?m)^\\s*import\\s+(\\w+)\\s+from\\s+['\"]([^'\"]+)['\"];?\\s*$")
+        private val QUOTED_CONTAINS_REGEX = Regex(""":(contains(?:Own)?)\(\s*(["'])(.*?)\2\s*\)""")
+        private val JQUERY_EQ_TAIL_REGEX = Regex("""^(.*?):eq\(\s*(-?\d+)\s*\)$""")
+        private val JQUERY_FIRST_LAST_TAIL_REGEX = Regex("""^(.*?):(first|last)$""", RegexOption.IGNORE_CASE)
+        private val EXPLICIT_SCHEME_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9+.-]*:""")
+        private val BARE_DOMAIN_URL_REGEX = Regex("""^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?::\d+)?(?:/\S*)?$""")
+        private val METADATA_API_HOSTS = setOf(
+            "api.themoviedb.org",
+            "raw.githubusercontent.com",
+            "cdn.jsdelivr.net",
+            "v3-cinemeta.strem.io",
+            "api.jikan.moe",
+            "graphql.anilist.co",
+            "arm.haglund.dev",
+            "query.wikidata.org"
+        )
     }
 }

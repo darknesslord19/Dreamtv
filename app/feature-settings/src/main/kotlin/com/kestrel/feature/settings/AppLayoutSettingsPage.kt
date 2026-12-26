@@ -164,7 +164,7 @@ fun AppLayoutSettingsPage(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "Geri",
                         tint = inkPrimary
                     )
                 }
@@ -642,7 +642,7 @@ fun AppLayoutSettingsPage(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = "Seçili",
                                     tint = colors.onAccent,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1078,7 +1078,7 @@ private fun NavigationBarModalSheet(
                         if (selected) {
                             Icon(
                                 imageVector = Icons.Outlined.Check,
-                                contentDescription = "Selected",
+                                contentDescription = "Seçili",
                                 tint = colors.accent,
                                 modifier = Modifier.size(19.dp)
                             )

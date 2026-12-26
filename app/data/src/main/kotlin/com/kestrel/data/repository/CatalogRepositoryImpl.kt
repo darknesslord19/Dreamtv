@@ -38,6 +38,7 @@ import com.kestrel.domain.repository.PluginRuntimeLoader
 import com.kestrel.domain.repository.ProviderCatalogResult
 import com.kestrel.domain.repository.ProviderSearchResult
 import com.kestrel.domain.repository.UniversalScraperRepository
+import com.kestrel.pluginhost.builtin.BuiltInMetadataClient
 import com.kestrel.pluginhost.metaaddons.MetaAddonConfig
 import com.kestrel.pluginhost.metaaddons.MetaAddonHub
 import com.kestrel.pluginhost.nuvio.CinemetaCatalogClient
@@ -51,6 +52,7 @@ import com.kestrel.pluginhost.stremio.StremioAdapter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
@@ -112,6 +114,8 @@ class CatalogRepositoryImpl @Inject constructor(
         if (!force && syncedOnce) return@withContext
         syncMutex.withLock {
             if (!force && syncedOnce) return@withContext
+            // Register Universal Scraper sites (e.g. YouTube) immediately so they don't wait on slow plugin APKs.
+            runCatching { universalScraperRepository.syncActiveScrapers() }
             val allPlugins = pluginDao.getInstalledOrUpdatable().map { it.toDomain(json) }
             val activeIds = runtimeLoader.activeProviders.first().mapTo(HashSet()) { it.pluginId }
             val toLoad = mutableListOf<com.kestrel.domain.model.PluginMetadata>()
@@ -182,9 +186,30 @@ class CatalogRepositoryImpl @Inject constructor(
         val alreadyLoaded = providerFilterId != null &&
             runtimeLoader.activeProviders.first().any { it.providerId == providerFilterId }
         if (!alreadyLoaded) syncEnabledPlugins(force = false)
-        val matching = runtimeLoader.activeProviders.first()
-            .filter { it.hasCatalog }
-            .filter { providerFilterId == null || it.providerId == providerFilterId }
+        var activeNow = runtimeLoader.activeProviders.first()
+        var matching = if (providerFilterId != null) {
+            val direct = activeNow.filter { it.providerId == providerFilterId }
+            if (direct.isNotEmpty()) direct else {
+                syncEnabledPlugins(force = true)
+                activeNow = runtimeLoader.activeProviders.first()
+                activeNow.filter { it.providerId == providerFilterId }.ifEmpty {
+                    listOfNotNull(runtimeLoader.getProvider(providerFilterId))
+                }
+            }
+        } else {
+            activeNow.filter { it.hasCatalog }
+        }
+        if (providerFilterId != null && matching.isEmpty()) {
+            send(
+                ProviderCatalogResult(
+                    providerId = providerFilterId,
+                    providerName = providerFilterId.substringAfter(':'),
+                    rows = emptyList(),
+                    errorMessage = "Provider is still initializing or unavailable. Tap Retry."
+                )
+            )
+            return@channelFlow
+        }
 
         val providers = if (providerFilterId == null) {
             val seenNuvioNiches = HashSet<NuvioNiche>()
@@ -206,14 +231,15 @@ class CatalogRepositoryImpl @Inject constructor(
             matching
         }
 
+        val timeoutMs = if (providerFilterId != null) SINGLE_PROVIDER_CATALOG_TIMEOUT_MS else PROVIDER_CATALOG_TIMEOUT_MS
         val semaphore = Semaphore(if (providerFilterId != null) 2 else MAX_CONCURRENT_CATALOG_PROVIDERS)
         supervisorScope {
             providers.forEach { provider ->
                 launch {
                     val item = semaphore.withPermit {
-                        val result = withTimeoutOrNull(PROVIDER_CATALOG_TIMEOUT_MS) {
+                        val result = withTimeoutOrNull(timeoutMs) {
                             provider.getCatalog(page)
-                        } ?: Result.failure(IllegalStateException("Provider timed out"))
+                        } ?: Result.failure(IllegalStateException("Provider timed out after ${timeoutMs / 1000L}s"))
                         ProviderCatalogResult(
                             providerId = provider.providerId,
                             providerName = provider.name,
@@ -627,7 +653,7 @@ class CatalogRepositoryImpl @Inject constructor(
                         RepoType.HIKARI -> settings.searchEveryHikari ||
                             provider.providerId in settings.selectedHikariIds ||
                             provider.pluginId in settings.selectedHikariIds
-                        RepoType.ANYMEX, RepoType.ECHO, RepoType.SEANIME, RepoType.HOME_SERVER -> true
+                        RepoType.ANYMEX, RepoType.ECHO, RepoType.SEANIME, RepoType.HOME_SERVER -> false
                         RepoType.LEGADO -> false
                     }
                 }
@@ -635,28 +661,49 @@ class CatalogRepositoryImpl @Inject constructor(
                     selected[provider.providerId] = provider
                 }
             }
-            selected.values.sortedWith(
+            val groupedByType = LinkedHashMap<RepoType, ArrayDeque<SourceProvider>>()
+            val typeOrder = listOf(
+                RepoType.NUVIO,
+                RepoType.STREMIO,
+                RepoType.CLOUDSTREAM,
+                RepoType.HIKARI,
+                RepoType.SKYSTREAM,
+                RepoType.VEGA,
+                RepoType.ZANGETSU,
+                RepoType.ANYMEX,
+                RepoType.HOME_SERVER,
+                RepoType.ECHO,
+                RepoType.SEANIME,
+                RepoType.LEGADO
+            )
+            val orderedRaw = selected.values.sortedWith(
                 compareBy<SourceProvider>(
                     { it.providerId != target.originProviderId },
-                    {
-                        when (it.repoType) {
-                            RepoType.NUVIO -> 0
-                            RepoType.STREMIO -> 1
-                            RepoType.CLOUDSTREAM -> 2
-                            RepoType.HIKARI -> 3
-                            RepoType.SKYSTREAM -> 4
-                            RepoType.VEGA -> 5
-                            RepoType.ZANGETSU -> 6
-                            RepoType.ANYMEX -> 7
-                            RepoType.HOME_SERVER -> 8
-                            RepoType.ECHO -> 9
-                            RepoType.SEANIME -> 10
-                            RepoType.LEGADO -> 11
-                        }
-                    },
                     { it.name.lowercase(Locale.US) }
                 )
             )
+            val originList = mutableListOf<SourceProvider>()
+            orderedRaw.forEach { p ->
+                if (p.providerId == target.originProviderId) {
+                    originList.add(p)
+                } else {
+                    groupedByType.getOrPut(p.repoType) { ArrayDeque() }.addLast(p)
+                }
+            }
+            val interleaved = ArrayList<SourceProvider>(selected.size)
+            interleaved.addAll(originList)
+            var addedInRound = true
+            while (addedInRound) {
+                addedInRound = false
+                for (rt in typeOrder) {
+                    val queue = groupedByType[rt] ?: continue
+                    if (queue.isNotEmpty()) {
+                        interleaved.add(queue.removeFirst())
+                        addedInRound = true
+                    }
+                }
+            }
+            interleaved
         }
 
         if (candidates.isEmpty()) {
@@ -710,191 +757,283 @@ class CatalogRepositoryImpl @Inject constructor(
         send(snapshot(completed = 0))
 
         val needsIdResolution = candidates.any {
-            it.repoType == RepoType.NUVIO || it.repoType == RepoType.STREMIO
+            it.repoType == RepoType.NUVIO || (it.repoType == RepoType.STREMIO && it.providerId != BuiltInMetadataClient.PROVIDER_ID)
         }
         var completedCount = 0
-        val semaphore = Semaphore(MAX_CONCURRENT_SERVER_SEARCH)
+        val emitIntervalMs = if (candidates.size > 30) 250L else MULTI_PROVIDER_EMIT_INTERVAL_MS
+        val lastGlobalEmitAtMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val firstStreamEmitted = java.util.concurrent.atomic.AtomicBoolean(false)
+        val globalFlushScheduled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val dirtyProviderIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val streamAccumulator = java.util.concurrent.ConcurrentHashMap<String, MutableList<StreamSource>>()
+        val subAccumulator = java.util.concurrent.ConcurrentHashMap<String, MutableList<SubtitleTrack>>()
 
         supervisorScope {
+            val searchScope = this
             val externalIdsDeferred = if (needsIdResolution) {
                 val tmdbKey = findConfiguredTmdbKey(candidates)
+                val cleanMetaTitle = cleanSearchQueryTitle(target.title).ifBlank { target.title }
+                val inferredYear = target.year ?: extractYearFromTitle(target.title)
                 async {
-                    runCatching {
-                        cinemetaCatalogClient.resolveExternalIds(
-                            title = target.title,
-                            year = target.year,
-                            mediaType = target.mediaType,
-                            rawMediaUrl = target.rawMediaUrl,
-                            originDataUrl = target.originDataUrl,
-                            tmdbApiKey = tmdbKey
-                        )
-                    }.getOrDefault(ResolvedExternalIds())
+                    withTimeoutOrNull(EXTERNAL_ID_RESOLUTION_TIMEOUT_MS) {
+                        runCatching {
+                            cinemetaCatalogClient.resolveExternalIds(
+                                title = cleanMetaTitle,
+                                year = inferredYear,
+                                mediaType = target.mediaType,
+                                rawMediaUrl = target.rawMediaUrl,
+                                originDataUrl = target.originDataUrl,
+                                tmdbApiKey = tmdbKey
+                            )
+                        }.getOrDefault(ResolvedExternalIds())
+                    } ?: ResolvedExternalIds()
                 }
             } else {
                 null
             }
 
-            // Emit the first 3 live links INSTANTLY (<200ms) for instant server loading, then
-            // coalesce subsequent bursts (e.g. 142-156+ releases) to max 1 UI emission per 120ms
-            // so heavy providers never stall scrolling or lock the main thread.
-            val streamAccumulator = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CopyOnWriteArrayList<StreamSource>>()
-            val subAccumulator = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CopyOnWriteArrayList<SubtitleTrack>>()
-            val liveEmitCount = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
-            val liveFlushScheduled = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean>()
-            val lastEmitAtMs = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicLong>()
-
-            suspend fun emitLivePartialNow(provider: SourceProvider) {
-                val update = stateMutex.withLock {
-                    val existing = progressByProvider[provider.providerId] ?: return@withLock null
-                    if (!existing.isFetching) return@withLock null
-                    val liveStreams = streamAccumulator[provider.providerId]?.toList().orEmpty()
-                        .distinctBy { "${it.url}|${it.extractorName}" }
-                        .sortedByDescending { it.qualityScore }
-                    val liveSubs = subAccumulator[provider.providerId]?.toList().orEmpty()
-                        .distinctBy { "${it.url}|${it.language}" }
-                    if (liveStreams.size == existing.streams.size && liveSubs.size == existing.subtitles.size) {
-                        return@withLock null
+            suspend fun flushDirtyProvidersAndEmit(force: Boolean = false) {
+                val pendingSnapshot = stateMutex.withLock {
+                    if (completedCount >= candidates.size && !force) return@withLock null
+                    var changed = false
+                    val ids = ArrayList<String>(dirtyProviderIds.size)
+                    val iter = dirtyProviderIds.iterator()
+                    while (iter.hasNext()) {
+                        val id = iter.next()
+                        iter.remove()
+                        ids.add(id)
                     }
-                    progressByProvider[provider.providerId] = existing.copy(
-                        isFetching = true,
-                        streams = liveStreams,
-                        subtitles = liveSubs
-                    )
-                    snapshot(completedCount)
-                }
-                if (update != null) {
-                    lastEmitAtMs.getOrPut(provider.providerId) {
-                        java.util.concurrent.atomic.AtomicLong(0L)
-                    }.set(android.os.SystemClock.elapsedRealtime())
-                    send(update)
-                }
-            }
-
-            fun scheduleLivePartial(scope: kotlinx.coroutines.CoroutineScope, provider: SourceProvider) {
-                val count = liveEmitCount.getOrPut(provider.providerId) {
-                    java.util.concurrent.atomic.AtomicInteger(0)
-                }.incrementAndGet()
-                val lastAt = lastEmitAtMs.getOrPut(provider.providerId) {
-                    java.util.concurrent.atomic.AtomicLong(0L)
-                }.get()
-                val now = android.os.SystemClock.elapsedRealtime()
-                // First 3 streams or after cooldown window -> emit right away.
-                if (count <= 3 || (now - lastAt) >= 120L) {
-                    scope.launch { emitLivePartialNow(provider) }
-                    return
-                }
-                // Otherwise coalesce burst into a single trailing flush after 120ms.
-                val flag = liveFlushScheduled.getOrPut(provider.providerId) {
-                    java.util.concurrent.atomic.AtomicBoolean(false)
-                }
-                if (flag.compareAndSet(false, true)) {
-                    scope.launch {
-                        kotlinx.coroutines.delay(120L)
-                        flag.set(false)
-                        emitLivePartialNow(provider)
-                    }
-                }
-            }
-
-            candidates.forEach { provider ->
-                val isOrigin = provider.providerId == target.originProviderId
-                launch {
-                    val timeoutSec = if (settings.sameSearchTimeForAll) {
-                        settings.globalSearchTimeoutSec
-                    } else {
-                        settings.perExtensionTimeoutsSec[provider.providerId]
-                            ?: settings.perExtensionTimeoutsSec[provider.pluginId]
-                            ?: settings.globalSearchTimeoutSec
-                    }
-                    val timeoutMs = timeoutSec.coerceIn(5, 120) * 1000L
-
-                    val providerNeedsExternalIds =
-                        provider.repoType == RepoType.STREMIO ||
-                            (provider.repoType == RepoType.NUVIO && (
-                                provider.providerId != target.originProviderId ||
-                                    target.originDataUrl.startsWith("tmdb:tt", ignoreCase = true)
-                                ))
-                    val resolvedExternalIds = if (providerNeedsExternalIds && externalIdsDeferred != null) {
-                        externalIdsDeferred.await()
-                    } else {
-                        ResolvedExternalIds()
-                    }
-
-                    val liveStreamsList = streamAccumulator.getOrPut(provider.providerId) {
-                        java.util.concurrent.CopyOnWriteArrayList()
-                    }
-                    val liveSubsList = subAccumulator.getOrPut(provider.providerId) {
-                        java.util.concurrent.CopyOnWriteArrayList()
-                    }
-
-                    var seanimeCaps: SeanimeProviderCapabilities? = null
-                    val providerScope = this
-                    val onLiveStream: (StreamSource) -> Unit = { stream ->
-                        liveStreamsList.add(stream)
-                        runCatching { scheduleLivePartial(providerScope, provider) }
-                    }
-                    val onLiveSubtitle: (SubtitleTrack) -> Unit = { sub ->
-                        liveSubsList.add(sub)
-                        runCatching { scheduleLivePartial(providerScope, provider) }
-                    }
-
-                    // Origin provider bypasses the shared semaphore so it starts immediately at t=0ms!
-                    val runResolve: suspend () -> Result<ResolvedLinks> = {
-                        withTimeoutOrNull(timeoutMs) {
-                            val seanimeResolver = provider as? SeanimeDirectResolver
-                            if (provider.repoType == RepoType.SEANIME && seanimeResolver != null) {
-                                val direct = seanimeResolver.resolveDirectForTarget(target, timeoutMs)
-                                seanimeCaps = direct.getOrNull()?.capabilities
-                                    ?: runCatching { seanimeResolver.probeCapabilities() }.getOrNull()
-                                direct.map { it.links }
-                            } else {
-                                resolveForSingleProvider(
-                                    provider = provider,
-                                    target = target,
-                                    externalIds = resolvedExternalIds,
-                                    timeoutMs = timeoutMs,
-                                    forceFresh = true,
-                                    onStream = onLiveStream,
-                                    onSubtitle = onLiveSubtitle
-                                )
-                            }
-                        } ?: if (liveStreamsList.isNotEmpty()) {
-                            Result.success(
-                                ResolvedLinks(
-                                    streams = liveStreamsList.toList().distinctBy { "${it.url}|${it.extractorName}" },
-                                    subtitles = liveSubsList.toList().distinctBy { "${it.url}|${it.language}" }
-                                )
+                    for (pid in ids) {
+                        val existing = progressByProvider[pid] ?: continue
+                        if (!existing.isFetching) continue
+                        val rawStreams = streamAccumulator[pid]?.let { list ->
+                            synchronized(list) { list.toList() }
+                        }.orEmpty()
+                        val rawSubs = subAccumulator[pid]?.let { list ->
+                            synchronized(list) { list.toList() }
+                        }.orEmpty()
+                        val liveStreams = rawStreams
+                            .distinctBy { "${it.url}|${it.extractorName}" }
+                            .sortedByDescending { it.qualityScore }
+                        val liveSubs = rawSubs
+                            .distinctBy { "${it.url}|${it.language}" }
+                        if (liveStreams.size != existing.streams.size || liveSubs.size != existing.subtitles.size) {
+                            progressByProvider[pid] = existing.copy(
+                                isFetching = true,
+                                streams = liveStreams,
+                                subtitles = liveSubs
                             )
-                        } else {
-                            Result.failure(IllegalStateException("Timed out after ${timeoutSec}s"))
+                            changed = true
                         }
                     }
+                    if (!changed && !force) return@withLock null
+                    lastGlobalEmitAtMs.set(android.os.SystemClock.elapsedRealtime())
+                    snapshot(completedCount)
+                }
+                if (pendingSnapshot != null) {
+                    send(pendingSnapshot)
+                }
+            }
 
-                    val result = if (isOrigin) runResolve() else semaphore.withPermit { runResolve() }
-
-                    val update = stateMutex.withLock {
-                        completedCount++
-                        val resolved = result.getOrNull()
-                        val errorMsg = result.exceptionOrNull()?.message
-                        val streams = resolved?.streams?.takeIf { it.isNotEmpty() }
-                            ?: liveStreamsList.toList().distinctBy { "${it.url}|${it.extractorName}" }
-                        val subs = resolved?.subtitles?.takeIf { it.isNotEmpty() }
-                            ?: liveSubsList.toList().distinctBy { "${it.url}|${it.language}" }
-                        progressByProvider[provider.providerId] = ProviderServerProgress(
-                            providerId = provider.providerId,
-                            providerName = provider.name,
-                            repoType = provider.repoType,
-                            isFetching = false,
-                            streams = streams,
-                            subtitles = subs,
-                            errorMessage = errorMsg,
-                            supportsSmartSearch = seanimeCaps?.canSmartSearch ?: false,
-                            smartSearchFilters = seanimeCaps?.smartSearchFilters.orEmpty(),
-                            isTorrentProvider = seanimeCaps?.isTorrentProvider ?: false
-                        )
-                        snapshot(completedCount)
+            fun scheduleLivePartial(providerId: String, isStream: Boolean) {
+                dirtyProviderIds.add(providerId)
+                // First playable stream emits immediately for instant faster-start playback.
+                if (isStream && firstStreamEmitted.compareAndSet(false, true)) {
+                    searchScope.launch { flushDirtyProvidersAndEmit(force = false) }
+                    return
+                }
+                if (globalFlushScheduled.compareAndSet(false, true)) {
+                    searchScope.launch {
+                        try {
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            val waitMs = (emitIntervalMs - (now - lastGlobalEmitAtMs.get())).coerceAtLeast(0L)
+                            if (waitMs > 0L) kotlinx.coroutines.delay(waitMs)
+                            flushDirtyProvidersAndEmit(force = false)
+                        } finally {
+                            globalFlushScheduled.set(false)
+                            if (dirtyProviderIds.isNotEmpty() && globalFlushScheduled.compareAndSet(false, true)) {
+                                searchScope.launch {
+                                    try {
+                                        kotlinx.coroutines.delay(emitIntervalMs)
+                                        flushDirtyProvidersAndEmit(force = false)
+                                    } finally {
+                                        globalFlushScheduled.set(false)
+                                    }
+                                }
+                            }
+                        }
                     }
-                    send(update)
+                }
+            }
+
+            suspend fun processProvider(provider: SourceProvider) {
+                val timeoutSec = if (settings.sameSearchTimeForAll) {
+                    settings.globalSearchTimeoutSec
+                } else {
+                    settings.perExtensionTimeoutsSec[provider.providerId]
+                        ?: settings.perExtensionTimeoutsSec[provider.pluginId]
+                        ?: settings.globalSearchTimeoutSec
+                }
+                val timeoutMs = timeoutSec.coerceIn(5, 120) * 1000L
+
+                val providerNeedsExternalIds =
+                    (provider.repoType == RepoType.STREMIO && provider.providerId != BuiltInMetadataClient.PROVIDER_ID) ||
+                        (provider.repoType == RepoType.NUVIO && (
+                            provider.providerId != target.originProviderId ||
+                                target.originDataUrl.startsWith("tmdb:tt", ignoreCase = true)
+                            ))
+                val resolvedExternalIds = if (providerNeedsExternalIds && externalIdsDeferred != null) {
+                    externalIdsDeferred.await()
+                } else {
+                    ResolvedExternalIds()
+                }
+
+                val liveStreamsList = java.util.Collections.synchronizedList(ArrayList<StreamSource>())
+                val liveSubsList = java.util.Collections.synchronizedList(ArrayList<SubtitleTrack>())
+                streamAccumulator[provider.providerId] = liveStreamsList
+                subAccumulator[provider.providerId] = liveSubsList
+
+                var seanimeCaps: SeanimeProviderCapabilities? = null
+                val onLiveStream: (StreamSource) -> Unit = { stream ->
+                    liveStreamsList.add(stream)
+                    runCatching { scheduleLivePartial(provider.providerId, isStream = true) }
+                }
+                val onLiveSubtitle: (SubtitleTrack) -> Unit = { sub ->
+                    liveSubsList.add(sub)
+                    runCatching { scheduleLivePartial(provider.providerId, isStream = false) }
+                }
+
+                val result = try {
+                    withTimeoutOrNull(timeoutMs) {
+                        val seanimeResolver = provider as? SeanimeDirectResolver
+                        if (provider.repoType == RepoType.SEANIME && seanimeResolver != null) {
+                            val direct = seanimeResolver.resolveDirectForTarget(target, timeoutMs)
+                            seanimeCaps = direct.getOrNull()?.capabilities
+                                ?: runCatching { seanimeResolver.probeCapabilities() }.getOrNull()
+                            direct.map { it.links }
+                        } else {
+                            resolveForSingleProvider(
+                                provider = provider,
+                                target = target,
+                                externalIds = resolvedExternalIds,
+                                timeoutMs = timeoutMs,
+                                forceFresh = true,
+                                onStream = onLiveStream,
+                                onSubtitle = onLiveSubtitle
+                            )
+                        }
+                    } ?: if (synchronized(liveStreamsList) { liveStreamsList.isNotEmpty() }) {
+                        Result.success(
+                            ResolvedLinks(
+                                streams = synchronized(liveStreamsList) { liveStreamsList.toList() }
+                                    .distinctBy { "${it.url}|${it.extractorName}" },
+                                subtitles = synchronized(liveSubsList) { liveSubsList.toList() }
+                                    .distinctBy { "${it.url}|${it.language}" }
+                            )
+                        )
+                    } else {
+                        Result.failure(IllegalStateException("Timed out after ${timeoutSec}s"))
+                    }
+                } finally {
+                    // Release per-provider live buffers once finalized so 1000+ providers stay light in RAM.
+                    dirtyProviderIds.remove(provider.providerId)
+                    streamAccumulator.remove(provider.providerId)
+                    subAccumulator.remove(provider.providerId)
+                }
+
+                val (shouldEmitNow, pendingSnapshot, isDone) = stateMutex.withLock {
+                    completedCount++
+                    val resolved = result.getOrNull()
+                    val errorMsg = result.exceptionOrNull()?.message
+                    val fallbackStreams = synchronized(liveStreamsList) { liveStreamsList.toList() }
+                    val fallbackSubs = synchronized(liveSubsList) { liveSubsList.toList() }
+                    val streams = resolved?.streams?.takeIf { it.isNotEmpty() }
+                        ?: fallbackStreams.distinctBy { "${it.url}|${it.extractorName}" }
+                    val subs = resolved?.subtitles?.takeIf { it.isNotEmpty() }
+                        ?: fallbackSubs.distinctBy { "${it.url}|${it.language}" }
+                    progressByProvider[provider.providerId] = ProviderServerProgress(
+                        providerId = provider.providerId,
+                        providerName = provider.name,
+                        repoType = provider.repoType,
+                        isFetching = false,
+                        streams = streams,
+                        subtitles = subs,
+                        errorMessage = errorMsg,
+                        supportsSmartSearch = seanimeCaps?.canSmartSearch ?: false,
+                        smartSearchFilters = seanimeCaps?.smartSearchFilters.orEmpty(),
+                        isTorrentProvider = seanimeCaps?.isTorrentProvider ?: false
+                    )
+                    val done = completedCount >= candidates.size
+                    val nowMs = android.os.SystemClock.elapsedRealtime()
+                    val isFirstResult = streams.isNotEmpty() && firstStreamEmitted.compareAndSet(false, true)
+                    val immediate = done ||
+                        isFirstResult ||
+                        (candidates.size <= 30 && streams.isNotEmpty()) ||
+                        (nowMs - lastGlobalEmitAtMs.get()) >= emitIntervalMs
+                    if (immediate) {
+                        lastGlobalEmitAtMs.set(nowMs)
+                        Triple(true, snapshot(completedCount), done)
+                    } else {
+                        Triple(false, null, false)
+                    }
+                }
+                if (shouldEmitNow && pendingSnapshot != null) {
+                    send(pendingSnapshot)
+                } else if (!isDone && globalFlushScheduled.compareAndSet(false, true)) {
+                    searchScope.launch {
+                        try {
+                            kotlinx.coroutines.delay(emitIntervalMs)
+                            flushDirtyProvidersAndEmit(force = true)
+                        } finally {
+                            globalFlushScheduled.set(false)
+                        }
+                    }
+                }
+            }
+
+            // Bounded worker pools so 200-1000+ installed providers only keep ~31 coroutines live.
+            val originProviders = ArrayList<SourceProvider>(1)
+            val jsQueue = Channel<SourceProvider>(Channel.UNLIMITED)
+            val httpQueue = Channel<SourceProvider>(Channel.UNLIMITED)
+            var jsCount = 0
+            var httpCount = 0
+            for (provider in candidates) {
+                val isOrigin = provider.providerId == target.originProviderId
+                val isJsProvider = provider.repoType == RepoType.NUVIO ||
+                    provider.repoType == RepoType.VEGA ||
+                    provider.repoType == RepoType.ZANGETSU ||
+                    provider.repoType == RepoType.SKYSTREAM ||
+                    provider.repoType == RepoType.ANYMEX
+                when {
+                    isOrigin -> originProviders.add(provider)
+                    isJsProvider -> {
+                        jsQueue.trySend(provider)
+                        jsCount++
+                    }
+                    else -> {
+                        httpQueue.trySend(provider)
+                        httpCount++
+                    }
+                }
+            }
+            jsQueue.close()
+            httpQueue.close()
+
+            originProviders.forEach { provider ->
+                launch { processProvider(provider) }
+            }
+            repeat(minOf(MAX_CONCURRENT_JS_SERVER_SEARCH, jsCount)) {
+                launch {
+                    for (provider in jsQueue) {
+                        processProvider(provider)
+                    }
+                }
+            }
+            repeat(minOf(MAX_CONCURRENT_SERVER_SEARCH, httpCount)) {
+                launch {
+                    for (provider in httpQueue) {
+                        processProvider(provider)
+                    }
                 }
             }
         }
@@ -909,6 +1048,9 @@ class CatalogRepositoryImpl @Inject constructor(
         onStream: (StreamSource) -> Unit = {},
         onSubtitle: (SubtitleTrack) -> Unit = {}
     ): Result<ResolvedLinks> {
+        val treatAsMovie = target.mediaType == MediaType.MOVIE ||
+            (externalIds.resolvedAsMovie == true && (target.season ?: 1) <= 1 && (target.episode ?: 1) <= 1)
+
         if (provider.providerId == target.originProviderId) {
             val resolvedTmdbId = externalIds.tmdbId?.takeIf { it.isNotBlank() }
             val effectiveOriginData = if (
@@ -916,7 +1058,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 target.originDataUrl.startsWith("tmdb:tt", ignoreCase = true) &&
                 resolvedTmdbId != null
             ) {
-                buildNuvioDataToken(resolvedTmdbId, target)
+                buildNuvioDataToken(resolvedTmdbId, target, forceMovie = treatAsMovie)
             } else {
                 target.originDataUrl
             }
@@ -936,12 +1078,32 @@ class CatalogRepositoryImpl @Inject constructor(
             )
         }
 
+        if (provider.providerId == BuiltInMetadataClient.PROVIDER_ID && provider.providerId != target.originProviderId) {
+            val enc: (String) -> String = { v -> java.net.URLEncoder.encode(v, "UTF-8") }
+            val kind = when {
+                target.mediaType == MediaType.ANIME -> "anime"
+                treatAsMovie -> "movie"
+                else -> "tv"
+            }
+            val cleanTitle = cleanSearchQueryTitle(target.title).ifBlank { target.title }
+            val yearVal = target.year ?: extractYearFromTitle(target.title)
+            val queryParts = mutableListOf(
+                "kind=${enc(kind)}",
+                "title=${enc(cleanTitle)}"
+            )
+            if (yearVal != null) queryParts += "year=$yearVal"
+            target.season?.let { queryParts += "season=$it" }
+            target.episode?.let { queryParts += "ep=$it" }
+            val builtInUri = "builtin://play?${queryParts.joinToString("&")}"
+            return provider.getLinksStreaming(builtInUri, timeoutMs, onStream, onSubtitle)
+        }
+
         return when (provider.repoType) {
             RepoType.NUVIO -> {
                 val idToUse = externalIds.tmdbId?.takeIf { it.isNotBlank() }
                     ?: externalIds.imdbId?.takeIf { it.isNotBlank() }
                     ?: return Result.success(ResolvedLinks())
-                val token = buildNuvioDataToken(idToUse, target)
+                val token = buildNuvioDataToken(idToUse, target, forceMovie = treatAsMovie)
                 if (!forceFresh) {
                     getCachedLinks(provider.providerId, token)?.let { return Result.success(it) }
                 }
@@ -954,7 +1116,7 @@ class CatalogRepositoryImpl @Inject constructor(
                     return Result.success(ResolvedLinks())
                 }
                 val stremioType = when {
-                    target.mediaType == MediaType.MOVIE -> "movie"
+                    treatAsMovie -> "movie"
                     target.mediaType == MediaType.ANIME && stremioAdapter?.supportsType("anime") == true -> "anime"
                     else -> "series"
                 }
@@ -981,43 +1143,67 @@ class CatalogRepositoryImpl @Inject constructor(
                 provider.getLinksStreaming(token, timeoutMs, onStream, onSubtitle)
             }
 
-            RepoType.CLOUDSTREAM,
-            RepoType.VEGA,
-            RepoType.ZANGETSU,
-            RepoType.SKYSTREAM,
-            RepoType.HIKARI,
-            RepoType.ANYMEX,
             RepoType.SEANIME -> {
                 val seanimeResolver = provider as? SeanimeDirectResolver
                     ?: return Result.success(ResolvedLinks())
                 seanimeResolver.resolveDirectForTarget(target, timeoutMs).map { it.links }
             }
 
+            RepoType.CLOUDSTREAM,
+            RepoType.VEGA,
+            RepoType.ZANGETSU,
+            RepoType.SKYSTREAM,
+            RepoType.HIKARI,
+            RepoType.ANYMEX,
             RepoType.ECHO,
             RepoType.HOME_SERVER -> {
-                val query = target.title
-                    .replace(Regex("\\(\\d{4}\\)"), " ")
-                    .replace(Regex("\\s+"), " ")
-                    .trim()
+                val customQuery = target.queryOptions.customQuery.trim()
+                val query = customQuery.ifBlank {
+                    cleanSearchQueryTitle(target.title)
+                }
+                val inferredYear = if (customQuery.isBlank()) {
+                    target.year ?: extractYearFromTitle(target.title)
+                } else {
+                    null
+                }
                 if (query.isBlank()) return Result.success(ResolvedLinks())
-                val searchResults = provider.search(query, 1).getOrDefault(emptyList())
-                val bestMatch = pickBestSummaryMatch(searchResults, query, target.year, target.mediaType)
-                    ?: return Result.success(ResolvedLinks())
-                val loaded = loadDetails(provider.providerId, bestMatch.url).getOrNull()
-                    ?: return Result.success(ResolvedLinks())
+                var searchResults = provider.search(query, 1).getOrElse { return Result.failure(it) }
+                if (searchResults.isEmpty()) {
+                    val relaxedQuery = query
+                        .replace(Regex("[:\\-–—'’\"!?]+"), " ")
+                        .replace(Regex("\\s+"), " ")
+                        .trim()
+                    if (relaxedQuery.isNotBlank() && !relaxedQuery.equals(query, ignoreCase = true)) {
+                        searchResults = provider.search(relaxedQuery, 1).getOrDefault(emptyList())
+                    }
+                }
+                val bestMatch = pickBestSummaryMatch(
+                    results = searchResults,
+                    title = query,
+                    year = inferredYear,
+                    mediaType = target.mediaType
+                ) ?: return Result.success(ResolvedLinks())
+                val loaded = loadDetails(provider.providerId, bestMatch.url).getOrElse {
+                    return Result.failure(it)
+                }
                 val linkData = if (loaded.episodes.isNotEmpty()) {
                     val s = target.season ?: 1
                     val e = target.episode ?: 1
+                    val distinctSeasons = loaded.episodes.mapNotNull { it.season }.distinct().size
                     val matchedEp = loaded.episodes.firstOrNull { ep ->
                         (ep.season == null || ep.season == s) && ep.episodeNumber == e
                     } ?: if (target.season == null && target.episode == null) {
                         loaded.episodes.firstOrNull()
+                    } else if (loaded.episodes.size == 1 && (treatAsMovie || (target.episode ?: 1) <= 1)) {
+                        loaded.episodes.firstOrNull()
+                    } else if (distinctSeasons <= 1) {
+                        loaded.episodes.firstOrNull { ep -> ep.episodeNumber == e }
                     } else {
-                        loaded.episodes.firstOrNull { ep -> ep.season == s && ep.episodeNumber == e }
+                        null
                     }
                     matchedEp?.dataUrl ?: return Result.success(ResolvedLinks())
                 } else {
-                    if (target.mediaType != MediaType.MOVIE && (target.season != null || target.episode != null)) {
+                    if (!treatAsMovie && target.mediaType != MediaType.MOVIE && (target.season != null || target.episode != null)) {
                         if (loaded.type == MediaType.MOVIE) return Result.success(ResolvedLinks())
                     }
                     loaded.playDataUrl ?: loaded.url
@@ -1228,8 +1414,12 @@ class CatalogRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun buildNuvioDataToken(id: String, target: ServerSearchTarget): String {
-        val mediaKind = if (target.mediaType == MediaType.MOVIE) "movie" else "tv"
+    private fun buildNuvioDataToken(
+        id: String,
+        target: ServerSearchTarget,
+        forceMovie: Boolean = false
+    ): String {
+        val mediaKind = if (forceMovie || target.mediaType == MediaType.MOVIE) "movie" else "tv"
         return if (mediaKind == "tv" && target.season != null && target.episode != null) {
             "tmdb:$id:$mediaKind:${target.season}:${target.episode}"
         } else {
@@ -1267,12 +1457,21 @@ class CatalogRepositoryImpl @Inject constructor(
                 val targetCoverage = intersection.toDouble() / targetTokens.size
                 val itemCoverage = intersection.toDouble() / itemTokens.size
                 when {
-                    targetCoverage >= 0.99 && itemCoverage >= 0.70 -> score += 95
-                    jaccard >= 0.72 -> score += (80 * jaccard).toInt()
+                    targetCoverage >= 0.99 && itemCoverage >= 0.60 -> score += 95
+                    targetCoverage >= 0.99 && normTarget.length >= 4 -> score += 80
+                    jaccard >= 0.65 -> score += (82 * jaccard).toInt()
                     (targetTokens.size >= 2 || normTarget.length >= 6) &&
-                        targetCoverage >= 0.85 && itemCoverage >= 0.55 -> score += 62
+                        targetCoverage >= 0.85 && itemCoverage >= 0.45 -> score += 62
+                    normItem.length >= 4 && normTarget.length >= 4 &&
+                        (normItem.contains(normTarget) || normTarget.contains(normItem)) &&
+                        minOf(normItem.length, normTarget.length).toDouble() /
+                        maxOf(normItem.length, normTarget.length).coerceAtLeast(1) >= 0.55 -> score += 68
                     else -> continue
                 }
+            } else if (normItem.length >= 4 && normTarget.length >= 4 &&
+                (normItem.contains(normTarget) || normTarget.contains(normItem))
+            ) {
+                score += 65
             } else {
                 continue
             }
@@ -1281,7 +1480,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 val diff = abs(year - item.year!!)
                 if (diff == 0) score += 40 else if (diff == 1) score += 15
             }
-            if (score >= 65 && score > bestScore) {
+            if (score >= 60 && score > bestScore) {
                 bestScore = score
                 best = item
             }
@@ -1292,13 +1491,23 @@ class CatalogRepositoryImpl @Inject constructor(
     private fun tokenizeTitle(raw: String): Set<String> {
         val stopWords = setOf(
             "the", "a", "an", "of", "and", "in", "on", "to", "for", "with",
-            "sub", "dub", "eng", "hindi", "dual", "audio", "hd", "4k", "1080p",
-            "720p", "480p", "webrip", "webdl", "bluray", "uncensored", "full", "movie", "series"
+            "sub", "subbed", "dub", "dubbed", "eng", "english", "hindi", "dual", "multi", "audio",
+            "hd", "uhd", "fhd", "sd", "hq", "4k", "2160p", "1440p", "1080p", "720p", "540p", "480p", "360p",
+            "hdr", "hdr10", "sdr", "dv", "dolby", "vision", "atmos",
+            "webrip", "webdl", "web", "dl", "bluray", "bdrip", "brrip", "dvdrip", "hdrip", "cam", "camrip",
+            "hdcam", "hdts", "telesync", "telecine", "tc", "ts", "predvd", "dvdscr",
+            "hevc", "h264", "h265", "x264", "x265", "av1", "10bit", "8bit",
+            "aac", "eac3", "ac3", "ddp", "ddp5", "dd5", "esub", "esubs", "msub", "msubs",
+            "tamil", "telugu", "malayalam", "kannada", "bengali", "bangla", "punjabi", "korean", "japanese", "chinese",
+            "spanish", "french", "german", "italian", "uncensored", "uncut", "unrated", "extended",
+            "remastered", "imax", "proper", "repack", "org", "nf", "amzn", "dsnp", "hmax", "full",
+            "movie", "series", "complete", "season", "seasons", "all", "episodes", "ova", "ona", "tv"
         )
         return raw
             .lowercase(Locale.US)
             .replace(Regex("""\(\d{4}\)"""), " ")
             .replace(Regex("""\[[^\]]*]"""), " ")
+            .replace(Regex("""\b(?:19|20)\d{2}\b$"""), " ")
             .replace(Regex("""[^a-z0-9]+"""), " ")
             .trim()
             .split(" ")
@@ -1311,11 +1520,40 @@ class CatalogRepositoryImpl @Inject constructor(
         return m?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
+    private fun cleanSearchQueryTitle(raw: String): String {
+        val beforePipe = raw.substringBefore('|')
+        val cleaned = beforePipe
+            .replace(Regex("""\(\s*(?:19|20)\d{2}\s*\)"""), " ")
+            .replace(Regex("""\[[^\]]*]"""), " ")
+            .replace(
+                Regex(
+                    """(?i)\b(hindi|english|bengali|bangla|tamil|telugu|malayalam|kannada|punjabi|korean|japanese|chinese|spanish|french|german|italian|dual\s*audio|multi\s*audio|subbed|dubbed|sub|dub|esubs?|msubs?|hdts|hdcam|camrip|cam|telesync|telecine|ts|tc|predvd|dvdscr|dvdrip|web[\s._-]?dl|web[\s._-]?rip|blu[\s._-]?ray|bdrip|brrip|hdrip|4k|uhd|fhd|hd|sd|2160p|1440p|1080p|720p|540p|480p|360p|hdr10\+?|sdr|dv|dolby\s*vision|atmos|hevc|x264|x265|h\.?264|h\.?265|av1|10bit|8bit|aac|eac3|ac3|ddp\s*\d?(?:\.\d)?|dd\s*\d?(?:\.\d)?|full\s*movie|uncut|unrated|extended|remastered|imax|proper|repack|org|nf|amzn|dsnp|hmax|hq)\b"""
+                ),
+                " "
+            )
+            .replace(Regex("""\b(?:19|20)\d{2}\s*$"""), " ")
+            .replace(Regex("""[\s\-–—:|/\\]+$"""), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        return cleaned.ifBlank {
+            raw.replace(Regex("""\(\d{4}\)"""), " ").replace(Regex("""\s+"""), " ").trim()
+        }
+    }
+
+    private fun extractYearFromTitle(raw: String): Int? =
+        Regex("""\((\d{4})\)|\b((?:19|20)\d{2})\b""").find(raw)?.let { m ->
+            (m.groupValues[1].ifBlank { m.groupValues[2] }).toIntOrNull()
+        }
+
     private fun normalizeTitle(raw: String): String = raw
         .lowercase(Locale.US)
         .replace(Regex("""\(\d{4}\)"""), "")
         .replace(Regex("""\[[^\]]*]"""), "")
-        .replace(Regex("""\b(hindi|english|bengali|dual audio|sub|dub|4k|1080p|720p|480p|web-?dl|bluray)\b"""), "")
+        .replace(
+            Regex("""\b(hindi|english|bengali|bangla|tamil|telugu|malayalam|kannada|punjabi|korean|japanese|chinese|dual\s*audio|multi\s*audio|subbed|dubbed|sub|dub|esubs?|msubs?|4k|uhd|fhd|hd|sd|hq|2160p|1440p|1080p|720p|540p|480p|360p|hdr10\+?|sdr|hevc|x264|x265|h\.?264|h\.?265|av1|10bit|8bit|aac|eac3|ac3|ddp\d?|web[\s._-]?dl|web[\s._-]?rip|blu[\s._-]?ray|bdrip|brrip|dvdrip|hdrip|hdts|hdcam|camrip|cam|telesync|telecine|predvd|dvdscr|uncut|unrated|extended|remastered|imax|proper|repack)\b"""),
+            ""
+        )
+        .replace(Regex("""\b(?:19|20)\d{2}\b$"""), "")
         .replace(Regex("[^a-z0-9]"), "")
 
     private fun findConfiguredTmdbKey(providers: List<SourceProvider>): String? {
@@ -1579,10 +1817,14 @@ class CatalogRepositoryImpl @Inject constructor(
 
     companion object {
         private const val MAX_CONCURRENT_PROVIDERS = 10
-        private const val MAX_CONCURRENT_CATALOG_PROVIDERS = 4
-        private const val MAX_CONCURRENT_SERVER_SEARCH = 12
+        private const val MAX_CONCURRENT_CATALOG_PROVIDERS = 6
+        private const val MAX_CONCURRENT_SERVER_SEARCH = 24
+        private const val MAX_CONCURRENT_JS_SERVER_SEARCH = 6
         private const val MAX_CONCURRENT_PLUGIN_LOADS = 6
-        private const val PROVIDER_CATALOG_TIMEOUT_MS = 45_000L
+        private const val MULTI_PROVIDER_EMIT_INTERVAL_MS = 180L
+        private const val EXTERNAL_ID_RESOLUTION_TIMEOUT_MS = 12_000L
+        private const val PROVIDER_CATALOG_TIMEOUT_MS = 38_000L
+        private const val SINGLE_PROVIDER_CATALOG_TIMEOUT_MS = 48_000L
         private const val MAX_DETAILS_CACHE = 64
         private const val MAX_LINKS_CACHE = 48
         private const val DETAILS_CACHE_TTL_MS = 10L * 60L * 1000L

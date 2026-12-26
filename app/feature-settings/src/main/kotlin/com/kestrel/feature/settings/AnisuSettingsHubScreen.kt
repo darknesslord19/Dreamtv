@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.kestrel.core.designsystem.KestrelTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -151,6 +152,8 @@ import com.kestrel.core.designsystem.rememberKestrelFling
 import com.kestrel.core.download.HighSpeedDownloadManager
 import com.kestrel.core.preferences.KestrelAtelierStore
 import com.kestrel.core.preferences.KestrelPlayerPipRuntime
+import com.kestrel.core.preferences.InternalPlayerEngine
+import com.kestrel.core.preferences.InternalPlayerEngineStore
 import com.kestrel.core.preferences.KestrelStudioConfigStore
 import com.kestrel.core.preferences.KestrelSystemDeckStore
 import com.kestrel.core.preferences.SubtitlePrefsStore
@@ -291,7 +294,67 @@ fun AnisuSettingsHubScreen(
     novelCount: Int = 0
 ) {
     var page by remember(initialRoute) { mutableStateOf(initialRoute) }
+    var searchOpen by remember { mutableStateOf(false) }
     var studioTargetSlot by remember { mutableStateOf(PlayerIconSlot.PLAY) }
+    val ctx = LocalContext.current
+    var recentSettingKeys by remember { mutableStateOf(ModernRecentSettingsStore.load(ctx)) }
+
+    val modernSearchCatalog = remember {
+        listOf(
+            ModernSettingsSearchItem("theme", "Tema ve renkler", "Görünüm", "theme dark light accent color swatch amoled", AuraSettingsRoute.THEME),
+            ModernSettingsSearchItem("appearance", "Görünüm", "Ayarlar", "appearance style theme nav bar blur logo", AuraSettingsRoute.APPEARANCE),
+            ModernSettingsSearchItem("app_ui_style", "Uygulama Arayüz Stili", "Görünüm", "details landscape portrait player style", AuraSettingsRoute.APP_UI_STYLE),
+            ModernSettingsSearchItem("nav_bar", "Gezinme çubuğu", "Görünüm", "dock nav bar opacity blur auto hide", AuraSettingsRoute.NAV_BAR),
+            ModernSettingsSearchItem("frosted_blur", "Buzlu bulanıklık", "Görünüm", "glass intensity sheen rim", AuraSettingsRoute.FROSTED_BLUR),
+            ModernSettingsSearchItem("layout", "Yerleşim ve mod", "Görünüm", "layout device mode hero height ui studio", AuraSettingsRoute.LAYOUT),
+            ModernSettingsSearchItem("app_logo", "Özel uygulama logosu", "Görünüm", "icon logo launcher gallery", AuraSettingsRoute.APP_LOGO),
+            ModernSettingsSearchItem("chroma_sky", "Renk ve Gökyüzü Stüdyosu", "Görünüm", "backdrop sky dusk oled ambience", AuraSettingsRoute.CHROMA_SKY),
+            ModernSettingsSearchItem("dock_forge", "Dock ve Arayüz Atölyesi", "Görünüm", "tabs iptv music extensions dock", AuraSettingsRoute.DOCK_FORGE),
+            ModernSettingsSearchItem("poster_tuner", "Afiş Çerçevesi Ayarı", "Görünüm", "poster card scale aspect ratio ratings", AuraSettingsRoute.POSTER_FRAME_TUNER),
+            ModernSettingsSearchItem("detail_stage", "Ayrıntı Sahnesi Tasarımcısı", "Görünüm", "details screen section order tabs", AuraSettingsRoute.DETAIL_STAGE_DESIGNER),
+            ModernSettingsSearchItem("subtitles", "Altyazılar", "Görünüm", "captions text size color background", AuraSettingsRoute.SUBTITLES),
+            ModernSettingsSearchItem("player_look", "Oynatıcı Görünümü", "Görünüm", "seekbar skip duration orientation", AuraSettingsRoute.PLAYER_LOOK),
+            ModernSettingsSearchItem("language", "Language", "Görünüm", "locale title language english", AuraSettingsRoute.LANGUAGE),
+            ModernSettingsSearchItem("home_layout", "Ana sayfa yerleşimi", "Ayarlar", "home rows order streaming bars", AuraSettingsRoute.HOME_LAYOUT),
+            ModernSettingsSearchItem("playback", "Oynatma ve Oynatıcı", "Ayarlar", "sources quality audio gestures speed", AuraSettingsRoute.PLAYBACK),
+            ModernSettingsSearchItem("server_search", "Sunucu Arama ve Zaman Aşımı", "Oynatma ve Oynatıcı", "multi server search all providers timeout", AuraSettingsRoute.SERVER_SEARCH),
+            ModernSettingsSearchItem("cinema_console", "Sinema Konsolu", "Oynatma ve Oynatıcı", "gestures captions decoder hw sw", AuraSettingsRoute.CINEMA_CONSOLE),
+            ModernSettingsSearchItem("reading_studio", "Okuma Stüdyosu", "Oynatma ve Oynatıcı", "manga novel flow touch grid tts", AuraSettingsRoute.READING_STUDIO),
+            ModernSettingsSearchItem("player_customizer", "Simge Laboratuvarı ve Oynatıcı", "Oynatma ve Oynatıcı", "overlay buttons vector icons hud scale", AuraSettingsRoute.PLAYER_CUSTOMIZER),
+            ModernSettingsSearchItem("hud_studio", "Oynatıcı Arayüz Stüdyosu", "Oynatma ve Oynatıcı", "hud presets json skins smart skip", AuraSettingsRoute.PLAYBACK_HUD_STUDIO),
+            ModernSettingsSearchItem("watch_party", "Birlikte İzle", "Oynatma ve Oynatıcı", "friends sync room code chat", AuraSettingsRoute.WATCH_PARTY),
+            ModernSettingsSearchItem("music_eq", "Müzik Ekolayzeri ve 8D Ses", "Ayarlar", "eq 10 band dolby dirac reverb", AuraSettingsRoute.MUSIC_EQUALIZER),
+            ModernSettingsSearchItem("integrations", "Integrations & accounts", "Ayarlar", "anilist mal tmdb trakt simkl omdb login", AuraSettingsRoute.INTEGRATIONS_AUTH),
+            ModernSettingsSearchItem("ai_curator", "Yapay Zekâ Küratörü", "Ayarlar", "smart picks discovery assistant gemini openai", AuraSettingsRoute.AI_CURATOR),
+            ModernSettingsSearchItem("extensions", "Eklentiler ve Depolar", "Ayarlar", "repos stream plugins cloudstream nuvio stremio", AuraSettingsRoute.EXTENSIONS_HUB),
+            ModernSettingsSearchItem("repo_installs", "Stream Repositories", "Eklentiler ve Depolar", "add repo install plugins cloudstream nuvio vega", AuraSettingsRoute.REPO_INSTALLS),
+            ModernSettingsSearchItem("browse_repo", "Browse Repositories", "Eklentiler ve Depolar", "discover github find repo", AuraSettingsRoute.BROWSE_REPOSITORY),
+            ModernSettingsSearchItem("stremio_addons", "Stremio Eklentileri", "Eklentiler ve Depolar", "stremio manifest addon", AuraSettingsRoute.STREMIO_ADDONS),
+            ModernSettingsSearchItem("manga_novel_hub", "Manga ve Roman Depoları", "Eklentiler ve Depolar", "aniyomi mihon yuzono keiyoushi komikku suwatte aidoku legado", AuraSettingsRoute.MANGA_NOVEL_HUB),
+            ModernSettingsSearchItem("scraper", "Evrensel Tarayıcı", "Eklentiler ve Depolar", "website custom source adblock", AuraSettingsRoute.UNIVERSAL_SCRAPER),
+            ModernSettingsSearchItem("home_servers", "Ev Sunucuları", "Eklentiler ve Depolar", "jellyfin emby plex komga kavita webdav", AuraSettingsRoute.HOME_SERVERS),
+            ModernSettingsSearchItem("kestrel_plug", "KestrelPlug Görsel Paketleri", "Eklentiler ve Depolar", "liquid glass packs", AuraSettingsRoute.KESTREL_PLUG),
+            ModernSettingsSearchItem("content_catalog", "İçerik ve Katalog", "Ayarlar", "episode metadata unified library adult blocker", AuraSettingsRoute.CONTENT_CATALOG),
+            ModernSettingsSearchItem("downloads", "İndirme", "Ayarlar", "parallel queues hls wifi guard", AuraSettingsRoute.DOWNLOADS),
+            ModernSettingsSearchItem("net_shield", "Ağ Kalkanı", "Ayarlar", "doh dns proxy socks5 http user agent", AuraSettingsRoute.NET_SHIELD),
+            ModernSettingsSearchItem("community", "Kizaku Community", "Ayarlar", "badges shop circle picks", AuraSettingsRoute.KIZAKU_COMMUNITY),
+            ModernSettingsSearchItem("updates", "Güncellemeler ve Değişiklikler", "Ayarlar", "github commits changelog download", AuraSettingsRoute.UPDATES),
+            ModernSettingsSearchItem("system", "Sistem", "Ayarlar", "logs diagnostics", AuraSettingsRoute.SYSTEM),
+            ModernSettingsSearchItem("backup", "Yedekle ve Geri Yükle", "Ayarlar", "export import gist sync history", AuraSettingsRoute.BACKUP),
+            ModernSettingsSearchItem("license", "Lisans ve atıf", "Ayarlar", "open source credits", AuraSettingsRoute.LICENSE),
+            ModernSettingsSearchItem("about", "Hakkında", "Ayarlar", "version links info", AuraSettingsRoute.ABOUT)
+        )
+    }
+
+    val openSearch: () -> Unit = { searchOpen = true }
+    val navigateWithHistory: (AuraSettingsRoute) -> Unit = { dest ->
+        val match = modernSearchCatalog.firstOrNull { it.target == dest }
+        if (match != null) {
+            ModernRecentSettingsStore.record(ctx, match.key)
+            recentSettingKeys = ModernRecentSettingsStore.load(ctx)
+        }
+        page = dest
+    }
 
     val isLight = KestrelTheme.colors.isLightTheme
     val accent = if (isLight && settings.colorSwatch == AnisuColorSwatch.WHITE) {
@@ -356,11 +419,34 @@ fun AnisuSettingsHubScreen(
 
     // System hardware / gesture back ALWAYS stays inside Settings hierarchy!
     BackHandler(enabled = true) {
-        navigateUp()
+        if (searchOpen) {
+            searchOpen = false
+        } else {
+            navigateUp()
+        }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        AtelierBackdropLayer(settings = settings)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ModernSettingsPalette.Background)
+    ) {
+        if (searchOpen) {
+            ModernSettingsSearchScreen(
+                items = modernSearchCatalog,
+                recentKeys = recentSettingKeys,
+                onBack = { searchOpen = false },
+                onSelect = { item ->
+                    ModernRecentSettingsStore.record(ctx, item.key)
+                    recentSettingKeys = ModernRecentSettingsStore.load(ctx)
+                    searchOpen = false
+                    page = item.target
+                }
+            )
+        } else {
+            if (page != AuraSettingsRoute.ROOT && page != AuraSettingsRoute.APPEARANCE) {
+                AtelierBackdropLayer(settings = settings)
+            }
 
         CompositionLocalProvider(
             LocalAuraDesignSettings provides settings,
@@ -384,7 +470,8 @@ fun AnisuSettingsHubScreen(
                     accent = accent,
                     onAccent = onAccent,
                     onBack = onBack,
-                    onNavigate = { page = it }
+                    onSearch = openSearch,
+                    onNavigate = navigateWithHistory
                 )
 
                 AuraSettingsRoute.CHROMA_SKY -> ChromaBackdropAtelierPage(
@@ -467,7 +554,8 @@ fun AnisuSettingsHubScreen(
                     settings = settings,
                     accent = accent,
                     onBack = ::navigateUp,
-                    onNavigate = { page = it },
+                    onSearch = openSearch,
+                    onNavigate = navigateWithHistory,
                     onResetAll = {
                         onUpdateSettings {
                             it.copy(
@@ -964,6 +1052,7 @@ fun AnisuSettingsHubScreen(
             }
             }
         }
+        }
     }
 }
 
@@ -1024,231 +1113,161 @@ private fun SettingsRootContent(
     accent: Color,
     onAccent: Color,
     onBack: () -> Unit,
+    onSearch: () -> Unit,
     onNavigate: (AuraSettingsRoute) -> Unit
 ) {
     WithoutPlatformOverscroll {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp, start = 16.dp, end = 16.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            flingBehavior = rememberKestrelFling(1.24f)
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ModernSettingsPalette.Background)
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = rememberKestrelFling(1.2f)
         ) {
-        item {
-            SettingsSectionLabel("HESAP VE BAĞLANTILAR")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onNavigate(AuraSettingsRoute.INTEGRATIONS_AUTH) }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(KestrelTheme.colors.surfaceLow),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Outlined.Person, null, tint = KestrelTheme.colors.textSecondary)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = connectedAccountSummary ?: "Bağlı değil",
-                                color = KestrelTheme.colors.textPrimary,
-                                fontSize = 15.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "AniList, MAL, TMDB, Trakt, Simkl & OMDb",
-                                color = KestrelTheme.colors.textSecondary,
-                                fontSize = 12.5.sp
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(accent)
-                                .padding(horizontal = 16.dp, vertical = 9.dp)
-                        ) {
-                            Text("Bağlan", color = onAccent, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+            item(key = "modern_topbar") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModernSettingsTopBar(onBack = onBack, onSearch = onSearch)
+                    ModernSettingsLargeTitle("Ayarlar")
+                }
+            }
+
+            item(key = "modern_theme_banner") {
+                ModernThemeBannerCard(onClick = { onNavigate(AuraSettingsRoute.THEME) })
+            }
+
+            // Primary customization & playback group
+            item(key = "modern_group_core") {
+                ModernSettingsGroupCard {
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.Tune,
+                        iconTint = ModernSettingsPalette.Green,
+                        title = "Görünüm",
+                        showDivider = true,
+                        onClick = { onNavigate(AuraSettingsRoute.APPEARANCE) }
+                    )
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.ViewAgenda,
+                        iconTint = ModernSettingsPalette.Blue,
+                        title = "Ana sayfa yerleşimi",
+                        showDivider = true,
+                        onClick = { onNavigate(AuraSettingsRoute.HOME_LAYOUT) }
+                    )
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.PlayCircleOutline,
+                        iconTint = ModernSettingsPalette.Yellow,
+                        title = "Oynatma ve oynatıcı",
+                        showDivider = true,
+                        onClick = { onNavigate(AuraSettingsRoute.PLAYBACK) }
+                    )
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.GraphicEq,
+                        iconTint = ModernSettingsPalette.Purple,
+                        title = "Müzik ekolayzeri",
+                        showDivider = true,
+                        onClick = { onNavigate(AuraSettingsRoute.MUSIC_EQUALIZER) }
+                    )
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.Person,
+                        iconTint = ModernSettingsPalette.Blue,
+                        title = connectedAccountSummary ?: "Integrations & accounts",
+                        showDivider = true,
+                        onClick = { onNavigate(AuraSettingsRoute.INTEGRATIONS_AUTH) }
+                    )
+                    ModernSettingsRow(
                         icon = Icons.Outlined.AutoAwesome,
+                        iconTint = ModernSettingsPalette.Coral,
                         title = "Yapay Zekâ Küratörü",
-                        subtitle = "Akıllı öneriler ve kişisel keşif yardımcısı",
-                        accent = accent,
+                        showDivider = false,
                         onClick = { onNavigate(AuraSettingsRoute.AI_CURATOR) }
                     )
                 }
             }
-        }
 
-        item {
-            SettingsSectionLabel("KİŞİSELLEŞTİRME")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsNavRow(
-                        icon = Icons.Outlined.Palette,
-                        title = "Görünüm",
-                        subtitle = "Tema, gökyüzü arka planı, dock ve afiş stüdyoları, ayrıntı sahnesi ve yerleşim",
-                        accent = accent,
-                        onClick = { onNavigate(AuraSettingsRoute.APPEARANCE) }
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.ViewAgenda,
-                        title = "Ana sayfa yerleşimi",
-                        subtitle = "Ana sayfa satırlarının sırası, yayın çubukları ve görünürlüğü",
-                        accent = accent,
-                        onClick = { onNavigate(AuraSettingsRoute.HOME_LAYOUT) }
-                    )
-                }
-            }
-        }
-
-        item {
-            SettingsSectionLabel("OYNATICI VE SES")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsNavRow(
-                        icon = Icons.Outlined.PlayCircleOutline,
-                        title = "Oynatma ve Oynatıcı",
-                        subtitle = "Kaynaklar, kalite, ses, hareketler, oynatıcı arayüzü, sunucular ve Birlikte İzle",
-                        accent = accent,
-                        onClick = { onNavigate(AuraSettingsRoute.PLAYBACK) }
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.GraphicEq,
-                        title = "Müzik Ekolayzeri ve 8D Ses",
-                        subtitle = "10 bantlı EQ, AutoEq kulaklık eğrileri, Dolby, Dirac ve yankı",
-                        accent = accent,
-                        onClick = { onNavigate(AuraSettingsRoute.MUSIC_EQUALIZER) }
-                    )
-                }
-            }
-        }
-
-        item {
-            SettingsSectionLabel("İÇERİK VE KAYNAKLAR")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsNavRow(
+            // Sources, downloads & network group
+            item(key = "modern_group_sources") {
+                ModernSettingsGroupCard {
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Extension,
-                        title = "Eklentiler ve Depolar",
-                        subtitle = if (repoCount >= 0 && mangaRepoCount >= 0) {
-                            "$repoCount yayın deposu · $mangaRepoCount manga/roman deposu · Gözat ve Tarayıcılar"
-                        } else {
-                            "Yayın depoları, manga ve roman kaynakları, gözatma ve tarayıcılar"
-                        },
-                        accent = accent,
+                        iconTint = ModernSettingsPalette.Coral,
+                        title = "Eklentiler ve depolar",
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.EXTENSIONS_HUB) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Language,
-                        title = "İçerik ve Katalog",
-                        subtitle = "Dil, bölüm bilgisi önceliği, birleşik kitaplık, yetişkin engelleyici ve ana sayfa listeleri",
-                        accent = accent,
+                        iconTint = ModernSettingsPalette.Purple,
+                        title = "İçerik ve katalog",
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.CONTENT_CATALOG) }
                     )
-                }
-            }
-        }
-
-        item {
-            SettingsSectionLabel("İNDİRMELER, AĞ VE TOPLULUK")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Download,
+                        iconTint = ModernSettingsPalette.Green,
                         title = "İndirme",
-                        subtitle = "Paralel kuyruklar, HLS parçaları, Wi-Fi koruması ve etkin indirmeler",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.DOWNLOADS) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Dns,
+                        iconTint = ModernSettingsPalette.Blue,
                         title = "Ağ Kalkanı",
-                        subtitle = "DoH şifreli DNS, SOCKS5/HTTP vekil sunucu, User-Agent ve bağlantı tanılama",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.NET_SHIELD) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Group,
-                        title = "DreamTV Topluluğu",
-                        subtitle = "Kullanıcı rozetleri, rozet mağazası, öneriler, sıralama ve topluluk seçenekleri",
-                        accent = accent,
+                        iconTint = ModernSettingsPalette.Orange,
+                        title = "Topluluk",
+                        showDivider = false,
                         onClick = { onNavigate(AuraSettingsRoute.KIZAKU_COMMUNITY) }
                     )
                 }
             }
-        }
 
-        item {
-            SettingsSectionLabel("UYGULAMA")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsNavRow(
+            // System, updates & info group
+            item(key = "modern_group_app") {
+                ModernSettingsGroupCard {
+                    ModernSettingsRow(
                         icon = Icons.Outlined.SystemUpdate,
-                        title = "Güncellemeler ve Değişiklikler",
-                        subtitle = "GitHub işlemeleri, değişiklik günlüğü ve indirme sayacı",
-                        accent = accent,
+                        iconTint = ModernSettingsPalette.Green,
+                        title = "Güncellemeler ve değişiklikler",
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.UPDATES) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.SettingsApplications,
+                        iconTint = ModernSettingsPalette.Teal,
                         title = "Sistem",
-                        subtitle = "Günlükler ve tanılama",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.SYSTEM) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Backup,
-                        title = "Yedekle ve Geri Yükle",
-                        subtitle = "Geçmiş, ayarlar, kurulu depolar ve GitHub Gist eşitlemesini dışa/içe aktar",
-                        accent = accent,
+                        iconTint = ModernSettingsPalette.Blue,
+                        title = "Yedekle ve geri yükle",
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.BACKUP) }
                     )
-                }
-            }
-        }
-
-        item {
-            SettingsSectionLabel("BİLGİ")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Info,
+                        iconTint = ModernSettingsPalette.Pink,
                         title = "Lisans ve atıf",
-                        subtitle = "Katkıda bulunanlar ve açık kaynak lisansları",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.LICENSE) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Info,
+                        iconTint = ModernSettingsPalette.Yellow,
                         title = "Hakkında",
-                        subtitle = "DreamTV sürüm ve bağlantılar",
-                        accent = accent,
+                        showDivider = false,
                         onClick = { onNavigate(AuraSettingsRoute.ABOUT) }
                     )
                 }
             }
         }
-        }
     }
-
-    AnisuFrostedTopBar(title = "Ayarlar", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @Composable
@@ -1542,153 +1561,145 @@ private fun AppearanceMenuContent(
     settings: AnisuUiRedesignSettings,
     accent: Color,
     onBack: () -> Unit,
+    onSearch: () -> Unit,
     onNavigate: (AuraSettingsRoute) -> Unit,
     onResetAll: () -> Unit
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp, start = 16.dp, end = 16.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            SettingsSectionLabel("GÖRÜNÜM VE EFEKTLER")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsNavRow(
-                        icon = Icons.Outlined.Folder,
-                        title = "Uygulama Arayüz Stili",
-                        subtitle = "Yeni ayrıntı sayfaları, yatay ve dikey oynatıcılar",
-                        accent = accent,
-                        onClick = { onNavigate(AuraSettingsRoute.APP_UI_STYLE) }
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+    WithoutPlatformOverscroll {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ModernSettingsPalette.Background)
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item(key = "app_topbar") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModernSettingsTopBar(onBack = onBack, onSearch = onSearch)
+                    ModernSettingsLargeTitle("Görünüm")
+                }
+            }
+
+            item(key = "app_group_main") {
+                ModernSettingsGroupCard {
+                    ModernSettingsRow(
                         icon = Icons.Outlined.ColorLens,
-                        title = "Tema ve Arka Plan Efektleri",
-                        subtitle = "${settings.colorSwatch.displayName} · ${settings.backgroundAnimation.displayName}",
-                        accent = accent,
+                        iconTint = ModernSettingsPalette.Orange,
+                        title = "Tema ve renkler",
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.THEME) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.Folder,
+                        iconTint = ModernSettingsPalette.Green,
+                        title = "Uygulama Arayüz Stili",
+                        showDivider = true,
+                        onClick = { onNavigate(AuraSettingsRoute.APP_UI_STYLE) }
+                    )
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Tune,
+                        iconTint = ModernSettingsPalette.Purple,
                         title = "Gezinme çubuğu",
-                        subtitle = "Cam çubuk şekli, opaklık, bulanıklık ve otomatik gizleme",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.NAV_BAR) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.BlurOn,
-                        title = "Buzlu bulanıklık",
-                        subtitle = "Cam yoğunluğunu, parlaklığı ve kenarı ayarla",
-                        accent = accent,
-                        onClick = { onNavigate(AuraSettingsRoute.FROSTED_BLUR) }
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.ViewCarousel,
-                        title = "Yerleşim ve Arayüz Modu",
-                        subtitle = "Aura Glass (Varsayılan), cihaz modu, afiş yüksekliği ve arayüz stüdyosu",
-                        accent = accent,
-                        onClick = { onNavigate(AuraSettingsRoute.LAYOUT) }
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.PhotoLibrary,
-                        title = "Özel Uygulama Logosu",
-                        subtitle = if (settings.customAppLogoPath != null) "Galeriden özel logo etkin" else "Galerinden bir resmi uygulama logosu yap",
-                        accent = accent,
+                        iconTint = ModernSettingsPalette.Yellow,
+                        title = "Özel uygulama logosu",
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.APP_LOGO) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.BlurOn,
+                        iconTint = ModernSettingsPalette.Blue,
+                        title = "Cam ve hareket",
+                        showDivider = true,
+                        onClick = { onNavigate(AuraSettingsRoute.FROSTED_BLUR) }
+                    )
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.ViewCarousel,
+                        iconTint = ModernSettingsPalette.Teal,
+                        title = "Yerleşim ve mod",
+                        showDivider = false,
+                        onClick = { onNavigate(AuraSettingsRoute.LAYOUT) }
+                    )
+                }
+            }
+
+            item(key = "app_group_studios") {
+                ModernSettingsGroupCard {
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Explore,
+                        iconTint = ModernSettingsPalette.Purple,
                         title = "Renk ve Gökyüzü Stüdyosu",
-                        subtitle = "Alacakaranlık gökyüzü görseli, buzlu kontrast ve OLED ortam",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.CHROMA_SKY) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Tune,
+                        iconTint = ModernSettingsPalette.Cyan,
                         title = "Dock ve Arayüz Atölyesi",
-                        subtitle = "Alt menüde Eklentiler, IPTV ve Müzik sekmeleri, köşe kıvrımları ve hareket",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.DOCK_FORGE) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.ViewCarousel,
+                        iconTint = ModernSettingsPalette.Orange,
                         title = "Afiş Çerçevesi Ayarı",
-                        subtitle = "Canlı kaynak önizlemesi, kart şablonları, ölçek, en-boy oranı ve puanlar",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.POSTER_FRAME_TUNER) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.DashboardCustomize,
+                        iconTint = ModernSettingsPalette.Pink,
                         title = "Ayrıntı Sahnesi Tasarımcısı",
-                        subtitle = "Ayrıntı ekranı düzenleyici, bölüm sırası, sekmeler ve arka plan bulanıklığı",
-                        accent = accent,
+                        showDivider = false,
                         onClick = { onNavigate(AuraSettingsRoute.DETAIL_STAGE_DESIGNER) }
                     )
                 }
             }
-        }
 
-        item {
-            SettingsSectionLabel("MEDYA")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsNavRow(
+            item(key = "app_group_media") {
+                ModernSettingsGroupCard {
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Subtitles,
+                        iconTint = ModernSettingsPalette.Yellow,
                         title = "Altyazılar",
-                        subtitle = "Yazı boyutu, renkler, arka plan ve varsayılan açma",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.SUBTITLES) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.SmartDisplay,
+                        iconTint = ModernSettingsPalette.Green,
                         title = "Oynatıcı Görünümü",
-                        subtitle = "İlerleme çubuğu, atlama süresi, ekran yönü ve Oynatıcı Stüdyosu",
-                        accent = accent,
+                        showDivider = true,
                         onClick = { onNavigate(AuraSettingsRoute.PLAYER_LOOK) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
+                    ModernSettingsRow(
                         icon = Icons.Outlined.Language,
-                        title = "Dil",
-                        subtitle = "Uygulama ve içerik adı dili (${settings.titleLanguage.displayName})",
-                        accent = accent,
+                        iconTint = ModernSettingsPalette.Blue,
+                        title = "Language",
+                        showDivider = false,
                         onClick = { onNavigate(AuraSettingsRoute.LANGUAGE) }
                     )
                 }
             }
-        }
 
-        item {
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onResetAll)
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.RestartAlt, null, tint = Color(0xFFF43F5E), modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Tüm görünümü sıfırla", color = Color(0xFFF43F5E), fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Tema, efektler, bulanıklık ve gezinme çubuğunu varsayılana döndür", color = KestrelTheme.colors.textSecondary, fontSize = 12.5.sp)
-                    }
+            item(key = "app_group_reset") {
+                ModernSettingsGroupCard {
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.RestartAlt,
+                        iconTint = Color(0xFFF43F5E),
+                        title = "Tüm görünümü sıfırla",
+                        showDivider = false,
+                        onClick = onResetAll
+                    )
                 }
             }
         }
     }
-
-    AnisuFrostedTopBar(title = "Görünüm", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -3363,6 +3374,28 @@ private fun PlaybackSettingsContent(
                         settingsViewModel.setTvTunnelledPlayback(v)
                     }
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
+                    val engineStore = remember(context) { InternalPlayerEngineStore.get(context) }
+                    val activeInternalEngine by engineStore.engine.collectAsStateWithLifecycle()
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Dahili oynatıcı motoru", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            activeInternalEngine.description,
+                            color = KestrelTheme.colors.textSecondary,
+                            fontSize = 12.sp
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            InternalPlayerEngine.entries.forEach { eng ->
+                                AuraChoicePill(
+                                    label = eng.displayName,
+                                    selected = activeInternalEngine == eng,
+                                    accent = accent,
+                                    onAccent = onAccent,
+                                    onClick = { engineStore.setEngine(eng) }
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Çözücü önceliği", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3456,10 +3489,53 @@ private fun ServerSearchSettingsContent(
                 Column {
                     SettingsToggleRow(
                         title = "Tüm kurulu eklentilerde ara",
-                        subtitle = "Yayın ararken tüm kaynakları paralel sorgula",
+                        subtitle = if (srv.searchAllInstalled) {
+                            "Querying every active provider across all ecosystems"
+                        } else {
+                            "Off — only searching the current provider unless families below are enabled"
+                        },
                         checked = srv.searchAllInstalled,
                         accent = accent,
                         onCheckedChange = settingsViewModel::setSearchAllInstalled
+                    )
+                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
+                    SettingsToggleRow(
+                        title = "Tüm CloudStream kaynaklarında ara",
+                        subtitle = "Etkin tüm CloudStream kaynaklarını dahil et",
+                        checked = srv.searchAllInstalled || srv.searchEveryCloudStream,
+                        accent = accent,
+                        onCheckedChange = { if (!srv.searchAllInstalled) settingsViewModel.setSearchEvery(RepoType.CLOUDSTREAM, it) }
+                    )
+                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
+                    SettingsToggleRow(
+                        title = "Tüm Nuvio kaynaklarında ara",
+                        subtitle = "Etkin tüm Nuvio kaynaklarını dahil et",
+                        checked = srv.searchAllInstalled || srv.searchEveryNuvio,
+                        accent = accent,
+                        onCheckedChange = { if (!srv.searchAllInstalled) settingsViewModel.setSearchEvery(RepoType.NUVIO, it) }
+                    )
+                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
+                    SettingsToggleRow(
+                        title = "Tüm Stremio eklentilerinde ara",
+                        subtitle = "Etkin tüm Stremio eklentilerini dahil et",
+                        checked = srv.searchAllInstalled || srv.searchEveryStremio,
+                        accent = accent,
+                        onCheckedChange = { if (!srv.searchAllInstalled) settingsViewModel.setSearchEvery(RepoType.STREMIO, it) }
+                    )
+                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
+                    SettingsToggleRow(
+                        title = "Tüm Vega / Zangetsu / SkyStream / Hikari kaynaklarında ara",
+                        subtitle = "Aramaya diğer JS betik sistemlerini dahil et",
+                        checked = srv.searchAllInstalled || srv.searchEveryVega || srv.searchEveryZangetsu || srv.searchEverySkyStream || srv.searchEveryHikari,
+                        accent = accent,
+                        onCheckedChange = { enabled ->
+                            if (!srv.searchAllInstalled) {
+                                settingsViewModel.setSearchEvery(RepoType.VEGA, enabled)
+                                settingsViewModel.setSearchEvery(RepoType.ZANGETSU, enabled)
+                                settingsViewModel.setSearchEvery(RepoType.SKYSTREAM, enabled)
+                                settingsViewModel.setSearchEvery(RepoType.HIKARI, enabled)
+                            }
+                        }
                     )
                     HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                     SettingsToggleRow(

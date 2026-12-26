@@ -180,13 +180,13 @@ internal fun KestrelPlugPage(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                            contentDescription = "Back",
+                            contentDescription = "Geri",
                             tint = KestrelTheme.colors.textPrimary,
                             modifier = Modifier.size(26.dp)
                         )
                     }
                     Text(
-                        text = "App Mode",
+                        text = "Uygulama Modu",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = KestrelTheme.colors.textPrimary,
@@ -257,7 +257,7 @@ internal fun KestrelPlugPage(
                                 IconButton(onClick = { searchQuery = "" }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Clear",
+                                        contentDescription = "Temizle",
                                         tint = KestrelTheme.colors.textPrimary.copy(alpha = 0.75f),
                                         modifier = Modifier.size(18.dp)
                                     )

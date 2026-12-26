@@ -196,9 +196,17 @@ object KestrelCookieJar : CookieJar {
         runCatching {
             val cm = CookieManager.getInstance()
             val urlStr = url.toString()
+            var shouldFlush = false
             for (cookie in cookies) {
                 cm.setCookie(urlStr, cookie.toString())
+                if (cookie.name.startsWith("cf_", ignoreCase = true) ||
+                    cookie.name.contains("session", ignoreCase = true) ||
+                    cookie.name.contains("token", ignoreCase = true)
+                ) {
+                    shouldFlush = true
+                }
             }
+            if (shouldFlush) cm.flush()
         }
     }
 
@@ -319,10 +327,12 @@ object KestrelDohDns : Dns {
     private data class CacheEntry(val addresses: List<InetAddress>, val expiresAtMs: Long)
 
     private const val CACHE_TTL_MS = 5 * 60_000L
+    private const val NEGATIVE_CACHE_TTL_MS = 60_000L
     private const val ENDPOINT_COOLDOWN_MS = 2 * 60_000L
     private const val MAX_CACHE_ENTRIES = 512
 
     private val cache = ConcurrentHashMap<String, CacheEntry>()
+    private val negativeCache = ConcurrentHashMap<String, Long>()
     private val endpointCooldownUntil = ConcurrentHashMap<String, Long>()
 
     private val bootstrapClient: OkHttpClient by lazy {
@@ -350,6 +360,12 @@ object KestrelDohDns : Dns {
 
     fun clearCache() {
         cache.clear()
+        negativeCache.clear()
+        endpointCooldownUntil.clear()
+    }
+
+    fun clearNegativeCache() {
+        negativeCache.clear()
         endpointCooldownUntil.clear()
     }
 
@@ -369,6 +385,12 @@ object KestrelDohDns : Dns {
             if (entry.expiresAtMs > now && entry.addresses.isNotEmpty()) {
                 return entry.addresses
             }
+        }
+        negativeCache[cleanHost]?.let { blockedUntil ->
+            if (blockedUntil > now) {
+                throw UnknownHostException("Unable to resolve host \"$hostname\": No address associated with hostname")
+            }
+            negativeCache.remove(cleanHost)
         }
 
         val finalList = if (netCfg.encryptedDnsEnabled) {
@@ -399,9 +421,15 @@ object KestrelDohDns : Dns {
         }
 
         if (finalList.isEmpty()) {
+            if (negativeCache.size > MAX_CACHE_ENTRIES) {
+                negativeCache.entries.removeIf { it.value <= now }
+                if (negativeCache.size > MAX_CACHE_ENTRIES) negativeCache.clear()
+            }
+            negativeCache[cleanHost] = now + NEGATIVE_CACHE_TTL_MS
             throw UnknownHostException("Unable to resolve host $hostname via System DNS or DoH")
         }
 
+        negativeCache.remove(cleanHost)
         if (cache.size > MAX_CACHE_ENTRIES) {
             cache.entries.removeIf { it.value.expiresAtMs <= now }
             if (cache.size > MAX_CACHE_ENTRIES) cache.clear()
@@ -585,5 +613,66 @@ object KestrelNetShieldRuntime {
             socket.connect(InetSocketAddress(host.trim(), port.coerceIn(1, 65535)), timeoutMs)
         }
         ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
+    }
+}
+
+/**
+ * Process-wide OkHttp interceptors shared by every runtime (Hikari, CloudStream, Nuvio, Vega,
+ * Zangetsu, SkyStream, AnymeX, Coil manga posters/pages, ExoPlayer, Built-in, Stremio).
+ */
+object KestrelGlobalInterceptors {
+    @Volatile
+    var cloudflareDelegate: Interceptor? = null
+
+    @Volatile
+    var cloudflareResetDelegate: (() -> Unit)? = null
+
+    /**
+     * Thread-local flag set while [DisguisedHlsMediaInterceptor] probes alternate CDN headers
+     * so [CloudflareInterceptor] returns raw HTTP 403/401/400 responses immediately instead of
+     * stalling for 14-18s inside the WebView solver (unless `cf-mitigated: challenge` is sent).
+     */
+    val isMediaHeaderProbe: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
+
+    /**
+     * Clears transient Cloudflare host cooldowns and negative DNS entries on explicit retry
+     * or live provider switch so recovered hosts are tried immediately.
+     */
+    fun resetTransientBlocks() {
+        KestrelDohDns.clearNegativeCache()
+        runCatching { cloudflareResetDelegate?.invoke() }
+    }
+
+    /**
+     * Application interceptor stripping manual `Accept-Encoding` (unless `identity`) BEFORE
+     * OkHttp's `BridgeInterceptor` runs, guaranteeing transparent gzip decompression across all
+     * scrapers and players instead of raw compressed bytes.
+     */
+    val acceptEncodingSanitizer: Interceptor = GlobalAcceptEncodingSanitizerInterceptor()
+
+    /**
+     * Delegates automatically to the installed Chromium WebView Cloudflare solver once
+     * `KestrelApplication` attaches the application context.
+     */
+    val cloudflareBypass: Interceptor = DelegatingCloudflareInterceptor()
+}
+
+internal class GlobalAcceptEncodingSanitizerInterceptor : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val req = chain.request()
+        val enc = req.header("Accept-Encoding") ?: return chain.proceed(req)
+        val cleanReq = if (!enc.equals("identity", ignoreCase = true)) {
+            req.newBuilder().removeHeader("Accept-Encoding").build()
+        } else {
+            req
+        }
+        return chain.proceed(cleanReq)
+    }
+}
+
+internal class DelegatingCloudflareInterceptor : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val delegate = KestrelGlobalInterceptors.cloudflareDelegate ?: return chain.proceed(chain.request())
+        return delegate.intercept(chain)
     }
 }

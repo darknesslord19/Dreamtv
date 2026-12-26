@@ -82,8 +82,25 @@ internal object CloudStreamMappers {
             posterHeaders = item.posterHeaders.orEmpty(),
             year = year,
             rating = item.score?.toDouble(10)?.takeIf { it >= 0.1 },
-            qualityLabel = item.quality?.name
+            qualityLabel = formatQualityLabel(item.quality?.name)
         )
+    }
+
+    private fun formatQualityLabel(raw: String?): String? {
+        val name = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return when (name.lowercase()) {
+            "cam", "camrip", "hdcam" -> "CAM"
+            "telesync", "ts", "hdts" -> "TS"
+            "telecine", "tc", "hdtc" -> "TC"
+            "workprint" -> "WP"
+            "sd" -> "SD"
+            "hq" -> "HQ"
+            "hd", "webdl", "web_dl", "webrip" -> "HD"
+            "blueray", "bluray", "bdrip", "brrip" -> "BluRay"
+            "dvd", "dvdrip" -> "DVD"
+            "uhd", "fourk", "4k" -> "4K"
+            else -> name
+        }
     }
 
     fun mapLoadResponse(
@@ -187,21 +204,25 @@ internal object CloudStreamMappers {
         providerId: String,
         providerName: String
     ): StreamSource {
+        val resolvedUrl = when {
+            link.url.startsWith("//") -> "https:${link.url}"
+            else -> link.url
+        }
         val format = when (link.type) {
             ExtractorLinkType.M3U8 -> StreamFormat.HLS
             ExtractorLinkType.DASH -> StreamFormat.DASH
             ExtractorLinkType.VIDEO -> StreamFormat.MP4
-            else -> inferFormatFromUrl(link.url)
+            else -> inferFormatFromUrl(resolvedUrl)
         }
         val qualityLabel = Qualities.entries.firstOrNull { it.value == link.quality }?.let {
             if (it == Qualities.Unknown) "Auto" else "${it.value}p"
         } ?: if (link.quality > 0) "${link.quality}p" else "Auto"
         return StreamSource(
-            id = stableId("$providerId:${link.url}:${link.name}"),
+            id = stableId("$providerId:$resolvedUrl:${link.name}"),
             providerId = providerId,
             providerName = providerName,
             extractorName = link.name.ifBlank { link.source },
-            url = link.url,
+            url = resolvedUrl,
             qualityLabel = qualityLabel,
             qualityScore = link.quality,
             format = format,
@@ -247,9 +268,10 @@ internal object CloudStreamMappers {
     private fun inferFormatFromUrl(url: String): StreamFormat {
         val lower = url.lowercase()
         return when {
-            ".m3u8" in lower || "/hls/" in lower || "m3u8" in lower -> StreamFormat.HLS
-            ".mpd" in lower -> StreamFormat.DASH
-            ".mp4" in lower || ".mkv" in lower -> StreamFormat.MP4
+            ".m3u8" in lower || ".m3u" in lower || "/hls/" in lower || "m3u8" in lower ||
+                "master.txt" in lower || "playlist.txt" in lower -> StreamFormat.HLS
+            ".mpd" in lower || "/dash/" in lower -> StreamFormat.DASH
+            ".mp4" in lower || ".mkv" in lower || ".webm" in lower -> StreamFormat.MP4
             else -> StreamFormat.OTHER
         }
     }
