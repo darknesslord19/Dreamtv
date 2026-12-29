@@ -1,31 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.app.navigation
 
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.runtime.collectAsState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import com.kestrel.core.designsystem.KizakuLiveSignalStore
-import com.kestrel.core.designsystem.KizakuLiveRecommendationsStore
-import com.kestrel.domain.model.DefaultHomeGenreFilters
-import com.kestrel.domain.model.HomeDiscoverType
-import com.kestrel.domain.model.HomeGenreFilter
-import com.kestrel.feature.home.DiscoverCategory
-import com.kestrel.feature.home.DrawerLibraryDestination
-import com.kestrel.feature.schedule.ScheduleOrNewsHostScreen
-import okhttp3.OkHttpClient
-import com.kestrel.feature.home.KestrelHomeDrawerContent
-import com.kestrel.feature.search.DefaultSearchGenreCategories
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,10 +18,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,36 +37,38 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import com.kestrel.domain.model.AppThemeMode
-import com.kestrel.domain.model.AnisuColorSwatch
-import com.kestrel.core.designsystem.LocalKestrelColors
-import com.kestrel.core.designsystem.KestrelTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.kestrel.core.designsystem.AnisuAmbientCirclesBackground
 import com.kestrel.core.designsystem.AnisuFrostedCard
@@ -97,45 +85,60 @@ import com.kestrel.core.designsystem.AnisuFrostedTopBar
 import com.kestrel.core.designsystem.AtelierBackdropLayer
 import com.kestrel.core.designsystem.AtelierConfigurableNavBar
 import com.kestrel.core.designsystem.AtelierImmersiveModeEffect
+import com.kestrel.core.designsystem.KestrelTheme
+import com.kestrel.core.designsystem.KizakuLiveRecommendationsStore
+import com.kestrel.core.designsystem.KizakuLiveSignalStore
+import com.kestrel.core.designsystem.LocalKestrelColors
+import com.kestrel.core.designsystem.NextFramePage
 import com.kestrel.core.designsystem.onPrimaryColor
 import com.kestrel.core.designsystem.primaryColor
 import com.kestrel.core.designsystem.rememberAnisuNavScrollState
 import com.kestrel.core.download.HighSpeedDownloadManager
+import com.kestrel.core.preferences.AppUiStylePrefsStore
 import com.kestrel.core.preferences.AtelierNavTabId
 import com.kestrel.core.preferences.KestrelAtelierStore
 import com.kestrel.core.preferences.KestrelSystemDeckStore
+import com.kestrel.core.preferences.KizakuHomeStyle
+import com.kestrel.domain.model.AnisuColorSwatch
 import com.kestrel.domain.model.AnisuUiRedesignSettings
+import com.kestrel.domain.model.AppDeviceMode
+import com.kestrel.domain.model.AppThemeMode
 import com.kestrel.domain.model.AppUpdatesOverview
 import com.kestrel.domain.model.CatalogRow
+import com.kestrel.domain.model.DefaultHomeGenreFilters
+import com.kestrel.domain.model.GenreCategory
+import com.kestrel.domain.model.HomeDiscoverType
+import com.kestrel.domain.model.HomeGenreFilter
 import com.kestrel.domain.model.LibraryEntry
+import com.kestrel.domain.model.MangaProgressInfo
+import com.kestrel.domain.model.MangaSummary
 import com.kestrel.domain.model.MediaDetails
 import com.kestrel.domain.model.MediaSummary
+import com.kestrel.domain.model.NavBarStyleMode
 import com.kestrel.domain.model.NotificationHistoryItem
 import com.kestrel.domain.model.NotificationPreferences
 import com.kestrel.domain.model.ScheduleAiringItem
 import com.kestrel.domain.model.SearchContentCategory
 import com.kestrel.domain.model.UiLayoutMode
 import com.kestrel.domain.model.UserProfile
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.outlined.Extension
-import com.kestrel.domain.model.AppDeviceMode
-import com.kestrel.domain.model.GenreCategory
-import com.kestrel.domain.model.MangaSummary
+import com.kestrel.feature.home.AnisuHomeScreen
+import com.kestrel.feature.home.DiscoverCategory
+import com.kestrel.feature.home.DrawerLibraryDestination
+import com.kestrel.feature.home.HomeFeedFilter
+import com.kestrel.feature.home.KestrelHomeDrawerContent
+import com.kestrel.feature.home.KizakuSageHomeScreen
 import com.kestrel.feature.manga.MangaScreen
 import com.kestrel.feature.manga.NovelCatalogScreen
 import com.kestrel.feature.music.ui.AuraMusicScreen
-import com.kestrel.feature.home.AnisuHomeScreen
 import com.kestrel.feature.schedule.AnisuScheduleScreen
+import com.kestrel.feature.schedule.ScheduleOrNewsHostScreen
 import com.kestrel.feature.search.AnisuSearchScreen
 import com.kestrel.feature.search.SearchUiState
 import com.kestrel.feature.settings.AnisuSettingsHubScreen
 import com.kestrel.feature.settings.AuraSettingsRoute
-import com.kestrel.core.designsystem.NextFramePage
-import com.kestrel.domain.model.MangaProgressInfo
-import com.kestrel.domain.model.NavBarStyleMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -148,9 +151,10 @@ data class HomeDrawerDiscovery(
 )
 
 /**
- * Aura Glass shell host, active by default when `customize.uiLayoutMode == UiLayoutMode.ANISU_GLASS`
+ * Full Aura Glass shell host, active by default when `customize.uiLayoutMode == UiLayoutMode.ANISU_GLASS`
  * on phones. Keeps Settings, Extensions, Integrations, and the Notifications Inbox completely
- * inside Aura Glass so the legacy navigation bar and legacy Settings screen never appear.
+ * inside Aura Glass AND now live-switches between `AnisuHomeScreen` (`CLASSIC_KIZAKU`) and all
+ * 3 `KizakuSageHomeScreen` styles (`EDITORIAL_SAGE`, `CINEMA_BANNER`, `COMPACT_SPLIT`).
  */
 @Composable
 fun KestrelAnisuShellHost(
@@ -167,6 +171,7 @@ fun KestrelAnisuShellHost(
     activeProfile: UserProfile,
     connectedProviderLabel: String?,
     activeProviderName: String?,
+    activeProviderIconUrl: String? = null,
     favorites: List<LibraryEntry>,
     watching: List<LibraryEntry>,
     planning: List<LibraryEntry>,
@@ -240,10 +245,13 @@ fun KestrelAnisuShellHost(
         withContext(Dispatchers.IO) {
             KestrelAtelierStore.initialize(context)
             KestrelSystemDeckStore.initialize(context)
+            AppUiStylePrefsStore.initialize(context)
             KizakuLiveRecommendationsStore.refreshFromRemote(context, force = false)
         }
     }
     AtelierImmersiveModeEffect()
+    val studioLauncher = com.kestrel.feature.settings.LocalKizakuStudioLauncher.current
+    val appUiStyle by AppUiStylePrefsStore.state.collectAsStateWithLifecycle()
 
     // rememberSaveable so the selected tab survives opening a Details page and coming back.
     var selectedTabName by rememberSaveable { mutableStateOf(AtelierNavTabId.HOME.name) }
@@ -308,6 +316,88 @@ fun KestrelAnisuShellHost(
         (watching.map { it.mediaId } + completed.map { it.mediaId } + favorites.map { it.mediaId }).toSet().size
     }
 
+    val activeHomeFilter = remember(activeDiscoverType) {
+        when (activeDiscoverType) {
+            HomeDiscoverType.MOVIES -> HomeFeedFilter.MOVIES
+            HomeDiscoverType.TV_SHOWS, HomeDiscoverType.TV -> HomeFeedFilter.SERIES
+            HomeDiscoverType.ANIME -> HomeFeedFilter.ANIME
+            else -> HomeFeedFilter.ALL
+        }
+    }
+
+    val renderActiveHome: @Composable () -> Unit = {
+        if (appUiStyle.homeStyle != KizakuHomeStyle.CLASSIC_KIZAKU) {
+            KizakuSageHomeScreen(
+                style = appUiStyle.homeStyle,
+                providerLabel = activeProviderName.orEmpty().ifBlank { "All Providers" },
+                heroItems = heroItems,
+                catalogRows = catalogRows,
+                continueWatching = watching,
+                watchlistCount = favorites.size,
+                activeFilter = activeHomeFilter,
+                onSelectFilter = { filter ->
+                    val mappedType = when (filter) {
+                        HomeFeedFilter.ALL -> null
+                        HomeFeedFilter.MOVIES -> HomeDiscoverType.MOVIES
+                        HomeFeedFilter.SERIES -> HomeDiscoverType.TV_SHOWS
+                        HomeFeedFilter.ANIME -> HomeDiscoverType.ANIME
+                    }
+                    onSelectDiscoverType(mappedType)
+                },
+                onOpenProviderPicker = onOpenProviderPicker,
+                onOpenSearch = { selectedTabName = AtelierNavTabId.SEARCH.name },
+                onOpenNotifications = { showingNotifications = true },
+                onOpenMenu = { showingDrawer = true },
+                onOpenMedia = onOpenDetails,
+                onPlayMedia = onPlayMedia,
+                onToggleWatchlist = onToggleFavorite,
+                onOpenAiCurator = {
+                    settingsInitialRouteName = AuraSettingsRoute.AI_CURATOR.name
+                    showingSettings = true
+                },
+                onOpenWatchlist = {
+                    profileInitialOverlay = ProfileLibraryOverlay.MY_LIST
+                    selectedTabName = AtelierNavTabId.PROFILE.name
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            AnisuHomeScreen(
+                heroItems = heroItems,
+                catalogRows = catalogRows,
+                favoriteIds = favoriteIds,
+                settings = settings,
+                onOpenDetails = onOpenDetails,
+                onToggleFavorite = onToggleFavorite,
+                onOpenNotifications = { showingNotifications = true },
+                heroDetails = heroDetails,
+                onRequestHeroDetails = onRequestHeroDetails,
+                activeProviderName = activeProviderName,
+                activeProviderIconUrl = activeProviderIconUrl,
+                onOpenProviderPicker = onOpenProviderPicker,
+                unreadNotificationCount = unreadCount,
+                isLoading = isCatalogLoading,
+                isRefreshing = isCatalogRefreshing,
+                isLoadingMore = isCatalogLoadingMore,
+                hasMorePages = hasMoreCatalogPages,
+                activeDiscoverType = activeDiscoverType,
+                activeDiscoverGenre = activeDiscoverGenre,
+                tmdbPersonalKeyActive = tmdbConnected,
+                onSelectDiscoverType = onSelectDiscoverType,
+                onSelectDiscoverGenre = onSelectDiscoverGenre,
+                onLoadMore = onLoadMoreCatalogs,
+                providerErrors = catalogErrors,
+                onRetryCatalog = onRetryCatalog,
+                onPlayMedia = onPlayMedia,
+                dynamicBackgroundEnabled = dynamicBackgroundEnabled,
+                onOpenMenu = { showingDrawer = true },
+                onOpenIptv = onOpenIptv,
+                onOpenDownloads = onOpenDownloads,
+                onOpenSearch = { selectedTabName = AtelierNavTabId.SEARCH.name }
+            )
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -348,35 +438,7 @@ fun KestrelAnisuShellHost(
             )
         } else {
             if (composedTabName == selectedTabName) when (selectedTab) {
-                AtelierNavTabId.HOME -> AnisuHomeScreen(
-                    heroItems = heroItems,
-                    catalogRows = catalogRows,
-                    favoriteIds = favoriteIds,
-                    settings = settings,
-                    onOpenDetails = onOpenDetails,
-                    onToggleFavorite = onToggleFavorite,
-                    onOpenNotifications = { showingNotifications = true },
-                    heroDetails = heroDetails,
-                    onRequestHeroDetails = onRequestHeroDetails,
-                    activeProviderName = activeProviderName,
-                    onOpenProviderPicker = onOpenProviderPicker,
-                    unreadNotificationCount = unreadCount,
-                    isLoading = isCatalogLoading,
-                    isRefreshing = isCatalogRefreshing,
-                    isLoadingMore = isCatalogLoadingMore,
-                    hasMorePages = hasMoreCatalogPages,
-                    activeDiscoverType = activeDiscoverType,
-                    activeDiscoverGenre = activeDiscoverGenre,
-                    tmdbPersonalKeyActive = tmdbConnected,
-                    onSelectDiscoverType = onSelectDiscoverType,
-                    onSelectDiscoverGenre = onSelectDiscoverGenre,
-                    onLoadMore = onLoadMoreCatalogs,
-                    providerErrors = catalogErrors,
-                    onRetryCatalog = onRetryCatalog,
-                    onPlayMedia = onPlayMedia,
-                    dynamicBackgroundEnabled = dynamicBackgroundEnabled,
-                    onOpenMenu = { showingDrawer = true }
-                )
+                AtelierNavTabId.HOME -> renderActiveHome()
                 AtelierNavTabId.SEARCH -> {
                     val openExtensionsFromSearch = {
                         settingsInitialRouteName = AuraSettingsRoute.EXTENSIONS_HUB.name
@@ -562,40 +624,27 @@ fun KestrelAnisuShellHost(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+                AtelierNavTabId.WWE -> LaunchedEffect(Unit) {
+                    selectedTabName = AtelierNavTabId.HOME.name
+                    studioLauncher.openWrestling()
+                }
                 AtelierNavTabId.IPTV -> {
                     LaunchedEffect(Unit) {
                         onOpenIptv()
                         selectedTabName = AtelierNavTabId.HOME.name
                     }
-                    AnisuHomeScreen(
-                        heroItems = heroItems,
-                        catalogRows = catalogRows,
-                        favoriteIds = favoriteIds,
-                        settings = settings,
-                        onOpenDetails = onOpenDetails,
-                        onToggleFavorite = onToggleFavorite,
-                        onOpenNotifications = { showingNotifications = true },
-                        heroDetails = heroDetails,
-                        onRequestHeroDetails = onRequestHeroDetails,
-                        activeProviderName = activeProviderName,
-                        onOpenProviderPicker = onOpenProviderPicker,
-                        unreadNotificationCount = unreadCount,
-                        isLoading = isCatalogLoading,
-                        providerErrors = catalogErrors,
-                        onRetryCatalog = onRetryCatalog,
-                        onPlayMedia = onPlayMedia,
-                        dynamicBackgroundEnabled = dynamicBackgroundEnabled
-                    )
+                    renderActiveHome()
                 }
             }
 
             // Configurable Aura Glass / Dynamic Capsule / Edge Dock Bottom Navigation Bar
-            // Extensions, IPTV & Music stay hidden by default and appear once enabled in Dock & Interface Forge.
             AtelierConfigurableNavBar(
                 selectedTab = selectedTab,
                 onSelectTab = { tapped ->
                     if (tapped == AtelierNavTabId.IPTV) {
                         onOpenIptv()
+                    } else if (tapped == AtelierNavTabId.WWE) {
+                        studioLauncher.openWrestling()
                     } else {
                         selectedTabName = tapped.name
                     }
@@ -617,7 +666,7 @@ fun KestrelAnisuShellHost(
             selectedTabName = AtelierNavTabId.SEARCH.name
         }
         val searchCategory = when (drawerCategory) {
-            DiscoverCategory.TV_SHOWS -> SearchContentCategory.SERIES
+            DiscoverCategory.TV_SHOWS, DiscoverCategory.TV -> SearchContentCategory.SERIES
             DiscoverCategory.ANIME -> SearchContentCategory.ANIME
             DiscoverCategory.MOVIES, DiscoverCategory.FOR_YOU -> SearchContentCategory.MOVIES
         }
@@ -643,6 +692,7 @@ fun KestrelAnisuShellHost(
             val drawerSelectedCategory = when (activeDiscoverType) {
                 HomeDiscoverType.MOVIES -> DiscoverCategory.MOVIES
                 HomeDiscoverType.TV_SHOWS -> DiscoverCategory.TV_SHOWS
+                HomeDiscoverType.TV -> DiscoverCategory.TV
                 HomeDiscoverType.ANIME -> DiscoverCategory.ANIME
                 HomeDiscoverType.FOR_YOU -> DiscoverCategory.FOR_YOU
                 null -> null
@@ -750,7 +800,6 @@ fun KestrelAnisuShellHost(
                         Toast.makeText(context, "Could not open community link", Toast.LENGTH_SHORT).show()
                     }
                 },
-                // Swallow taps on the panel so they do not reach the scrim behind it
                 modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
                 onSubmitSearch = {
                     val query = drawerQuery.trim()
@@ -806,7 +855,7 @@ fun KestrelAnisuShellHost(
             )
         }
 
-        // Smooth animated Aura Notifications Inbox Overlay (NO legacy settings toggles)
+        // Smooth animated Aura Notifications Inbox Overlay
         AnimatedVisibility(
             visible = showingNotifications,
             enter = fadeIn(animationSpec = tween(220)) +
@@ -837,13 +886,6 @@ fun KestrelAnisuShellHost(
     }
 }
 
-/**
- * Clean Aura Glass Notifications Inbox:
- * - If notifications are disabled (either system permission missing on API 33+ or toggle off),
- *   prompts the user with an "Enable Notifications" action.
- * - Once enabled, displays ONLY actual notifications (or "No notifications yet" when empty) —
- *   no repo/plugin/release configuration toggles cluttering the inbox.
- */
 @Composable
 private fun AuraNotificationsOverlay(
     settings: AnisuUiRedesignSettings,
@@ -1132,7 +1174,6 @@ private fun AuraNotificationsOverlay(
     }
 }
 
-
 private const val ALL_GENRES_LABEL = "All"
 
 @Composable
@@ -1147,7 +1188,6 @@ private fun AuraReaderHubScreen(
 ) {
     var readerMode by rememberSaveable { mutableStateOf(0) } // 0 = Manga, 1 = Novel
 
-    // Ensure ZERO purple/violet effects in Manga & Novel interfaces while respecting Kestrel's theme
     val readerSettings = remember(settings) {
         when (settings.colorSwatch) {
             AnisuColorSwatch.VIOLET,

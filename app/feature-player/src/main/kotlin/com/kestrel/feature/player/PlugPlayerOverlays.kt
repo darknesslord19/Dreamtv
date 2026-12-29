@@ -370,7 +370,7 @@ internal fun PlugPhonePlayerHud(
                 )
                 SettingsPopoverNavRow(
                     icon = Icons.Outlined.Tv,
-                    title = "Quality",
+                    title = "Kalite",
                     value = qualityLabel.ifBlank { "1080p" },
                     onClick = {
                         settingsPopoverOpen = false
@@ -379,7 +379,7 @@ internal fun PlugPhonePlayerHud(
                 )
                 SettingsPopoverNavRow(
                     icon = Icons.Outlined.ClosedCaption,
-                    title = "Subtitles",
+                    title = "Altyazılar",
                     value = subtitleLabel,
                     onClick = {
                         settingsPopoverOpen = false
@@ -413,7 +413,7 @@ internal fun PlugPhonePlayerHud(
                 )
                 SettingsPopoverToggleRow(
                     icon = Icons.Outlined.Repeat,
-                    title = "Repeat",
+                    title = "Tekrarla",
                     checked = repeatEnabled,
                     glowViolet = false,
                     onToggle = {

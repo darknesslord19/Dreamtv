@@ -125,7 +125,7 @@ abstract class HttpSource : CatalogueSource {
         }
 
     open suspend fun getMangaDetails(manga: SManga): SManga = withContext(Dispatchers.IO) {
-        if (!isOverridden("mangaDetailsRequest", SManga::class.java) &&
+        if (!isProtectedOverridden("mangaDetailsRequest", SManga::class.java) &&
             !isProtectedOverridden("mangaDetailsParse", Response::class.java) &&
             isOverridden("fetchMangaDetails", SManga::class.java)
         ) {
@@ -147,7 +147,7 @@ abstract class HttpSource : CatalogueSource {
     }
 
     open suspend fun getChapterList(manga: SManga): List<SChapter> = withContext(Dispatchers.IO) {
-        if (!isOverridden("chapterListRequest", SManga::class.java) &&
+        if (!isProtectedOverridden("chapterListRequest", SManga::class.java) &&
             !isProtectedOverridden("chapterListParse", Response::class.java) &&
             isOverridden("fetchChapterList", SManga::class.java)
         ) {

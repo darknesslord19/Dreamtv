@@ -296,8 +296,10 @@ class BuiltInMetadataClient @Inject constructor(
             return collected.distinctBy { "${it.type}|${it.title.lowercase(Locale.US)}" }
         }
 
-        // 2. Standard curated rows (trending / popular / top_rated / upcoming / genre)
+        // 2. Standard curated rows (trending / recently_added / popular / top_rated / upcoming / genre)
+        val isRecentlyAdded = idLower.contains("recently_added") || rawQuery == "new_releases" || rawQuery == "recently_added"
         val webPath = when {
+            isRecentlyAdded -> if (parsed.isSeries) "/tv/on-the-air" else "/movie/now-playing"
             idLower.contains("top_rated") || rawQuery == "top_rated" -> "/$tmdbKind/top-rated"
             idLower.contains("upcoming") || rawQuery == "upcoming" -> if (parsed.isSeries) "/tv/on-the-air" else "/movie/upcoming"
             parsed.tmdbGenreId != null -> "/discover/$tmdbKind"
@@ -313,6 +315,7 @@ class BuiltInMetadataClient @Inject constructor(
         // Always top up via Cinemeta (fast HTTP 200, 50 real titles per call!)
         if (collected.size < 14) {
             val catalogId = when {
+                isRecentlyAdded -> "year"
                 idLower.contains("top_rated") || rawQuery == "top_rated" -> "imdbRating"
                 idLower.contains("upcoming") || rawQuery == "upcoming" -> "year"
                 else -> "top"

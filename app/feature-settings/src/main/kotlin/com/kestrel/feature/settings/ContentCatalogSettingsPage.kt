@@ -467,7 +467,7 @@ fun ContentCatalogSettingsPage(
                                 .clickable { activeHomeCardsModal = null },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("Cancel", fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text("İptal", fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
                         Box(
                             modifier = Modifier

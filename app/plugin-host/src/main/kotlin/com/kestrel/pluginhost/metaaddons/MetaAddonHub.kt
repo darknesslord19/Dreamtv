@@ -334,6 +334,7 @@ class MetaAddonHub @Inject constructor(
             val combined = when (type) {
                 HomeDiscoverType.ANIME -> kitsuRows + tmdbRows
                 HomeDiscoverType.FOR_YOU -> tmdbRows + stremioTmdbRows.take(2) + kitsuRows.take(2)
+                HomeDiscoverType.TV -> tmdbRows + stremioTmdbRows
                 HomeDiscoverType.MOVIES, HomeDiscoverType.TV_SHOWS -> tmdbRows + stremioTmdbRows
             }
             combined.distinctBy { it.title.lowercase(Locale.US) }
@@ -349,7 +350,7 @@ class MetaAddonHub @Inject constructor(
         if (!declaresResource(addon, "catalog")) return@coroutineScope emptyList()
         val wantedTypes = when (type) {
             HomeDiscoverType.MOVIES -> setOf("movie")
-            HomeDiscoverType.TV_SHOWS -> setOf("series")
+            HomeDiscoverType.TV_SHOWS, HomeDiscoverType.TV -> setOf("series")
             HomeDiscoverType.FOR_YOU -> setOf("movie", "series")
             HomeDiscoverType.ANIME -> emptySet()
         }

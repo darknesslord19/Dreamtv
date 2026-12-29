@@ -4,6 +4,7 @@ package com.kestrel.feature.player
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,21 +13,40 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.FastRewind
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -40,12 +60,8 @@ import com.kestrel.domain.model.StreamSource
 import com.kestrel.domain.playback.PlaybackSession
 import com.kestrel.feature.player.upscale.ColorAndShadersSheet
 import com.kestrel.feature.player.upscale.VideoUpscaleSettings
+import kotlinx.coroutines.delay
 
-/**
- * Adaptive Portrait <-> Landscape Player Host.
- * Connects all UI styles from Settings -> Appearance -> App UI Style, separate Audio/Sub/Ep/Source
- * sheets, and the full-width horizontal Anime4K + Ghibli + Compare split-screen overlay.
- */
 @Composable
 fun KestrelAdaptivePlayerHost(
     activity: Activity?,
@@ -77,6 +93,7 @@ fun KestrelAdaptivePlayerHost(
     onToggleControls: () -> Unit,
     onToggleLock: () -> Unit,
     onBack: () -> Unit,
+    quickHopMs: Long = 10_000L,
     onTogglePlayPause: () -> Unit,
     onToggleMute: () -> Unit,
     onSeekByMs: (Long) -> Unit,
@@ -86,6 +103,8 @@ fun KestrelAdaptivePlayerHost(
     onSelectSource: (StreamSource) -> Unit = {},
     onSelectAudioTrack: (String) -> Unit = {},
     onSelectSubtitleTrack: (String) -> Unit = {},
+    onSelectVideoQuality: (String) -> Unit = {},
+    onResetVideoAuto: () -> Unit = {},
     onOpenEpisodesSheet: () -> Unit,
     onOpenSourcesSheet: () -> Unit,
     onOpenAudioSubtitlesSheet: () -> Unit,
@@ -99,6 +118,8 @@ fun KestrelAdaptivePlayerHost(
     onlineSubtitleContent: @Composable () -> Unit = {},
     audioTracks: List<String> = emptyList(),
     subtitleTracks: List<String> = emptyList(),
+    videoTracks: List<String> = emptyList(),
+    activeVideoLabel: String = "Auto",
     internalEngineLabel: String? = null,
     isBackupEngineActive: Boolean = false,
     onToggleInternalEngine: (() -> Unit)? = null,
@@ -116,14 +137,32 @@ fun KestrelAdaptivePlayerHost(
     var isLandscapeMode by remember(initialLandscape) { mutableStateOf(initialLandscape) }
     var activeDrawer by remember { mutableStateOf(KizakuPlayerDrawerKind.NONE) }
     var showColorShadersDrawer by remember { mutableStateOf(false) }
+    var childOverlayOpen by remember { mutableStateOf(false) }
+    var landscapeBoxSize by remember { mutableStateOf(IntSize.Zero) }
+
+    var doubleTapSide by remember { mutableIntStateOf(0) }
+    var doubleTapAccumulatedSec by remember { mutableIntStateOf(0) }
+    var doubleTapNonce by remember { mutableIntStateOf(0) }
+    var lastDoubleTapAtMs by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(doubleTapNonce) {
+        if (doubleTapNonce > 0) {
+            delay(850L)
+            doubleTapSide = 0
+            doubleTapAccumulatedSec = 0
+        }
+    }
 
     LaunchedEffect(isLandscapeMode) {
         onOrientationChanged(isLandscapeMode)
     }
-    LaunchedEffect(activeDrawer, showColorShadersDrawer) {
-        onOverlayOpenChanged(activeDrawer != KizakuPlayerDrawerKind.NONE || showColorShadersDrawer)
+    LaunchedEffect(activeDrawer, showColorShadersDrawer, childOverlayOpen) {
+        onOverlayOpenChanged(
+            activeDrawer != KizakuPlayerDrawerKind.NONE || showColorShadersDrawer || childOverlayOpen
+        )
     }
-    val hudHandlesSpinner = (isLandscapeMode && uiStyle.landscapePlayerStyle != KizakuLandscapePlayerStyle.KIZAKU_CINEMA) ||
+    val hudHandlesSpinner = (isLandscapeMode && (uiStyle.landscapePlayerStyle == KizakuLandscapePlayerStyle.CAPSULE_DOCK_PRO ||
+        uiStyle.landscapePlayerStyle == KizakuLandscapePlayerStyle.THEATER_CLEAN_BAR)) ||
         (!isLandscapeMode && uiStyle.portraitPlayerStyle == KizakuPortraitPlayerStyle.CLASSIC_PORTRAIT)
     LaunchedEffect(hudHandlesSpinner) {
         onHudSpinnerActiveChanged(hudHandlesSpinner)
@@ -162,19 +201,163 @@ fun KestrelAdaptivePlayerHost(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color(0xFF14171C))
-                        .pointerInput(Unit) {
-                            detectTapGestures(onTap = {
-                                if (activeDrawer != KizakuPlayerDrawerKind.NONE) {
-                                    activeDrawer = KizakuPlayerDrawerKind.NONE
-                                } else if (!showColorShadersDrawer) {
-                                    onToggleControls()
+                        .onSizeChanged { landscapeBoxSize = it }
+                        .pointerInput(isControlsLocked, activeDrawer, showColorShadersDrawer, childOverlayOpen, quickHopMs) {
+                            detectTapGestures(
+                                onTap = {
+                                    if (activeDrawer != KizakuPlayerDrawerKind.NONE) {
+                                        activeDrawer = KizakuPlayerDrawerKind.NONE
+                                    } else if (!showColorShadersDrawer && !childOverlayOpen) {
+                                        onToggleControls()
+                                    }
+                                },
+                                onDoubleTap = { offset ->
+                                    if (isControlsLocked || activeDrawer != KizakuPlayerDrawerKind.NONE || showColorShadersDrawer || childOverlayOpen) {
+                                        return@detectTapGestures
+                                    }
+                                    val widthPx = landscapeBoxSize.width.toFloat().coerceAtLeast(1f)
+                                    val xFrac = offset.x / widthPx
+                                    val stepMs = quickHopMs.coerceIn(3_000L, 60_000L)
+                                    val stepSec = (stepMs / 1_000L).toInt()
+                                    val nowMs = System.currentTimeMillis()
+                                    when {
+                                        xFrac < 0.40f -> {
+                                            val chain = doubleTapSide == -1 && (nowMs - lastDoubleTapAtMs) < 900L
+                                            doubleTapSide = -1
+                                            doubleTapAccumulatedSec = if (chain) doubleTapAccumulatedSec + stepSec else stepSec
+                                            lastDoubleTapAtMs = nowMs
+                                            doubleTapNonce++
+                                            onSeekByMs(-stepMs)
+                                            onInteract()
+                                        }
+                                        xFrac > 0.60f -> {
+                                            val chain = doubleTapSide == 1 && (nowMs - lastDoubleTapAtMs) < 900L
+                                            doubleTapSide = 1
+                                            doubleTapAccumulatedSec = if (chain) doubleTapAccumulatedSec + stepSec else stepSec
+                                            lastDoubleTapAtMs = nowMs
+                                            doubleTapNonce++
+                                            onSeekByMs(stepMs)
+                                            onInteract()
+                                        }
+                                        else -> {
+                                            onTogglePlayPause()
+                                            onInteract()
+                                        }
+                                    }
                                 }
-                            })
+                            )
                         }
                 ) {
                     videoSurface()
 
+                    AnimatedVisibility(
+                        visible = doubleTapSide != 0 && doubleTapAccumulatedSec > 0,
+                        enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.86f),
+                        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
+                        modifier = Modifier
+                            .align(if (doubleTapSide < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                            .padding(horizontal = 42.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color(0xBB0D1017))
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
+                                .padding(horizontal = 22.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (doubleTapSide < 0) Icons.Outlined.FastRewind else Icons.Outlined.FastForward,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Text(
+                                text = if (doubleTapSide < 0) "−${doubleTapAccumulatedSec}s" else "+${doubleTapAccumulatedSec}s",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
                     when (uiStyle.landscapePlayerStyle) {
+                        KizakuLandscapePlayerStyle.CINEMA_GLASS_PRO -> {
+                            CinemaGlassPlayerHud(
+                                visible = controlsVisible && activeDrawer == KizakuPlayerDrawerKind.NONE && !showColorShadersDrawer,
+                                isLocked = isControlsLocked,
+                                session = session,
+                                isPlaying = isPlaying,
+                                positionMs = positionMs,
+                                durationMs = durationMs,
+                                playbackSpeed = playbackSpeed,
+                                activeAudioLabel = activeAudioLabel,
+                                activeSubtitleLabel = activeSubtitleLabel,
+                                audioTracks = audioTracks,
+                                subtitleTracks = subtitleTracks,
+                                videoTracks = videoTracks,
+                                activeVideoLabel = activeVideoLabel,
+                                upscaleSettings = upscaleSettings,
+                                compareBeforeAfter = compareBeforeAfter,
+                                internalEngineLabel = internalEngineLabel,
+                                isBackupEngineActive = isBackupEngineActive,
+                                onUpdateUpscaleSettings = onUpdateUpscaleSettings,
+                                onToggleCompare = onToggleCompare,
+                                onToggleInternalEngine = onToggleInternalEngine,
+                                onBack = onBack,
+                                onToggleLock = onToggleLock,
+                                onTogglePlayPause = onTogglePlayPause,
+                                onSeekByMs = onSeekByMs,
+                                onSeekToFraction = onSeekToFraction,
+                                onSelectSource = onSelectSource,
+                                onSelectAudioTrack = onSelectAudioTrack,
+                                onSelectSubtitleTrack = onSelectSubtitleTrack,
+                                onSelectVideoQuality = onSelectVideoQuality,
+                                onResetVideoAuto = onResetVideoAuto,
+                                onOpenSpeedSheet = onOpenSpeedSheet,
+                                onOpenEpisodesOnly = { activeDrawer = KizakuPlayerDrawerKind.EPISODES_POSTER },
+                                onOpenColorShadersDrawer = { showColorShadersDrawer = true },
+                                onRetryCloudflare = { onSelectSource(session.selectedSource) },
+                                onOverlayOpenChanged = { childOverlayOpen = it },
+                                onlineSubtitleContent = onlineSubtitleContent
+                            )
+                        }
+                        KizakuLandscapePlayerStyle.CLASSIC_STREAM_DUAL -> {
+                            ClassicStreamPlayerHud(
+                                visible = controlsVisible && activeDrawer == KizakuPlayerDrawerKind.NONE && !showColorShadersDrawer,
+                                isLocked = isControlsLocked,
+                                session = session,
+                                isPlaying = isPlaying,
+                                positionMs = positionMs,
+                                durationMs = durationMs,
+                                playbackSpeed = playbackSpeed,
+                                aspectLabel = aspectLabel,
+                                activeAudioLabel = activeAudioLabel,
+                                activeSubtitleLabel = activeSubtitleLabel,
+                                audioTracks = audioTracks,
+                                subtitleTracks = subtitleTracks,
+                                videoTracks = videoTracks,
+                                activeVideoLabel = activeVideoLabel,
+                                onBack = onBack,
+                                onToggleLock = onToggleLock,
+                                onTogglePlayPause = onTogglePlayPause,
+                                onSeekByMs = onSeekByMs,
+                                onSeekToFraction = onSeekToFraction,
+                                onCycleAspectRatio = onCycleAspectRatio,
+                                onOpenSpeedSheet = onOpenSpeedSheet,
+                                onOpenSourcesOnly = { activeDrawer = KizakuPlayerDrawerKind.SOURCES_SERVERS },
+                                onOpenColorShadersDrawer = { showColorShadersDrawer = true },
+                                onSelectSource = onSelectSource,
+                                onSelectAudioTrack = onSelectAudioTrack,
+                                onSelectSubtitleTrack = onSelectSubtitleTrack,
+                                onSelectVideoQuality = onSelectVideoQuality,
+                                onResetVideoAuto = onResetVideoAuto,
+                                onOpenOnlineSubtitles = { activeDrawer = KizakuPlayerDrawerKind.SUBTITLES_ONLY },
+                                onEnterPip = onEnterPip,
+                                onOverlayOpenChanged = { childOverlayOpen = it }
+                            )
+                        }
                         KizakuLandscapePlayerStyle.KIZAKU_CINEMA -> {
                             KestrelCinemaPlayerHud(
                                 session = session,
@@ -212,7 +395,6 @@ fun KestrelAdaptivePlayerHost(
                                 onInteract = onInteract
                             )
                         }
-
                         KizakuLandscapePlayerStyle.CAPSULE_DOCK_PRO,
                         KizakuLandscapePlayerStyle.THEATER_CLEAN_BAR -> {
                             KizakuUnifiedPlayerHud(
@@ -290,7 +472,6 @@ fun KestrelAdaptivePlayerHost(
                             onSelectEpisode = onSelectEpisode
                         )
                     }
-
                     KizakuPortraitPlayerStyle.CLASSIC_PORTRAIT -> {
                         KestrelPortraitPlayerUi(
                             session = session,
@@ -326,7 +507,6 @@ fun KestrelAdaptivePlayerHost(
             }
         }
 
-        // Dedicated Right-Edge Sheets (Audio Only | Subtitles Only | Postered Episodes | Sources)
         Box(modifier = Modifier.align(Alignment.CenterEnd)) {
             when (activeDrawer) {
                 KizakuPlayerDrawerKind.AUDIO_ONLY -> {
@@ -343,7 +523,6 @@ fun KestrelAdaptivePlayerHost(
                         onToggleInternalEngine = onToggleInternalEngine
                     )
                 }
-
                 KizakuPlayerDrawerKind.SUBTITLES_ONLY -> {
                     KizakuSeparateSubtitlesSheet(
                         sourceSubtitles = subtitleTracks,
@@ -356,7 +535,6 @@ fun KestrelAdaptivePlayerHost(
                         onlineContent = onlineSubtitleContent
                     )
                 }
-
                 KizakuPlayerDrawerKind.EPISODES_POSTER -> {
                     KizakuPosteredEpisodesSheet(
                         session = session,
@@ -367,7 +545,6 @@ fun KestrelAdaptivePlayerHost(
                         onClose = { activeDrawer = KizakuPlayerDrawerKind.NONE }
                     )
                 }
-
                 KizakuPlayerDrawerKind.SOURCES_SERVERS -> {
                     KizakuSourcesFilterSheet(
                         sources = (listOf(session.selectedSource) + session.links.streams).distinctBy { it.id },
@@ -379,12 +556,10 @@ fun KestrelAdaptivePlayerHost(
                         onClose = { activeDrawer = KizakuPlayerDrawerKind.NONE }
                     )
                 }
-
                 KizakuPlayerDrawerKind.NONE -> Unit
             }
         }
 
-        // Horizontal Anime4K + Ghibli Bottom Dock & Fullscreen Split-Compare Overlay
         if (showColorShadersDrawer) {
             ColorAndShadersSheet(
                 settings = upscaleSettings,

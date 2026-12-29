@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -24,7 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,30 +44,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kestrel.core.designsystem.AnisuFrostedCard
-import com.kestrel.core.designsystem.AnisuFrostedTopBar
-import com.kestrel.core.designsystem.AtelierPageStageBackdrop
-import com.kestrel.core.designsystem.AuraToggleSwitch
 import com.kestrel.core.designsystem.KestrelTheme
+import com.kestrel.core.designsystem.KizakuMintPalette
 import com.kestrel.core.designsystem.kestrelNavClearance
 import com.kestrel.core.preferences.AppUiStylePrefsStore
-import com.kestrel.core.preferences.KestrelAtelierStore
 import com.kestrel.core.preferences.KizakuDetailPageStyle
 import com.kestrel.core.preferences.KizakuDownloadSheetStyle
+import com.kestrel.core.preferences.KizakuHomeStyle
 import com.kestrel.core.preferences.KizakuLandscapePlayerStyle
 import com.kestrel.core.preferences.KizakuPortraitPlayerStyle
 import com.kestrel.core.preferences.KizakuSubtitleSwatches
 import com.kestrel.core.preferences.SubtitlePrefsStore
 import com.kestrel.core.preferences.SubtitleVisualEffect
-import com.kestrel.domain.model.AnisuUiRedesignSettings
-import com.kestrel.domain.model.FrostedBlurSettings
 
-/**
- * Settings -> Appearance -> App UI Style folder screen.
- * Styled natively with KizaKu's AtelierPageStageBackdrop, AnisuFrostedTopBar, AnisuFrostedCard,
- * hairline dividers, white active segmented pills, and AuraToggleSwitch so it matches
- * "Chroma & Sky Studio" and "Theme & Effects" 1:1 across Light/Dark/Purple/Black/Custom themes.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppUiStyleFolderPage(
@@ -73,321 +65,243 @@ fun AppUiStyleFolderPage(
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         AppUiStylePrefsStore.initialize(context)
+        SubtitlePrefsStore.initialize(context)
     }
 
-    val colors = KestrelTheme.colors
+    val isLight = KestrelTheme.colors.isLightTheme
+    val canvas = if (isLight) KizakuMintPalette.LightCanvas else KizakuMintPalette.DarkCanvas
+    val cardBg = if (isLight) KizakuMintPalette.LightCard else KizakuMintPalette.DarkCard
+    val softBg = if (isLight) KizakuMintPalette.SageHighlight else Color(0xFF233229)
+    val ink = if (isLight) KizakuMintPalette.InkPrimary else KizakuMintPalette.DarkInkPrimary
+    val subInk = if (isLight) KizakuMintPalette.InkSecondary else KizakuMintPalette.DarkInkSecondary
+    val accent = if (isLight) KizakuMintPalette.ForestAccent else KizakuMintPalette.DarkAccent
+    val onAccent = if (isLight) Color.White else Color(0xFF0E1A13)
+    val border = if (isLight) KizakuMintPalette.BorderLight else Color(0xFF2E3F35)
+
     val navClearance = kestrelNavClearance()
-    val atelier by KestrelAtelierStore.state.collectAsStateWithLifecycle()
     val uiStyle by AppUiStylePrefsStore.state.collectAsStateWithLifecycle()
     val subPrefs by SubtitlePrefsStore.state.collectAsStateWithLifecycle()
-    val blurSettings = FrostedBlurSettings.PixelOsDefault
 
-    Box(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.canvas)
+            .background(canvas)
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 8.dp,
+            bottom = navClearance + 40.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        if (atelier.chroma.stageEnabled) {
-            AtelierPageStageBackdrop(
-                settings = AnisuUiRedesignSettings(amoledBlack = false),
-                dynamicTintColor = colors.accent
-            )
+        item {
+            ModernSettingsTopBar(title = "Uygulama Arayüz Stili", onBack = onBack, isLight = isLight)
         }
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            AnisuFrostedTopBar(
-                title = "Uygulama Arayüz Stili",
-                onBack = onBack,
-                blurSettings = blurSettings
-            )
+        // 1. 3 NEW Home UI Styles
+        item(key = "home_ui_styles") {
+            SageSectionCard("HOME UI STYLES (3 NEW)", cardBg, ink, subInk) {
+                KizakuHomeStyle.entries.forEach { option ->
+                    SageOptionRow(
+                        title = option.displayName,
+                        subtitle = option.subtitle,
+                        selected = uiStyle.homeStyle == option,
+                        accent = accent,
+                        onAccent = onAccent,
+                        softBg = softBg,
+                        ink = ink,
+                        subInk = subInk,
+                        border = border,
+                        onClick = { AppUiStylePrefsStore.update(uiStyle.copy(homeStyle = option)) }
+                    )
+                }
+            }
+        }
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 12.dp,
-                    bottom = navClearance + 28.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                // 1. Detail Page UI Styles (TMDB Powered)
-                item(key = "detail_page_style_section") {
-                    FrostedSettingsGroup(
-                        header = "DETAIL PAGE UI STYLE",
-                        blurSettings = blurSettings
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            KizakuDetailPageStyle.entries.forEach { option ->
-                                val selected = uiStyle.detailPageStyle == option
-                                NativeStyleOptionRow(
-                                    title = option.displayName,
-                                    subtitle = option.subtitle,
-                                    selected = selected,
-                                    onClick = {
-                                        AppUiStylePrefsStore.update(uiStyle.copy(detailPageStyle = option))
-                                    }
-                                )
-                            }
+        // 2. Landscape Player UI Styles (2 NEW + Existing)
+        item(key = "player_ui_styles") {
+            SageSectionCard("VIDEO PLAYER UI STYLES (2 NEW)", cardBg, ink, subInk) {
+                Text("Yatay Oynatıcı", color = subInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                KizakuLandscapePlayerStyle.entries.forEach { option ->
+                    SageOptionRow(
+                        title = option.displayName,
+                        subtitle = option.subtitle,
+                        selected = uiStyle.landscapePlayerStyle == option,
+                        accent = accent,
+                        onAccent = onAccent,
+                        softBg = softBg,
+                        ink = ink,
+                        subInk = subInk,
+                        border = border,
+                        onClick = { AppUiStylePrefsStore.update(uiStyle.copy(landscapePlayerStyle = option)) }
+                    )
+                }
+                HorizontalDivider(color = border)
+                Text("Dikey Oynatıcı", color = subInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                KizakuPortraitPlayerStyle.entries.forEach { option ->
+                    SageOptionRow(
+                        title = option.displayName,
+                        subtitle = option.subtitle,
+                        selected = uiStyle.portraitPlayerStyle == option,
+                        accent = accent,
+                        onAccent = onAccent,
+                        softBg = softBg,
+                        ink = ink,
+                        subInk = subInk,
+                        border = border,
+                        onClick = { AppUiStylePrefsStore.update(uiStyle.copy(portraitPlayerStyle = option)) }
+                    )
+                }
+                SageSwitchRow(
+                    title = "Ayrı Ses ve Altyazı Menüleri",
+                    subtitle = "Open dedicated Audio, Subtitles, Episodes & Server sheets",
+                    checked = uiStyle.separateAudioAndSubtitleMenus,
+                    ink = ink,
+                    subInk = subInk,
+                    onCheckedChange = { AppUiStylePrefsStore.update(uiStyle.copy(separateAudioAndSubtitleMenus = it)) }
+                )
+            }
+        }
 
-                            HorizontalDivider(color = colors.borderSubtle.copy(alpha = 0.45f))
+        // 3. Detail Page & Download Styles
+        item(key = "detail_download_styles") {
+            SageSectionCard("DETAIL PAGE & DOWNLOAD SHEET", cardBg, ink, subInk) {
+                KizakuDetailPageStyle.entries.forEach { option ->
+                    SageOptionRow(
+                        title = option.displayName,
+                        subtitle = option.subtitle,
+                        selected = uiStyle.detailPageStyle == option,
+                        accent = accent,
+                        onAccent = onAccent,
+                        softBg = softBg,
+                        ink = ink,
+                        subInk = subInk,
+                        border = border,
+                        onClick = { AppUiStylePrefsStore.update(uiStyle.copy(detailPageStyle = option)) }
+                    )
+                }
+                HorizontalDivider(color = border)
+                KizakuDownloadSheetStyle.entries.forEach { option ->
+                    SageOptionRow(
+                        title = option.displayName,
+                        subtitle = option.subtitle,
+                        selected = uiStyle.downloadSheetStyle == option,
+                        accent = accent,
+                        onAccent = onAccent,
+                        softBg = softBg,
+                        ink = ink,
+                        subInk = subInk,
+                        border = border,
+                        onClick = { AppUiStylePrefsStore.update(uiStyle.copy(downloadSheetStyle = option)) }
+                    )
+                }
+                SageSwitchRow(
+                    title = "Dikey Bölüm Listesi",
+                    subtitle = "Postered episode rows with runtime & overview",
+                    checked = uiStyle.verticalEpisodeList,
+                    ink = ink,
+                    subInk = subInk,
+                    onCheckedChange = { AppUiStylePrefsStore.update(uiStyle.copy(verticalEpisodeList = it)) }
+                )
+                SageSwitchRow(
+                    title = "Anime4K Upscaler Ready",
+                    subtitle = "Keep CAS / Anime Edge / Anime4K shaders enabled",
+                    checked = uiStyle.anime4kDefaultEnabled,
+                    ink = ink,
+                    subInk = subInk,
+                    onCheckedChange = { AppUiStylePrefsStore.update(uiStyle.copy(anime4kDefaultEnabled = it)) }
+                )
+            }
+        }
 
-                            NativeStyleSwitchRow(
-                                title = "Vertical Episode List",
-                                subtitle = "Show postered episode rows with runtime, rating & overview",
-                                checked = uiStyle.verticalEpisodeList,
-                                onCheckedChange = { checked ->
-                                    AppUiStylePrefsStore.update(uiStyle.copy(verticalEpisodeList = checked))
-                                }
+        // 4. Bilingual Subtitles + Live Audio/Subtitle Delay Defaults
+        item(key = "bilingual_delay_section") {
+            SageSectionCard("BILINGUAL SUBTITLES & LIVE DELAY", cardBg, ink, subInk) {
+                SageSwitchRow(
+                    title = "Çift Dilli Altyazı",
+                    subtitle = "Show translated subtitle line above original track",
+                    checked = subPrefs.bilingualEnabled,
+                    ink = ink,
+                    subInk = subInk,
+                    onCheckedChange = { SubtitlePrefsStore.update(subPrefs.copy(bilingualEnabled = it)) }
+                )
+                Text("Default Audio Delay: ${subPrefs.audioDelayMs} ms", color = ink, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Slider(
+                    value = subPrefs.audioDelayMs.toFloat(),
+                    onValueChange = { SubtitlePrefsStore.update(subPrefs.copy(audioDelayMs = it.toLong())) },
+                    valueRange = -2000f..2000f,
+                    colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = softBg)
+                )
+                Text("Default Subtitle Delay: ${subPrefs.subtitleDelayMs} ms", color = ink, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Slider(
+                    value = subPrefs.subtitleDelayMs.toFloat(),
+                    onValueChange = { SubtitlePrefsStore.update(subPrefs.copy(subtitleDelayMs = it.toLong())) },
+                    valueRange = -5000f..5000f,
+                    colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = softBg)
+                )
+            }
+        }
+
+        // 5. Subtitle 24-Color Studio & Effects
+        item(key = "subtitle_studio") {
+            SageSectionCard("SUBTITLE 24+ COLORS & EFFECTS", cardBg, ink, subInk) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF0E1411))
+                        .padding(vertical = 14.dp, horizontal = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val shadowStyle = when (subPrefs.effect) {
+                        SubtitleVisualEffect.OUTLINE -> Shadow(Color.Black, blurRadius = 4f)
+                        SubtitleVisualEffect.DROP_SHADOW -> Shadow(Color.Black.copy(alpha = 0.95f), blurRadius = 10f)
+                        SubtitleVisualEffect.NEON_GLOW -> Shadow(accent.copy(alpha = 0.95f), blurRadius = 14f)
+                        else -> null
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (subPrefs.bilingualEnabled) {
+                            Text(
+                                "यह एक द्विभाषी उपशीर्षक पूर्वावलोकन है",
+                                style = TextStyle(color = Color(subPrefs.textColorHex), fontSize = 13.sp, fontWeight = FontWeight.Bold, shadow = shadowStyle)
                             )
+                        }
+                        Text(
+                            "DreamTV Cinema • Bilingual Preview",
+                            style = TextStyle(color = Color(subPrefs.textColorHex), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, shadow = shadowStyle)
+                        )
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KizakuSubtitleSwatches.textSwatches24.forEach { swatch ->
+                        val active = subPrefs.textColorHex == swatch.hex
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color(swatch.hex))
+                                .border(if (active) 2.5.dp else 1.dp, if (active) accent else border, CircleShape)
+                                .clickable { SubtitlePrefsStore.update(subPrefs.copy(textColorHex = swatch.hex)) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (active) Icon(Icons.Outlined.Check, swatch.name, tint = Color.Black, modifier = Modifier.size(14.dp))
                         }
                     }
                 }
-
-                // 2. Player UI Styles (Landscape & Portrait)
-                item(key = "player_style_section") {
-                    FrostedSettingsGroup(
-                        header = "PLAYER UI STYLES",
-                        blurSettings = blurSettings
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "Landscape Player Layout",
-                                color = colors.textSecondary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            KizakuLandscapePlayerStyle.entries.forEach { option ->
-                                val selected = uiStyle.landscapePlayerStyle == option
-                                NativeStyleOptionRow(
-                                    title = option.displayName,
-                                    subtitle = option.subtitle,
-                                    selected = selected,
-                                    onClick = {
-                                        AppUiStylePrefsStore.update(uiStyle.copy(landscapePlayerStyle = option))
-                                    }
-                                )
-                            }
-
-                            HorizontalDivider(color = colors.borderSubtle.copy(alpha = 0.45f))
-
-                            Text(
-                                text = "Portrait Player Layout",
-                                color = colors.textSecondary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            KizakuPortraitPlayerStyle.entries.forEach { option ->
-                                val selected = uiStyle.portraitPlayerStyle == option
-                                NativeStyleOptionRow(
-                                    title = option.displayName,
-                                    subtitle = option.subtitle,
-                                    selected = selected,
-                                    onClick = {
-                                        AppUiStylePrefsStore.update(uiStyle.copy(portraitPlayerStyle = option))
-                                    }
-                                )
-                            }
-
-                            HorizontalDivider(color = colors.borderSubtle.copy(alpha = 0.45f))
-
-                            NativeStyleSwitchRow(
-                                title = "Separate Audio & Subtitle Menus",
-                                subtitle = "Open dedicated Audio, Subtitles, Episodes & Server sheets",
-                                checked = uiStyle.separateAudioAndSubtitleMenus,
-                                onCheckedChange = { checked ->
-                                    AppUiStylePrefsStore.update(uiStyle.copy(separateAudioAndSubtitleMenus = checked))
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // 3. Download Flow & Anime4K Upscaler Defaults
-                item(key = "download_and_upscaler_section") {
-                    FrostedSettingsGroup(
-                        header = "DOWNLOAD FLOW & ANIME4K",
-                        blurSettings = blurSettings
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            KizakuDownloadSheetStyle.entries.forEach { option ->
-                                val selected = uiStyle.downloadSheetStyle == option
-                                NativeStyleOptionRow(
-                                    title = option.displayName,
-                                    subtitle = option.subtitle,
-                                    selected = selected,
-                                    onClick = {
-                                        AppUiStylePrefsStore.update(uiStyle.copy(downloadSheetStyle = option))
-                                    }
-                                )
-                            }
-
-                            HorizontalDivider(color = colors.borderSubtle.copy(alpha = 0.45f))
-
-                            NativeStyleSwitchRow(
-                                title = "Anime4K Upscaler & Ghibli Shader",
-                                subtitle = "Keep Mode A/B/C/A+A & Ghibli painterly GPU shaders ready on launch",
-                                checked = uiStyle.anime4kDefaultEnabled,
-                                onCheckedChange = { checked ->
-                                    AppUiStylePrefsStore.update(uiStyle.copy(anime4kDefaultEnabled = checked))
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // 4. Subtitle 24+ Colors & Visual Effects
-                item(key = "subtitle_studio_style_section") {
-                    FrostedSettingsGroup(
-                        header = "SUBTITLE 24+ COLORS & EFFECTS",
-                        blurSettings = blurSettings
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Live Preview Strip
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF0A0C12))
-                                    .border(1.dp, colors.borderSubtle, RoundedCornerShape(14.dp))
-                                    .padding(vertical = 15.dp, horizontal = 14.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                val textColor = Color(subPrefs.textColorHex)
-                                val bgModifier = when (subPrefs.effect) {
-                                    SubtitleVisualEffect.FROSTED_BOX -> Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(subPrefs.backgroundColorHex).copy(alpha = subPrefs.backgroundOpacity.coerceIn(0.15f, 0.9f)))
-                                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 12.dp, vertical = 5.dp)
-                                    SubtitleVisualEffect.CINEMA_PILL -> Modifier
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.85f))
-                                        .padding(horizontal = 14.dp, vertical = 5.dp)
-                                    else -> Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                }
-                                val shadowStyle = when (subPrefs.effect) {
-                                    SubtitleVisualEffect.OUTLINE -> Shadow(Color.Black, blurRadius = 4f)
-                                    SubtitleVisualEffect.DROP_SHADOW -> Shadow(Color.Black.copy(alpha = 0.95f), blurRadius = 10f)
-                                    SubtitleVisualEffect.NEON_GLOW -> Shadow(colors.accent.copy(alpha = 0.95f), blurRadius = 14f)
-                                    else -> null
-                                }
-                                Box(modifier = bgModifier) {
-                                    Text(
-                                        text = "DreamTV Anime4K • 24-Color Subtitles",
-                                        style = TextStyle(
-                                            color = textColor,
-                                            fontSize = 14.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            shadow = shadowStyle
-                                        )
-                                    )
-                                }
-                            }
-
-                            Text(
-                                text = "Text Swatches (24 Colors)",
-                                color = colors.textSecondary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                KizakuSubtitleSwatches.textSwatches24.forEach { swatch ->
-                                    val active = subPrefs.textColorHex == swatch.hex
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(swatch.hex))
-                                            .border(
-                                                width = if (active) 2.5.dp else 1.dp,
-                                                color = if (active) colors.accent else colors.borderStrong,
-                                                shape = CircleShape
-                                            )
-                                            .clickable {
-                                                SubtitlePrefsStore.update(subPrefs.copy(textColorHex = swatch.hex))
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (active) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = swatch.name,
-                                                tint = Color.Black,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            HorizontalDivider(color = colors.borderSubtle.copy(alpha = 0.45f))
-
-                            Text(
-                                text = "Subtitle Visual Effect",
-                                color = colors.textSecondary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                SubtitleVisualEffect.entries.forEach { fx ->
-                                    val selected = subPrefs.effect == fx
-                                    val pillBg = when {
-                                        selected && !colors.isLightTheme -> Color.White
-                                        selected -> colors.accent
-                                        else -> Color.White.copy(alpha = if (colors.isLightTheme) 0.55f else 0.08f)
-                                    }
-                                    val pillFg = when {
-                                        selected && !colors.isLightTheme -> Color(0xFF0E1015)
-                                        selected -> colors.onAccent
-                                        else -> colors.textPrimary
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(pillBg)
-                                            .border(
-                                                width = 1.dp,
-                                                color = if (selected) pillBg else colors.borderSubtle.copy(alpha = 0.45f),
-                                                shape = RoundedCornerShape(12.dp)
-                                            )
-                                            .clickable {
-                                                SubtitlePrefsStore.update(subPrefs.copy(effect = fx))
-                                            }
-                                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                                    ) {
-                                        Text(
-                                            text = fx.displayName,
-                                            color = pillFg,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SubtitleVisualEffect.entries.forEach { fx ->
+                        val active = subPrefs.effect == fx
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (active) accent else softBg)
+                                .clickable { SubtitlePrefsStore.update(subPrefs.copy(effect = fx)) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) { Text(fx.displayName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (active) onAccent else ink) }
                     }
                 }
             }
@@ -396,150 +310,84 @@ fun AppUiStyleFolderPage(
 }
 
 @Composable
-private fun FrostedSettingsGroup(
+private fun SageSectionCard(
     header: String,
-    blurSettings: FrostedBlurSettings,
+    cardBg: Color,
+    ink: Color,
+    subInk: Color,
     content: @Composable () -> Unit
 ) {
-    val colors = KestrelTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = header,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.1.sp,
-            color = colors.textSecondary,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-        AnisuFrostedCard(
-            blurSettings = blurSettings,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            content()
-        }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(cardBg)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(header, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = subInk, letterSpacing = 0.6.sp)
+        content()
     }
 }
 
 @Composable
-private fun NativeStyleOptionRow(
+private fun SageOptionRow(
     title: String,
     subtitle: String,
     selected: Boolean,
+    accent: Color,
+    onAccent: Color,
+    softBg: Color,
+    ink: Color,
+    subInk: Color,
+    border: Color,
     onClick: () -> Unit
 ) {
-    val colors = KestrelTheme.colors
-    val rowBg = if (selected) {
-        if (colors.isLightTheme) colors.accentDim else Color.White.copy(alpha = 0.14f)
-    } else {
-        if (colors.isLightTheme) colors.surface.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.05f)
-    }
-    val rowBorder = if (selected) {
-        if (colors.isLightTheme) colors.accent else Color.White.copy(alpha = 0.42f)
-    } else {
-        colors.borderSubtle.copy(alpha = 0.45f)
-    }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(rowBg)
-            .border(width = 1.dp, color = rowBorder, shape = RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 11.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) softBg else Color.Transparent)
+            .border(1.dp, if (selected) accent else border, RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                color = colors.textPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                color = colors.textSecondary,
-                fontSize = 11.5.sp,
-                lineHeight = 15.5.sp
-            )
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontSize = 11.5.sp, color = subInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Box(
             modifier = Modifier
-                .size(22.dp)
+                .size(26.dp)
                 .clip(CircleShape)
-                .background(
-                    when {
-                        selected && !colors.isLightTheme -> Color.White
-                        selected -> colors.accent
-                        else -> Color.Transparent
-                    }
-                )
-                .border(
-                    1.dp,
-                    when {
-                        selected && !colors.isLightTheme -> Color.White
-                        selected -> colors.accent
-                        else -> colors.borderStrong
-                    },
-                    CircleShape
-                ),
+                .background(if (selected) accent else softBg),
             contentAlignment = Alignment.Center
         ) {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Outlined.Check,
-                    contentDescription = "Seçili",
-                    tint = if (colors.isLightTheme) colors.onAccent else Color(0xFF0E1015),
-                    modifier = Modifier.size(13.dp)
-                )
-            }
+            if (selected) Icon(Icons.Outlined.Check, null, tint = onAccent, modifier = Modifier.size(16.dp))
         }
     }
 }
 
 @Composable
-private fun NativeStyleSwitchRow(
+private fun SageSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
+    ink: Color,
+    subInk: Color,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    val colors = KestrelTheme.colors
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 2.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                color = colors.textPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = subtitle,
-                color = colors.textSecondary,
-                fontSize = 11.5.sp,
-                lineHeight = 15.5.sp
-            )
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = ink)
+            Text(subtitle, fontSize = 11.5.sp, color = subInk)
         }
-        AuraToggleSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            accent = if (colors.isLightTheme) colors.accent else Color.White
-        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

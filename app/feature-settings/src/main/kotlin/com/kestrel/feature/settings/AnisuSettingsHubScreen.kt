@@ -34,7 +34,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import com.kestrel.core.designsystem.KizakuIllustrationKind
 import com.kestrel.core.designsystem.KestrelTheme
+import com.kestrel.core.diag.KestrelCrashAndLogcatManager
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -113,6 +115,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -348,7 +351,7 @@ fun AnisuSettingsHubScreen(
 
     val openSearch: () -> Unit = { searchOpen = true }
     val navigateWithHistory: (AuraSettingsRoute) -> Unit = { dest ->
-        val match = modernSearchCatalog.firstOrNull { it.target == dest }
+        val match = modernSearchCatalog.firstOrNull { it.destination == dest }
         if (match != null) {
             ModernRecentSettingsStore.record(ctx, match.key)
             recentSettingKeys = ModernRecentSettingsStore.load(ctx)
@@ -440,7 +443,7 @@ fun AnisuSettingsHubScreen(
                     ModernRecentSettingsStore.record(ctx, item.key)
                     recentSettingKeys = ModernRecentSettingsStore.load(ctx)
                     searchOpen = false
-                    page = item.target
+                    page = item.destination
                 }
             )
         } else {
@@ -448,8 +451,10 @@ fun AnisuSettingsHubScreen(
                 AtelierBackdropLayer(settings = settings)
             }
 
+        KizakuSettingsStatusBarPolarity(isLight = isLight)
         CompositionLocalProvider(
             LocalAuraDesignSettings provides settings,
+            LocalKizakuSettingsIsLight provides isLight,
             com.kestrel.core.designsystem.LocalKestrelAuraSettings provides settings
         ) {
             AnimatedContent(
@@ -461,18 +466,16 @@ fun AnisuSettingsHubScreen(
                 label = "aura_settings_page"
             ) { activePage ->
             when (activePage) {
-                // Zero-VM instant routes: ROOT opens in <30ms without touching 2,000+ providers!
-                AuraSettingsRoute.ROOT -> SettingsRootContent(
-                    settings = settings,
-                    connectedAccountSummary = connectedAccountSummary,
-                    repoCount = -1,
-                    mangaRepoCount = -1,
-                    accent = accent,
-                    onAccent = onAccent,
-                    onBack = onBack,
-                    onSearch = openSearch,
-                    onNavigate = navigateWithHistory
-                )
+                AuraSettingsRoute.ROOT -> WithSettingsVm(settingsViewModel) { vm ->
+                    val settingsState by vm.uiState.collectAsStateWithLifecycle()
+                    KizakuSettingsDashboardEntry(
+                        appearance = settingsState.appAppearance,
+                        onToggleThemeMode = vm::setAppThemeMode,
+                        onOpenSearch = openSearch,
+                        onBack = onBack,
+                        onNavigate = navigateWithHistory
+                    )
+                }
 
                 AuraSettingsRoute.CHROMA_SKY -> ChromaBackdropAtelierPage(
                     settings = settings,
@@ -550,26 +553,16 @@ fun AnisuSettingsHubScreen(
                     onBack = ::navigateUp
                 )
 
-                AuraSettingsRoute.APPEARANCE -> AppearanceMenuContent(
-                    settings = settings,
-                    accent = accent,
-                    onBack = ::navigateUp,
-                    onSearch = openSearch,
-                    onNavigate = navigateWithHistory,
-                    onResetAll = {
-                        onUpdateSettings {
-                            it.copy(
-                                colorSwatch = AnisuColorSwatch.CORAL,
-                                amoledBlack = false,
-                                backgroundAnimation = BackgroundAnimationStyle.CIRCLES,
-                                customEffectEmoji = "❄️",
-                                navBar = AnisuNavBarSettings(),
-                                frostedBlur = FrostedBlurSettings.PixelOsDefault,
-                                subtitles = AnisuSubtitleAppearance()
-                            )
-                        }
-                    }
-                )
+                AuraSettingsRoute.APPEARANCE -> WithSettingsVm(settingsViewModel) { vm ->
+                    val settingsState by vm.uiState.collectAsStateWithLifecycle()
+                    KizakuAppearanceGridEntry(
+                        appearance = settingsState.appAppearance,
+                        onToggleThemeMode = vm::setAppThemeMode,
+                        onOpenSearch = openSearch,
+                        onBack = ::navigateUp,
+                        onNavigate = navigateWithHistory
+                    )
+                }
 
                 AuraSettingsRoute.THEME -> WithSettingsVm(settingsViewModel) { vm ->
                     val settingsState by vm.uiState.collectAsStateWithLifecycle()
@@ -1185,6 +1178,19 @@ private fun SettingsRootContent(
                 }
             }
 
+            item(key = "modern_group_kizaku_studio") {
+                val studio = LocalKizakuStudioLauncher.current
+                ModernSettingsGroupCard {
+                    ModernSettingsRow(
+                        icon = Icons.Outlined.Download,
+                        iconTint = ModernSettingsPalette.Blue,
+                        title = "Debrid & DreamTV Cloud",
+                        showDivider = false,
+                        onClick = studio.openStudio
+                    )
+                }
+            }
+
             // Sources, downloads & network group
             item(key = "modern_group_sources") {
                 ModernSettingsGroupCard {
@@ -1680,7 +1686,7 @@ private fun AppearanceMenuContent(
                     ModernSettingsRow(
                         icon = Icons.Outlined.Language,
                         iconTint = ModernSettingsPalette.Blue,
-                        title = "Language",
+                        title = "Dil",
                         showDivider = false,
                         onClick = { onNavigate(AuraSettingsRoute.LANGUAGE) }
                     )
@@ -2709,8 +2715,8 @@ private fun SubtitlesSettingsContent(
                         accent = accent,
                         onValueChange = { v ->
                             val pct = v.roundToInt()
-                            SubtitlePrefsStore.update(SubtitlePrefsStore.current.copy(backgroundOpacity = pct / 100f))
-                            onUpdate { it.copy(subtitles = it.subtitles.copy(backgroundOpacityPercent = pct)) }
+                            SubtitlePrefsStore.update(SubtitlePrefsStore.current.copy(backgroundOpacity = if (pct <= 1) 0f else pct / 100f))
+                            onUpdate { it.copy(subtitles = it.subtitles.copy(backgroundOpacityPercent = if (pct <= 1) 0 else pct)) }
                         }
                     )
                     LabeledSliderRow(
@@ -2718,11 +2724,16 @@ private fun SubtitlesSettingsContent(
                         subtitle = "Alt kenardan uzaklık",
                         valueLabel = "${sub.verticalPositionPercent}%",
                         value = sub.verticalPositionPercent.toFloat(),
-                        valueRange = 5f..35f,
+                        valueRange = 0f..45f,
                         accent = accent,
                         onValueChange = { v ->
-                            val pct = v.roundToInt()
-                            SubtitlePrefsStore.update(SubtitlePrefsStore.current.copy(verticalOffsetDp = pct * 2))
+                            val pct = v.roundToInt().coerceIn(0, 45)
+                            SubtitlePrefsStore.update(
+                                SubtitlePrefsStore.current.copy(
+                                    verticalOffsetPercent = pct,
+                                    verticalOffsetDp = pct * 2
+                                )
+                            )
                             onUpdate { it.copy(subtitles = it.subtitles.copy(verticalPositionPercent = pct)) }
                         }
                     )
@@ -2891,8 +2902,19 @@ private fun HomeLayoutSettingsContent(
     var customCatalogText by remember { mutableStateOf("") }
     var customCatalogSource by remember { mutableStateOf("tmdb") }
     var customCatalogKind by remember { mutableStateOf("movie") }
+    var rowCategoryFilter by remember { mutableStateOf("all") }
     val effectiveRows = remember(settings.homeRows) {
         com.kestrel.domain.model.mergeMissingDefaultHomeRows(settings.homeRows)
+    }
+    val visibleFilteredRows = remember(effectiveRows, rowCategoryFilter) {
+        effectiveRows.mapIndexed { originalIdx, row -> originalIdx to row }.filter { (_, row) ->
+            when (rowCategoryFilter) {
+                "movie" -> row.mediaKind.equals("movie", ignoreCase = true)
+                "series" -> row.mediaKind.equals("series", ignoreCase = true)
+                "anime" -> row.mediaKind.equals("anime", ignoreCase = true)
+                else -> true
+            }
+        }
     }
     val hasNewDefaultRows = effectiveRows.size > settings.homeRows.size
 
@@ -3065,9 +3087,29 @@ private fun HomeLayoutSettingsContent(
 
         item {
             SettingsSectionLabel("KATALOG SATIRLARI SIRASI VE GÖRÜNÜRLÜĞÜ (${effectiveRows.count { it.enabled }} / ${effectiveRows.size} AÇIK)")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 10.dp)
+            ) {
+                listOf(
+                    "all" to "All",
+                    "movie" to "Filmler",
+                    "series" to "Series",
+                    "anime" to "Anime"
+                ).forEach { (key, label) ->
+                    AuraChoicePill(
+                        label = label,
+                        selected = rowCategoryFilter == key,
+                        accent = accent,
+                        onAccent = onAccent,
+                        onClick = { rowCategoryFilter = key }
+                    )
+                }
+            }
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    effectiveRows.forEachIndexed { idx, row ->
+                    visibleFilteredRows.forEachIndexed { visIdx, (idx, row) ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -3076,31 +3118,33 @@ private fun HomeLayoutSettingsContent(
                         ) {
                             IconButton(
                                 onClick = {
-                                    if (idx > 0) {
+                                    if (visIdx > 0) {
+                                        val prevOriginalIdx = visibleFilteredRows[visIdx - 1].first
                                         val list = effectiveRows.toMutableList()
                                         val item = list.removeAt(idx)
-                                        list.add(idx - 1, item)
+                                        list.add(prevOriginalIdx, item)
                                         onUpdate { it.copy(homeRows = list) }
                                         com.kestrel.domain.model.BuiltInCatalogBridge.updateRows(list)
                                     }
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Rounded.KeyboardArrowUp, "Yukarı taşı", tint = KestrelTheme.colors.textPrimary.copy(alpha = if (idx > 0) 0.8f else 0.25f))
+                                Icon(Icons.Rounded.KeyboardArrowUp, "Yukarı taşı", tint = KestrelTheme.colors.textPrimary.copy(alpha = if (visIdx > 0) 0.8f else 0.25f))
                             }
                             IconButton(
                                 onClick = {
-                                    if (idx < effectiveRows.lastIndex) {
+                                    if (visIdx < visibleFilteredRows.lastIndex) {
+                                        val nextOriginalIdx = visibleFilteredRows[visIdx + 1].first
                                         val list = effectiveRows.toMutableList()
                                         val item = list.removeAt(idx)
-                                        list.add(idx + 1, item)
+                                        list.add(nextOriginalIdx, item)
                                         onUpdate { it.copy(homeRows = list) }
                                         com.kestrel.domain.model.BuiltInCatalogBridge.updateRows(list)
                                     }
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Rounded.KeyboardArrowDown, "Aşağı taşı", tint = KestrelTheme.colors.textPrimary.copy(alpha = if (idx < effectiveRows.lastIndex) 0.8f else 0.25f))
+                                Icon(Icons.Rounded.KeyboardArrowDown, "Aşağı taşı", tint = KestrelTheme.colors.textPrimary.copy(alpha = if (visIdx < visibleFilteredRows.lastIndex) 0.8f else 0.25f))
                             }
                             Spacer(Modifier.width(6.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -3150,7 +3194,7 @@ private fun HomeLayoutSettingsContent(
                                 }
                             )
                         }
-                        if (idx < effectiveRows.lastIndex) {
+                        if (visIdx < visibleFilteredRows.lastIndex) {
                             HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
                         }
                     }
@@ -3180,106 +3224,169 @@ private fun PlaybackSettingsContent(
     onOpenServerSearch: () -> Unit,
     onOpenWatchParty: () -> Unit
 ) {
+    val palette = rememberKizakuMintSurfaceColors()
     val pb = settings.playback
     val custom = settingsState.appCustomize
     val srv = settingsState.settings
     val context = LocalContext.current
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp, start = 16.dp, end = 16.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.canvas)
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 116.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SettingsSectionLabel("OYNATICI STÜDYOSU VE ODALAR")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsNavRow(
-                        icon = Icons.Outlined.Tune,
-                        title = "Sinema Konsolu",
-                        subtitle = "Hareketler, altyazılar, SuperScale efektleri ve çözücü",
-                        accent = accent,
-                        onClick = onOpenCinemaConsole
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
-                        icon = Icons.AutoMirrored.Rounded.MenuBook,
-                        title = "Okuma Stüdyosu",
-                        subtitle = "Manga ve roman akışı, dokunma alanları, metin ve seslendirme",
-                        accent = accent,
-                        onClick = onOpenReadingStudio
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.DashboardCustomize,
-                        title = "Simge Laboratuvarı ve Oynatıcı",
-                        subtitle = "Katman düğmeleri, vektör simgeler ve arayüz ölçeği",
-                        accent = accent,
-                        onClick = onOpenPlayerCustomizer
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.SmartDisplay,
-                        title = "Oynatıcı Arayüz Stüdyosu",
-                        subtitle = "Arayüz şablonları, JSON temalar, hareket göstergeleri ve akıllı atlama",
-                        accent = accent,
-                        onClick = onOpenPlaybackHudStudio
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.Storage,
-                        title = "Sunucu Arama ve Zaman Aşımı",
-                        subtitle = if (srv.searchAllInstalled) "Tüm etkin eklentiler aranıyor" else "Asıl kaynak öncelikli",
-                        accent = accent,
-                        onClick = onOpenServerSearch
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.Group,
-                        title = "Birlikte İzle",
-                        subtitle = "Eşzamanlı oynatma ve sohbetle birlikte izle",
-                        accent = accent,
-                        onClick = onOpenWatchParty
-                    )
-                }
+            ModernSettingsTopBar(
+                title = "Oynatma ve Oynatıcı",
+                onBack = onBack,
+                isLight = palette.isLight
+            )
+        }
+
+        item {
+            KizakuIllustratedHeroBanner(
+                title = "Sinema ve Oynatıcı Motoru",
+                subtitle = "${playerCustomization.defaultPlaybackQuality.displayName} • ${settingsState.defaultPlaybackSpeed}x • Auto-fallback active",
+                kind = KizakuIllustrationKind.PLAYBACK_WAVEFORM,
+                palette = palette,
+                badgeText = if (pb.fasterStart) "FAST START" else "STANDARD"
+            )
+        }
+
+        // 2-Column Illustrated Studio Grid
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                KizakuIllustratedActionTile(
+                    title = "Sinema Konsolu",
+                    subtitle = "Hareketler, SuperScale efektleri ve çözücü",
+                    kind = KizakuIllustrationKind.PLAYER_ART,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenCinemaConsole
+                )
+                KizakuIllustratedActionTile(
+                    title = "HUD Studio",
+                    subtitle = "Player styles & swipe gauges",
+                    kind = KizakuIllustrationKind.DOCK_FORGE,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenPlaybackHudStudio
+                )
             }
         }
 
         item {
-            SettingsSectionLabel("OYNATMA BAŞLATMA")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsToggleRow("Otomatik kaynak", "Kaynak listesini atla, kalite önceliğini kullan", pb.autoSource, accent) { v ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                KizakuIllustratedActionTile(
+                    title = "Sunucu Arama",
+                    subtitle = if (srv.searchAllInstalled) "All active repos" else "Origin priority",
+                    kind = KizakuIllustrationKind.EXTENSIONS_BADGES,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenServerSearch
+                )
+                KizakuIllustratedActionTile(
+                    title = "Okuma Stüdyosu",
+                    subtitle = "Manga, Novel flow & TTS",
+                    kind = KizakuIllustrationKind.LYRICS_LINES,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenReadingStudio
+                )
+            }
+        }
+
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                KizakuIllustratedActionTile(
+                    title = "Icon Lab",
+                    subtitle = "Overlay buttons & HUD scale",
+                    kind = KizakuIllustrationKind.LAYOUT_GRID,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenPlayerCustomizer
+                )
+                KizakuIllustratedActionTile(
+                    title = "Birlikte İzle",
+                    subtitle = "Synced playback & live chat",
+                    kind = KizakuIllustrationKind.ACCOUNTS_BADGES,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenWatchParty
+                )
+            }
+        }
+
+        item { KizakuMintSectionHeader("Starting Playback", palette) }
+        item {
+            KizakuMintGroupCard(palette = palette) {
+                KizakuMintSwitchRow(
+                    title = "Otomatik kaynak",
+                    subtitle = "Kaynak listesini atla, kalite önceliğini kullan",
+                    checked = pb.autoSource,
+                    illustrationKind = KizakuIllustrationKind.CHROMA_WAVE,
+                    palette = palette,
+                    onCheckedChange = { v ->
                         onUpdate { it.copy(playback = it.playback.copy(autoSource = v)) }
                     }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Hızlı başlangıç", "En iyi kaynakları paralel çöz, en hızlısını oynat", pb.fasterStart, accent) { v ->
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow(
+                    title = "Hızlı başlangıç",
+                    subtitle = "En iyi kaynakları paralel çöz, en hızlısını oynat",
+                    checked = pb.fasterStart,
+                    palette = palette,
+                    onCheckedChange = { v ->
                         onUpdate { it.copy(playback = it.playback.copy(fasterStart = v)) }
                     }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Sunucu listesini hep göster", "Oynatmadan önce tüm bağlantıları göster", srv.alwaysShowServerList, accent) { v ->
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow(
+                    title = "Sunucu listesini hep göster",
+                    subtitle = "Oynatmadan önce tüm bağlantıları göster",
+                    checked = srv.alwaysShowServerList,
+                    palette = palette,
+                    onCheckedChange = { v ->
                         settingsViewModel.setAlwaysShowServerList(v)
                     }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Nerede oynatılacağını sor", "Dahili mi harici oynatıcı mı diye sor", srv.askWhereToPlay, accent) { v ->
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow(
+                    title = "Nerede oynatılacağını sor",
+                    subtitle = "Dahili mi harici oynatıcı mı diye sor",
+                    checked = srv.askWhereToPlay,
+                    palette = palette,
+                    onCheckedChange = { v ->
                         settingsViewModel.setAskWhereToPlay(v)
                     }
-                }
+                )
             }
         }
 
+        item { KizakuMintSectionHeader("Quality, Speed & Audio", palette) }
         item {
-            SettingsSectionLabel("KALİTE, HIZ VE SES")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Varsayılan kalite", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            KizakuMintGroupCard(palette = palette) {
+                KizakuMintCardHeaderWithArt(
+                    title = "Oynatma Tercihleri",
+                    subtitle = "Varsayılan çözünürlük, hız, yön ve ses dili",
+                    kind = KizakuIllustrationKind.EQUALIZER_BARS,
+                    palette = palette
+                )
+                KizakuMintDivider(palette)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Varsayılan kalite", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DefaultPlaybackQuality.entries.forEach { q ->
-                            AuraChoicePill(
+                            KizakuMintChoicePill(
                                 label = q.displayName,
                                 selected = playerCustomization.defaultPlaybackQuality == q,
-                                accent = accent,
-                                onAccent = onAccent,
+                                palette = palette,
                                 onClick = {
                                     settingsViewModel.setDefaultPlaybackQuality(q)
                                     onUpdate { it.copy(playback = it.playback.copy(preferredQuality = q.displayName)) }
@@ -3288,40 +3395,37 @@ private fun PlaybackSettingsContent(
                         }
                     }
 
-                    Text("Varsayılan oynatma hızı", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Varsayılan oynatma hızı", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { spd ->
-                            AuraChoicePill(
+                            KizakuMintChoicePill(
                                 label = "${spd}x",
                                 selected = settingsState.defaultPlaybackSpeed == spd,
-                                accent = accent,
-                                onAccent = onAccent,
+                                palette = palette,
                                 onClick = { settingsViewModel.setDefaultPlaybackSpeed(spd) }
                             )
                         }
                     }
 
-                    Text("Oynatıcı ekran yönü", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Oynatıcı ekran yönü", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlayerOrientationMode.entries.forEach { orient ->
-                            AuraChoicePill(
+                            KizakuMintChoicePill(
                                 label = orient.displayName,
                                 selected = settingsState.playerOrientationMode == orient,
-                                accent = accent,
-                                onAccent = onAccent,
+                                palette = palette,
                                 onClick = { settingsViewModel.setPlayerOrientationMode(orient) }
                             )
                         }
                     }
 
-                    Text("Tercih edilen ses dili", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Tercih edilen ses dili", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PreferredAudioLanguage.entries.take(8).forEach { lang ->
-                            AuraChoicePill(
+                            KizakuMintChoicePill(
                                 label = lang.displayName,
                                 selected = playerCustomization.defaultAudioLanguage == lang,
-                                accent = accent,
-                                onAccent = onAccent,
+                                palette = palette,
                                 onClick = {
                                     settingsViewModel.setDefaultAudioLanguage(lang)
                                     onUpdate { it.copy(playback = it.playback.copy(preferredLanguage = lang.displayName)) }
@@ -3333,139 +3437,212 @@ private fun PlaybackSettingsContent(
             }
         }
 
+        item { KizakuMintSectionHeader("Controls, Automation & Decoder", palette) }
         item {
-            SettingsSectionLabel("KONTROLLER, OTOMASYON VE ÇÖZÜCÜ")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsToggleRow("Ses yükseltici", "Sesi %100'ün üzerine çıkarmaya izin ver", playerCustomization.volumeBoosterEnabled, accent) { v ->
-                        settingsViewModel.setVolumeBoosterEnabled(v)
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Altyazılar varsayılan açık", "Altyazıları otomatik aç", playerCustomization.subtitlesOnByDefault, accent) { v ->
-                        settingsViewModel.setSubtitlesOnByDefault(v)
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Sonraki bölümü otomatik oynat", "Jenerikte sonraki bölümü otomatik başlat", custom.tvAutoPlayNextEpisode, accent) { v ->
-                        settingsViewModel.setTvAutoPlayNextEpisode(v)
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Girişi atla düğmesi", "Giriş sırasında hızlı atlama düğmesi göster", custom.tvSkipIntroButton, accent) { v ->
-                        settingsViewModel.setTvSkipIntroButton(v)
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Girişi otomatik atla", "Açılış jeneriğini otomatik geç", custom.tvAutoSkipIntro, accent) { v ->
-                        settingsViewModel.setTvAutoSkipIntro(v)
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Kaydırma hareketleri", "Sol yarı parlaklık, sağ yarı ses", pb.swipeControls, accent) { v ->
-                        onUpdate { it.copy(playback = it.playback.copy(swipeControls = v)) }
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Kaydırarak sar", "Sarmak için videoda yatay sürükle", pb.swipeToSeek, accent) { v ->
-                        onUpdate { it.copy(playback = it.playback.copy(swipeToSeek = v)) }
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Picture-in-Picture", "İzlemeye yüzen pencerede devam et", pb.pictureInPictureEnabled, accent) { v ->
-                        KestrelPlayerPipRuntime.isPipEnabledByUser = v
-                        onUpdate { it.copy(playback = it.playback.copy(pictureInPictureEnabled = v)) }
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Tünelli oynatma", "Donanım destekli düşük gecikmeli ses/görüntü eşitleme", custom.tvTunnelledPlayback, accent) { v ->
-                        settingsViewModel.setTvTunnelledPlayback(v)
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    val engineStore = remember(context) { InternalPlayerEngineStore.get(context) }
-                    val activeInternalEngine by engineStore.engine.collectAsStateWithLifecycle()
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Dahili oynatıcı motoru", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(
-                            activeInternalEngine.description,
-                            color = KestrelTheme.colors.textSecondary,
-                            fontSize = 12.sp
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InternalPlayerEngine.entries.forEach { eng ->
-                                AuraChoicePill(
-                                    label = eng.displayName,
-                                    selected = activeInternalEngine == eng,
-                                    accent = accent,
-                                    onAccent = onAccent,
-                                    onClick = { engineStore.setEngine(eng) }
-                                )
-                            }
+            KizakuMintGroupCard(palette = palette) {
+                KizakuMintCardHeaderWithArt(
+                    title = "Çözücü ve Hareketler",
+                    subtitle = "Choose ExoPlayer, FFmpeg+, hardware tunneling & touch controls",
+                    kind = KizakuIllustrationKind.DEVICES_WIREFRAME,
+                    palette = palette
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Ses yükseltici", "Sesi %100'ün üzerine çıkarmaya izin ver", playerCustomization.volumeBoosterEnabled, { v ->
+                    settingsViewModel.setVolumeBoosterEnabled(v)
+                }, palette)
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Altyazılar varsayılan açık", "Altyazıları otomatik aç", playerCustomization.subtitlesOnByDefault, { v ->
+                    settingsViewModel.setSubtitlesOnByDefault(v)
+                }, palette)
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Sonraki bölümü otomatik oynat", "Jenerikte sonraki bölümü otomatik başlat", custom.tvAutoPlayNextEpisode, { v ->
+                    settingsViewModel.setTvAutoPlayNextEpisode(v)
+                }, palette)
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Girişi atla düğmesi", "Giriş sırasında hızlı atlama düğmesi göster", custom.tvSkipIntroButton, { v ->
+                    settingsViewModel.setTvSkipIntroButton(v)
+                }, palette)
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Girişi otomatik atla", "Açılış jeneriğini otomatik geç", custom.tvAutoSkipIntro, { v ->
+                    settingsViewModel.setTvAutoSkipIntro(v)
+                }, palette)
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Kaydırma hareketleri", "Sol yarı parlaklık, sağ yarı ses", pb.swipeControls, { v ->
+                    onUpdate { it.copy(playback = it.playback.copy(swipeControls = v)) }
+                }, palette)
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Kaydırarak sar", "Sarmak için videoda yatay sürükle", pb.swipeToSeek, { v ->
+                    onUpdate { it.copy(playback = it.playback.copy(swipeToSeek = v)) }
+                }, palette)
+                KizakuMintDivider(palette)
+                val pinchStore = remember(context) { InternalPlayerEngineStore.get(context) }
+                val pinchZoomOn by pinchStore.pinchToZoomEnabled.collectAsStateWithLifecycle()
+                KizakuMintSwitchRow("Pinch to zoom", "Use two fingers to zoom & pan (1.0x–3.0x)", pinchZoomOn, { v ->
+                    pinchStore.setPinchToZoomEnabled(v)
+                }, palette)
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Picture-in-Picture", "İzlemeye yüzen pencerede devam et", pb.pictureInPictureEnabled, { v ->
+                    KestrelPlayerPipRuntime.isPipEnabledByUser = v
+                    onUpdate { it.copy(playback = it.playback.copy(pictureInPictureEnabled = v)) }
+                }, palette)
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Tünelli oynatma", "Hardware-assisted low-latency A/V sync", custom.tvTunnelledPlayback, { v ->
+                    settingsViewModel.setTvTunnelledPlayback(v)
+                }, palette)
+                KizakuMintDivider(palette)
+
+                val engineStore = remember(context) { InternalPlayerEngineStore.get(context) }
+                val activeInternalEngine by engineStore.engine.collectAsStateWithLifecycle()
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Dahili oynatıcı motoru", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(activeInternalEngine.description, color = palette.inkSecondary, fontSize = 12.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        InternalPlayerEngine.entries.forEach { eng ->
+                            KizakuMintChoicePill(
+                                label = eng.displayName,
+                                selected = activeInternalEngine == eng,
+                                palette = palette,
+                                onClick = { engineStore.setEngine(eng) }
+                            )
                         }
                     }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Çözücü önceliği", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TvDecoderPriority.entries.forEach { dec ->
-                                AuraChoicePill(
-                                    label = dec.displayName,
-                                    selected = custom.tvDecoderPriority == dec,
-                                    accent = accent,
-                                    onAccent = onAccent,
-                                    onClick = { settingsViewModel.setTvDecoderPriority(dec) }
-                                )
+                }
+                KizakuMintDivider(palette)
+
+                val cinemaStore = remember(context) { KestrelStudioConfigStore.get(context) }
+                val cinemaCfg by cinemaStore.cinemaConfig.collectAsStateWithLifecycle()
+                val installedPlayers = remember(context) {
+                    com.kestrel.core.preferences.KestrelExternalApps.queryInstalledVideoPlayers(context)
+                }
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Tercih edilen oynatıcı", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (cinemaCfg.handoffExternalApp) {
+                            "External player active: ${cinemaCfg.preferredExternalPlayerLabel.ifBlank { "Ask every time" }}"
+                        } else {
+                            "Plays in KizaKu's built-in player"
+                        },
+                        color = palette.inkSecondary,
+                        fontSize = 12.sp
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KizakuMintChoicePill(
+                            label = "Built-in",
+                            selected = !cinemaCfg.handoffExternalApp,
+                            palette = palette,
+                            onClick = {
+                                cinemaStore.updateCinema {
+                                    it.copy(
+                                        handoffExternalApp = false,
+                                        preferredExternalPlayerPackage = "",
+                                        preferredExternalPlayerLabel = ""
+                                    )
+                                }
                             }
+                        )
+                        KizakuMintChoicePill(
+                            label = "External (Ask)",
+                            selected = cinemaCfg.handoffExternalApp && cinemaCfg.preferredExternalPlayerPackage.isBlank(),
+                            palette = palette,
+                            onClick = {
+                                cinemaStore.updateCinema {
+                                    it.copy(
+                                        handoffExternalApp = true,
+                                        preferredExternalPlayerPackage = "",
+                                        preferredExternalPlayerLabel = ""
+                                    )
+                                }
+                            }
+                        )
+                        installedPlayers.forEach { app ->
+                            KizakuMintChoicePill(
+                                label = app.label,
+                                selected = cinemaCfg.handoffExternalApp && cinemaCfg.preferredExternalPlayerPackage == app.packageName,
+                                palette = palette,
+                                onClick = {
+                                    cinemaStore.updateCinema {
+                                        it.copy(
+                                            handoffExternalApp = true,
+                                            preferredExternalPlayerPackage = app.packageName,
+                                            preferredExternalPlayerLabel = app.label
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+                KizakuMintDivider(palette)
+
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Çözücü önceliği", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TvDecoderPriority.entries.forEach { dec ->
+                            KizakuMintChoicePill(
+                                label = dec.displayName,
+                                selected = custom.tvDecoderPriority == dec,
+                                palette = palette,
+                                onClick = { settingsViewModel.setTvDecoderPriority(dec) }
+                            )
                         }
                     }
                 }
             }
         }
 
+        item { KizakuMintSectionHeader("Downloads & Privacy", palette) }
         item {
-            SettingsSectionLabel("İNDİRMELER VE GİZLİLİK")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsToggleRow("Yalnızca Wi-Fi ile indir", "Bölüm indirirken mobil veri kullanma", pb.downloadsWifiOnly, accent) { v ->
-                        KestrelStudioConfigStore.get(context).setDownloadsWifiOnly(v)
-                        KestrelAtelierStore.updateDownloadExtras { it.copy(wifiOnly = v) }
-                        onUpdate { it.copy(playback = it.playback.copy(downloadsWifiOnly = v)) }
-                    }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Eşzamanlı indirme", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(1, 2, 3, 4, 6).forEach { cap ->
-                                AuraChoicePill(
-                                    label = "$cap",
-                                    selected = pb.concurrentDownloads == cap,
-                                    accent = accent,
-                                    onAccent = onAccent,
-                                    onClick = {
-                                        KestrelSystemDeckStore.updateTransferVault { it.copy(parallelQueueCap = cap) }
-                                        onUpdate { it.copy(playback = it.playback.copy(concurrentDownloads = cap)) }
-                                    }
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text("İndirme kalitesi", color = KestrelTheme.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Same as streaming", "1080p", "720p", "480p", "360p").forEach { dq ->
-                                AuraChoicePill(
-                                    label = dq,
-                                    selected = pb.downloadQuality.equals(dq, ignoreCase = true),
-                                    accent = accent,
-                                    onAccent = onAccent,
-                                    onClick = {
-                                        onUpdate { it.copy(playback = it.playback.copy(downloadQuality = dq)) }
-                                    }
-                                )
-                            }
+            KizakuMintGroupCard(palette = palette) {
+                KizakuMintCardHeaderWithArt(
+                    title = "Çevrimdışı ve Gizlilik",
+                    subtitle = "Wi-Fi koruması, kuyruk sınırı ve gizli mod",
+                    kind = KizakuIllustrationKind.DOWNLOADS_STACK,
+                    palette = palette
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Yalnızca Wi-Fi ile indir", "Never consume mobile data for downloads", pb.downloadsWifiOnly, { v ->
+                    KestrelStudioConfigStore.get(context).setDownloadsWifiOnly(v)
+                    KestrelAtelierStore.updateDownloadExtras { it.copy(wifiOnly = v) }
+                    onUpdate { it.copy(playback = it.playback.copy(downloadsWifiOnly = v)) }
+                }, palette)
+                KizakuMintDivider(palette)
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Eşzamanlı indirme", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 2, 3, 4, 6).forEach { cap ->
+                            KizakuMintChoicePill(
+                                label = "$cap",
+                                selected = pb.concurrentDownloads == cap,
+                                palette = palette,
+                                onClick = {
+                                    KestrelSystemDeckStore.updateTransferVault { it.copy(parallelQueueCap = cap) }
+                                    onUpdate { it.copy(playback = it.playback.copy(concurrentDownloads = cap)) }
+                                }
+                            )
                         }
                     }
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow("Gizli mod", "İzleme geçmişini kaydetme ve eşitleme", pb.incognitoMode, accent) { v ->
-                        onUpdate { it.copy(playback = it.playback.copy(incognitoMode = v)) }
+                    Spacer(Modifier.height(4.dp))
+                    Text("İndirme kalitesi", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Same as streaming", "1080p", "720p", "480p", "360p").forEach { dq ->
+                            KizakuMintChoicePill(
+                                label = dq,
+                                selected = pb.downloadQuality.equals(dq, ignoreCase = true),
+                                palette = palette,
+                                onClick = {
+                                    onUpdate { it.copy(playback = it.playback.copy(downloadQuality = dq)) }
+                                }
+                            )
+                        }
                     }
                 }
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow("Gizli mod", "İzleme geçmişini kaydetme ve eşitleme", pb.incognitoMode, { v ->
+                    onUpdate { it.copy(playback = it.playback.copy(incognitoMode = v)) }
+                }, palette)
             }
         }
     }
-
-    AnisuFrostedTopBar(title = "Oynatma ve Oynatıcı", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -3477,104 +3654,124 @@ private fun ServerSearchSettingsContent(
     onBack: () -> Unit,
     settingsViewModel: SettingsViewModel
 ) {
+    val palette = rememberKizakuMintSurfaceColors()
     val srv = settingsState.settings
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp, start = 16.dp, end = 16.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.canvas)
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SettingsSectionLabel("ÇOKLU SUNUCU ARAMA")
-            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsToggleRow(
-                        title = "Tüm kurulu eklentilerde ara",
-                        subtitle = if (srv.searchAllInstalled) {
-                            "Querying every active provider across all ecosystems"
-                        } else {
-                            "Off — only searching the current provider unless families below are enabled"
-                        },
-                        checked = srv.searchAllInstalled,
-                        accent = accent,
-                        onCheckedChange = settingsViewModel::setSearchAllInstalled
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow(
-                        title = "Tüm CloudStream kaynaklarında ara",
-                        subtitle = "Etkin tüm CloudStream kaynaklarını dahil et",
-                        checked = srv.searchAllInstalled || srv.searchEveryCloudStream,
-                        accent = accent,
-                        onCheckedChange = { if (!srv.searchAllInstalled) settingsViewModel.setSearchEvery(RepoType.CLOUDSTREAM, it) }
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow(
-                        title = "Tüm Nuvio kaynaklarında ara",
-                        subtitle = "Etkin tüm Nuvio kaynaklarını dahil et",
-                        checked = srv.searchAllInstalled || srv.searchEveryNuvio,
-                        accent = accent,
-                        onCheckedChange = { if (!srv.searchAllInstalled) settingsViewModel.setSearchEvery(RepoType.NUVIO, it) }
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow(
-                        title = "Tüm Stremio eklentilerinde ara",
-                        subtitle = "Etkin tüm Stremio eklentilerini dahil et",
-                        checked = srv.searchAllInstalled || srv.searchEveryStremio,
-                        accent = accent,
-                        onCheckedChange = { if (!srv.searchAllInstalled) settingsViewModel.setSearchEvery(RepoType.STREMIO, it) }
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow(
-                        title = "Tüm Vega / Zangetsu / SkyStream / Hikari kaynaklarında ara",
-                        subtitle = "Aramaya diğer JS betik sistemlerini dahil et",
-                        checked = srv.searchAllInstalled || srv.searchEveryVega || srv.searchEveryZangetsu || srv.searchEverySkyStream || srv.searchEveryHikari,
-                        accent = accent,
-                        onCheckedChange = { enabled ->
-                            if (!srv.searchAllInstalled) {
-                                settingsViewModel.setSearchEvery(RepoType.VEGA, enabled)
-                                settingsViewModel.setSearchEvery(RepoType.ZANGETSU, enabled)
-                                settingsViewModel.setSearchEvery(RepoType.SKYSTREAM, enabled)
-                                settingsViewModel.setSearchEvery(RepoType.HIKARI, enabled)
-                            }
+            ModernSettingsTopBar(
+                title = "Sunucu Arama",
+                onBack = onBack,
+                isLight = palette.isLight
+            )
+        }
+        item {
+            KizakuIllustratedHeroBanner(
+                title = "Çoklu Sunucu Arama",
+                subtitle = if (srv.searchAllInstalled) {
+                    "Searching every enabled extension across all ecosystems"
+                } else {
+                    "Prioritizing origin provider & selected families"
+                },
+                kind = KizakuIllustrationKind.NET_SHIELD,
+                palette = palette,
+                badgeText = "${srv.globalSearchTimeoutSec}s LIMIT"
+            )
+        }
+        item { KizakuMintSectionHeader("Provider Families", palette) }
+        item {
+            KizakuMintGroupCard(palette = palette) {
+                KizakuMintSwitchRow(
+                    title = "Tüm kurulu eklentilerde ara",
+                    subtitle = if (srv.searchAllInstalled) {
+                        "Querying every active provider across all ecosystems"
+                    } else {
+                        "Off — only searching the current provider unless families below are enabled"
+                    },
+                    checked = srv.searchAllInstalled,
+                    illustrationKind = KizakuIllustrationKind.EXTENSIONS_BADGES,
+                    palette = palette,
+                    onCheckedChange = settingsViewModel::setSearchAllInstalled
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow(
+                    title = "Tüm CloudStream kaynaklarında ara",
+                    subtitle = "Etkin tüm CloudStream kaynaklarını dahil et",
+                    checked = srv.searchAllInstalled || srv.searchEveryCloudStream,
+                    palette = palette,
+                    onCheckedChange = { if (!srv.searchAllInstalled) settingsViewModel.setSearchEvery(RepoType.CLOUDSTREAM, it) }
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow(
+                    title = "Tüm Nuvio kaynaklarında ara",
+                    subtitle = "Etkin tüm Nuvio kaynaklarını dahil et",
+                    checked = srv.searchAllInstalled || srv.searchEveryNuvio,
+                    palette = palette,
+                    onCheckedChange = { if (!srv.searchAllInstalled) settingsViewModel.setSearchEvery(RepoType.NUVIO, it) }
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow(
+                    title = "Tüm Stremio eklentilerinde ara",
+                    subtitle = "Etkin tüm Stremio eklentilerini dahil et",
+                    checked = srv.searchAllInstalled || srv.searchEveryStremio,
+                    palette = palette,
+                    onCheckedChange = { if (!srv.searchAllInstalled) settingsViewModel.setSearchEvery(RepoType.STREMIO, it) }
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow(
+                    title = "Tüm Vega / Zangetsu / SkyStream / Hikari kaynaklarında ara",
+                    subtitle = "Aramaya diğer JS betik sistemlerini dahil et",
+                    checked = srv.searchAllInstalled || srv.searchEveryVega || srv.searchEveryZangetsu || srv.searchEverySkyStream || srv.searchEveryHikari,
+                    palette = palette,
+                    onCheckedChange = { enabled ->
+                        if (!srv.searchAllInstalled) {
+                            settingsViewModel.setSearchEvery(RepoType.VEGA, enabled)
+                            settingsViewModel.setSearchEvery(RepoType.ZANGETSU, enabled)
+                            settingsViewModel.setSearchEvery(RepoType.SKYSTREAM, enabled)
+                            settingsViewModel.setSearchEvery(RepoType.HIKARI, enabled)
                         }
+                    }
+                )
+                KizakuMintDivider(palette)
+                KizakuMintSwitchRow(
+                    title = "Tüm kaynaklar için aynı zaman aşımı",
+                    subtitle = "Tüm eklentilere tek süre sınırı uygula",
+                    checked = srv.sameSearchTimeForAll,
+                    palette = palette,
+                    onCheckedChange = settingsViewModel::setSameSearchTimeForAll
+                )
+                KizakuMintDivider(palette)
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    KizakuMintSliderRow(
+                        title = "Genel arama zaman aşımı",
+                        subtitle = "Yayın ararken kaynak başına bekleme sınırı",
+                        valueLabel = "${srv.globalSearchTimeoutSec}s",
+                        value = srv.globalSearchTimeoutSec.toFloat(),
+                        valueRange = 5f..45f,
+                        palette = palette,
+                        onValueChange = { v -> settingsViewModel.setGlobalSearchTimeoutSec(v.roundToInt()) }
                     )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    SettingsToggleRow(
-                        title = "Tüm kaynaklar için aynı zaman aşımı",
-                        subtitle = "Tüm eklentilere tek süre sınırı uygula",
-                        checked = srv.sameSearchTimeForAll,
-                        accent = accent,
-                        onCheckedChange = settingsViewModel::setSameSearchTimeForAll
-                    )
-                    HorizontalDivider(color = KestrelTheme.colors.borderSubtle)
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LabeledSliderRow(
-                            title = "Genel arama zaman aşımı",
-                            subtitle = "Yayın ararken kaynak başına bekleme sınırı",
-                            valueLabel = "${srv.globalSearchTimeoutSec}s",
-                            value = srv.globalSearchTimeoutSec.toFloat(),
-                            valueRange = 5f..45f,
-                            accent = accent,
-                            onValueChange = { v -> settingsViewModel.setGlobalSearchTimeoutSec(v.roundToInt()) }
-                        )
-                        Text("Başlatma modu", color = KestrelTheme.colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PlaybackStartMode.entries.forEach { mode ->
-                                AuraChoicePill(
-                                    label = mode.displayName,
-                                    selected = srv.playbackStartMode == mode,
-                                    accent = accent,
-                                    onAccent = onAccent,
-                                    onClick = { settingsViewModel.setPlaybackStartMode(mode) }
-                                )
-                            }
+                    Text("Başlatma modu", color = palette.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlaybackStartMode.entries.forEach { mode ->
+                            KizakuMintChoicePill(
+                                label = mode.displayName,
+                                selected = srv.playbackStartMode == mode,
+                                palette = palette,
+                                onClick = { settingsViewModel.setPlaybackStartMode(mode) }
+                            )
                         }
                     }
                 }
             }
         }
     }
-
-    AnisuFrostedTopBar(title = "Sunucu Arama", onBack = onBack, blurSettings = settings.frostedBlur)
 }
 
 /**
@@ -3870,21 +4067,177 @@ private fun SystemDiagnosticsContent(
     onBack: () -> Unit,
     onUpdate: ((AnisuUiRedesignSettings) -> AnisuUiRedesignSettings) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val sys = settings.systemAndBackup
+    var logPreview by remember { mutableStateOf("Loading logs & crash report...") }
+    var hasCrash by remember { mutableStateOf(false) }
+    var isExporting by remember { mutableStateOf(false) }
+    var refreshNonce by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(refreshNonce) {
+        KestrelCrashAndLogcatManager.markCrashSeen(context)
+        val (crashExists, preview) = withContext(Dispatchers.IO) {
+            KestrelCrashAndLogcatManager.readLatestCrash(context).isNotBlank() to
+                KestrelCrashAndLogcatManager.readPreviewText(context)
+        }
+        hasCrash = crashExists
+        logPreview = preview
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp, start = 16.dp, end = 16.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            SettingsSectionLabel("TANILAMA")
+            SettingsSectionLabel("TANILAMA VE GÜNLÜKLER")
             AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
-                SettingsToggleRow(
-                    title = "Yerel günlük tut",
-                    subtitle = "Yayın hatalarını incelemek için günlükleri cihaza kaydet",
-                    checked = sys.keepLocalLogs,
-                    accent = accent,
-                    onCheckedChange = { v -> onUpdate { it.copy(systemAndBackup = it.systemAndBackup.copy(keepLocalLogs = v)) } }
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SettingsToggleRow(
+                        title = "Yerel günlük tut",
+                        subtitle = "Bu cihazdaki çökme, eklenti ve oynatıcı hatalarını kaydet",
+                        checked = sys.keepLocalLogs,
+                        accent = accent,
+                        onCheckedChange = { v ->
+                            KestrelCrashAndLogcatManager.setKeepLocalLogs(context, v)
+                            onUpdate { it.copy(systemAndBackup = it.systemAndBackup.copy(keepLocalLogs = v)) }
+                        },
+                        innerPadding = false
+                    )
+                    if (hasCrash) {
+                        Text(
+                            text = "Önceki oturumdan bir çökme raporu var — aşağıdan paylaş veya kaydet.",
+                            color = Color(0xFFFFB74D),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(accent)
+                                .clickable(enabled = !isExporting) {
+                                    isExporting = true
+                                    scope.launch {
+                                        runCatching {
+                                            val file = withContext(Dispatchers.IO) {
+                                                KestrelCrashAndLogcatManager.exportFullLogcatBundle(context)
+                                            }
+                                            KestrelCrashAndLogcatManager.shareLogFile(context, file)
+                                        }.onFailure { err ->
+                                            Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_SHORT).show()
+                                        }
+                                        isExporting = false
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (isExporting) "Exporting..." else "Share Logcat File",
+                                color = Color.Black,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(KestrelTheme.colors.surfaceLow)
+                                .border(1.dp, KestrelTheme.colors.borderSubtle, RoundedCornerShape(14.dp))
+                                .clickable(enabled = !isExporting) {
+                                    isExporting = true
+                                    scope.launch {
+                                        runCatching {
+                                            val savedPath = withContext(Dispatchers.IO) {
+                                                val file = KestrelCrashAndLogcatManager.exportFullLogcatBundle(context)
+                                                KestrelCrashAndLogcatManager.saveLogToDownloads(context, file)
+                                            }
+                                            Toast.makeText(context, "Saved to $savedPath", Toast.LENGTH_LONG).show()
+                                        }.onFailure { err ->
+                                            Toast.makeText(context, "Save failed: ${err.message}", Toast.LENGTH_SHORT).show()
+                                        }
+                                        isExporting = false
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "İndirilenlere Kaydet",
+                                color = KestrelTheme.colors.textPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.5.sp
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(KestrelTheme.colors.surfaceLow)
+                                .clickable {
+                                    val ok = KestrelCrashAndLogcatManager.copyLatestCrashToClipboard(context)
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) "Crash/log text copied" else "No logs to copy",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Günlüğü Kopyala", color = KestrelTheme.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(KestrelTheme.colors.surfaceLow)
+                                .clickable { refreshNonce++ },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Yenile", color = KestrelTheme.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFF43F5E).copy(alpha = 0.14f))
+                                .clickable {
+                                    KestrelCrashAndLogcatManager.clearAllLogs(context)
+                                    refreshNonce++
+                                    Toast.makeText(context, "Cleared local logs", Toast.LENGTH_SHORT).show()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Temizle", color = Color(0xFFF43F5E), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            SettingsSectionLabel("LIVE LOGCAT & CRASH PREVIEW")
+            AnisuFrostedCard(blurSettings = settings.frostedBlur, modifier = Modifier.fillMaxWidth()) {
+                val hScroll = rememberScrollState()
+                Text(
+                    text = logPreview,
+                    color = KestrelTheme.colors.textPrimary.copy(alpha = 0.88f),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(hScroll)
+                        .padding(14.dp)
                 )
             }
         }
@@ -4599,3 +4952,4 @@ private fun AddonMetaChip(label: String) {
         )
     }
 }
+

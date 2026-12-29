@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -118,6 +119,7 @@ fun SearchScreen(
     tvSearchStyle: TvSearchStyle = TvSearchStyle.MODERN,
     onOpenExtensions: () -> Unit,
     onOpenMedia: (MediaSummary) -> Unit,
+    onPlayDirect: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel()
 ) {
@@ -127,6 +129,7 @@ fun SearchScreen(
     val navClearance = kestrelNavClearance()
     val keyboardController = LocalSoftwareKeyboardController.current
     var showProviderFilterSheet by remember { mutableStateOf(false) }
+    var showTelegramSearch by remember { mutableStateOf(false) }
 
     LaunchedEffect(singleProviderMode, initialProviderId) {
         viewModel.configureScope(singleProviderMode, initialProviderId)
@@ -155,6 +158,7 @@ fun SearchScreen(
             onSelectSingleProvider = viewModel::selectSingleProvider,
             onOpenExtensions = onOpenExtensions,
             onOpenMedia = onOpenMedia,
+            onPlayDirect = onPlayDirect,
             modifier = modifier
         )
         return
@@ -292,6 +296,27 @@ fun SearchScreen(
                             unfocusedIndicatorColor = Color.Transparent,
                             cursorColor = colors.accent
                         )
+                    )
+                }
+
+                // Telegram Bot Movie Search Orb
+                Box(
+                    modifier = Modifier
+                        .size(50.dp)
+                        .clip(CircleShape)
+                        .kestrelSettingsGlass(
+                            tokens = liquid,
+                            cornerRadius = 25.dp,
+                            elevated = showTelegramSearch
+                        )
+                        .clickable { showTelegramSearch = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Send,
+                        contentDescription = "Telegram Bot Movie Search",
+                        tint = colors.accent,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
@@ -888,6 +913,16 @@ fun SearchScreen(
         }
     }
 
+    if (showTelegramSearch) {
+        TelegramBotSearchDialog(
+            initialQuery = state.query,
+            okHttpClient = viewModel.okHttpClient,
+            playbackSessionManager = viewModel.playbackSessionManager,
+            onPlayReady = onPlayDirect,
+            onDismiss = { showTelegramSearch = false }
+        )
+    }
+
     if (showProviderFilterSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -1060,41 +1095,31 @@ private fun GenreDiscoveryCard(
     val tint = Color(genre.tintHex)
     Box(
         modifier = modifier
-            .height(106.dp)
+            .height(104.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        tint.copy(alpha = 0.85f),
-                        tint.copy(alpha = 0.45f)
+                        tint.copy(alpha = 0.92f),
+                        tint.copy(alpha = 0.58f)
                     )
                 )
             )
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
     ) {
-        Text(
-            text = genre.name,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 14.dp, top = 12.dp)
-        )
-
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = 8.dp, y = 10.dp)
-                .width(74.dp)
-                .aspectRatio(0.78f)
+                .width(68.dp)
+                .aspectRatio(0.76f)
                 .rotate(9f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.Black.copy(alpha = 0.35f))
+                .background(Color.Black.copy(alpha = 0.32f))
                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
         ) {
-            val req = rememberKestrelImageRequest(artworkUrl, emptyMap(), 148, 190)
+            val req = rememberKestrelImageRequest(artworkUrl, emptyMap(), 136, 178)
             if (req != null) {
                 AsyncImage(
                     model = req,
@@ -1104,5 +1129,19 @@ private fun GenreDiscoveryCard(
                 )
             }
         }
+
+        Text(
+            text = genre.name,
+            fontSize = 15.5.sp,
+            lineHeight = 19.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(start = 14.dp, top = 12.dp, end = 66.dp)
+        )
     }
 }

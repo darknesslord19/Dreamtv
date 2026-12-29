@@ -501,7 +501,7 @@ private fun AiApiConfigurationScreen(
                         OutlinedTextField(
                             value = apiKey,
                             onValueChange = { apiKey = it },
-                            label = { Text("${selectedProvider.displayName} API Key") },
+                            label = { Text("${selectedProvider.displayName} API Anahtarı") },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             modifier = Modifier.fillMaxWidth(),

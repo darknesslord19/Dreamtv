@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.pluginhost.aniyomi
 
+import com.kestrel.core.diag.KestrelCrashAndLogcatManager
+import com.kestrel.core.network.KestrelHeaderSanitizer
 import com.kestrel.domain.model.CatalogRow
 import com.kestrel.domain.model.Episode
 import com.kestrel.domain.model.MediaDetails
@@ -125,8 +127,16 @@ class AniyomiAnimeSourceAdapter(
                 this.url = url
                 this.title = ""
             }
-            val details = runCatching { source.getAnimeDetails(seed) }.getOrElse { seed }
-            val episodes = runCatching { source.getEpisodeList(details) }.getOrDefault(emptyList())
+            val details = runCatching { source.getAnimeDetails(seed) }
+                .onFailure { err ->
+                    KestrelCrashAndLogcatManager.logDiagnostic("AniyomiAdapter", name, "getAnimeDetails", "FALLBACK_SEED", err.message.orEmpty(), err)
+                }
+                .getOrElse { seed }
+            val episodes = runCatching { source.getEpisodeList(details) }
+                .onFailure { err ->
+                    KestrelCrashAndLogcatManager.logDiagnostic("AniyomiAdapter", name, "getEpisodeList", "FAILED", err.message.orEmpty(), err)
+                }
+                .getOrDefault(emptyList())
             val mappedEpisodes = episodes.mapIndexed { idx, ep ->
                 val epNum = if (ep.episode_number >= 0f) ep.episode_number.toInt() else (idx + 1)
                 Episode(
@@ -172,16 +182,22 @@ class AniyomiAnimeSourceAdapter(
             val streams = videos.mapIndexedNotNull { idx, video ->
                 val rawUrl = (video.videoUrl?.takeIf { it.isNotBlank() }
                     ?: video.url.takeIf { it.isNotBlank() }
-                    ?: if (http != null) runCatching { http.getVideoUrl(video) }.getOrNull() else null)
+                    ?: if (http != null) runCatching { http.getVideoUrl(video) }
+                        .onFailure { err ->
+                            KestrelCrashAndLogcatManager.logDiagnostic("AniyomiAdapter", name, "getVideoUrl", "FAILED", err.message.orEmpty(), err)
+                        }
+                        .getOrNull() else null)
                     ?.takeIf { it.isNotBlank() }
                     ?: return@mapIndexedNotNull null
 
-                val hdrs = buildMap {
-                    putAll(defaultHeaders)
-                    video.headers?.let { h ->
-                        for (i in 0 until h.size) put(h.name(i), h.value(i))
+                val hdrs = KestrelHeaderSanitizer.sanitizeMap(
+                    buildMap {
+                        putAll(defaultHeaders)
+                        video.headers?.let { h ->
+                            for (i in 0 until h.size) put(h.name(i), h.value(i))
+                        }
                     }
-                }
+                )
                 val subs = video.subtitleTracks.map { tr ->
                     val sub = SubtitleTrack(
                         url = tr.url,
@@ -202,10 +218,17 @@ class AniyomiAnimeSourceAdapter(
                     qualityScore = parseQualityScore(video.quality),
                     format = inferFormat(rawUrl),
                     headers = hdrs,
-                    referer = hdrs["Referer"],
+                    referer = hdrs.entries.firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value,
                     subtitles = subs
                 )
             }
+            KestrelCrashAndLogcatManager.logDiagnostic(
+                component = "AniyomiAdapter",
+                provider = name,
+                operation = "getVideoList",
+                status = if (streams.isNotEmpty()) "OK" else "NO_SERVERS",
+                details = "raw=${videos.size} emitted=${streams.size} subs=${allSubtitles.size}"
+            )
             ResolvedLinks(
                 streams = streams,
                 subtitles = allSubtitles.values.toList()
@@ -244,11 +267,17 @@ class AniyomiAnimeSourceAdapter(
         else -> null
     }
 
-    private fun inferFormat(url: String): StreamFormat = when {
-        ".m3u8" in url.lowercase() -> StreamFormat.HLS
-        ".mpd" in url.lowercase() -> StreamFormat.DASH
-        ".mp4" in url.lowercase() || ".mkv" in url.lowercase() -> StreamFormat.MP4
-        else -> StreamFormat.OTHER
+    private fun inferFormat(url: String): StreamFormat {
+        val lower = url.lowercase()
+        val pathOnly = lower.substringBefore('?').substringBefore('#')
+        val queryOnly = lower.substringAfter('?', "").substringBefore('#')
+        return when {
+            pathOnly.endsWith(".m3u8") || pathOnly.endsWith(".m3u") || "/hls/" in pathOnly ||
+                "format=hls" in queryOnly || "type=hls" in queryOnly || "mpegurl" in queryOnly -> StreamFormat.HLS
+            pathOnly.endsWith(".mpd") || "/dash/" in pathOnly || "format=dash" in queryOnly -> StreamFormat.DASH
+            pathOnly.endsWith(".mp4") || pathOnly.endsWith(".m4v") -> StreamFormat.MP4
+            else -> StreamFormat.OTHER
+        }
     }
 
     private fun parseQualityScore(quality: String): Int {

@@ -27,8 +27,9 @@ work = "2.10.0"
 # CloudStream, Nuvio & Aniyomi/Tachiyomi plugin-host compatibility pins
 cloudstreamLibrary = "1.0.1"
 jackson = "2.13.1"
-jsoup = "1.18.3"
-nicehttp = "0.4.11"
+jsoup = "1.22.1"
+nicehttp = "0.4.18"
+newpipeextractor = "v0.26.3"
 rhino = "1.8.1"
 quickjsKt = "1.0.18"
 kotatsuParsers = "59c033ecfd"
@@ -118,6 +119,7 @@ nanohttpd = { group = "org.nanohttpd", name = "nanohttpd", version.ref = "nanoht
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 nicehttp = { group = "com.github.Blatzar", name = "NiceHttp", version.ref = "nicehttp" }
+newpipeextractor = { group = "com.github.teamnewpipe", name = "NewPipeExtractor", version.ref = "newpipeextractor" }
 rhino = { group = "org.mozilla", name = "rhino", version.ref = "rhino" }
 quickjs-kt = { group = "io.github.dokar3", name = "quickjs-kt", version.ref = "quickjsKt" }
 kotatsu-parsers = { group = "com.github.KotatsuApp", name = "kotatsu-parsers", version.ref = "kotatsuParsers" }

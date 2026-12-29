@@ -2,7 +2,13 @@
 package com.kestrel.pluginhost.skystream
 
 import android.util.Base64
+import com.kestrel.core.network.DisguisedHlsMediaInterceptor
+import com.kestrel.core.network.KestrelGlobalInterceptors
+import com.kestrel.core.network.KestrelHeaderSanitizer
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -24,6 +30,12 @@ import javax.inject.Singleton
  * Lightweight localhost HTTP proxy for SkyStream `magic_m3u8:`, `MAGIC_PROXY_v1`,
  * `MAGIC_PROXY:`, and `MAGIC_PROXY_v2` URLs so ExoPlayer can play inline manifests
  * and header-authenticated streams without custom DataSource plumbing.
+ *
+ * Hardened with:
+ * - [KestrelHeaderSanitizer] stripping illegal chars and hop-by-hop headers.
+ * - [KestrelGlobalInterceptors.acceptEncodingSanitizer] and [DisguisedHlsMediaInterceptor]
+ *   with zero duplicate stacking.
+ * - HTTP status reason phrase sanitization (prevents CR/LF breaking localhost response framing).
  */
 @Singleton
 class SkyLocalProxyService @Inject constructor(
@@ -51,16 +63,48 @@ class SkyLocalProxyService @Inject constructor(
     private val proxyStore = ConcurrentHashMap<String, ProxyTarget>()
     private val proxyOrder = ConcurrentLinkedQueue<String>()
 
+    private val hopByHopHeaders = setOf(
+        "host",
+        "connection",
+        "keep-alive",
+        "content-length",
+        "transfer-encoding",
+        "te",
+        "trailers",
+        "upgrade",
+        "proxy-authorization",
+        "proxy-authenticate",
+        "accept-encoding"
+    )
+
     private val proxyClient: OkHttpClient by lazy {
-        okHttpClient.newBuilder()
+        val builder = okHttpClient.newBuilder()
+            .protocols(listOf(Protocol.HTTP_1_1))
+            .dispatcher(
+                Dispatcher().apply {
+                    maxRequests = 32
+                    maxRequestsPerHost = 10
+                }
+            )
+            .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
+            .retryOnConnectionFailure(true)
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(35, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
-            .build()
+        builder.interceptors().removeAll {
+            it === KestrelGlobalInterceptors.acceptEncodingSanitizer ||
+                it === KestrelGlobalInterceptors.cloudflareBypass ||
+                it === DisguisedHlsMediaInterceptor
+        }
+        builder.addInterceptor(KestrelGlobalInterceptors.acceptEncodingSanitizer)
+        builder.addInterceptor(DisguisedHlsMediaInterceptor)
+        builder.addInterceptor(KestrelGlobalInterceptors.cloudflareBypass)
+        builder.build()
     }
 
     fun resolveMagicUrl(rawUrl: String, defaultHeaders: Map<String, String> = emptyMap()): String {
         val url = rawUrl.trim()
+        val safeDefaults = KestrelHeaderSanitizer.sanitizeMap(defaultHeaders)
         return when {
             url.startsWith("magic_m3u8:") -> {
                 val b64 = url.removePrefix("magic_m3u8:")
@@ -69,7 +113,7 @@ class SkyLocalProxyService @Inject constructor(
                 }.getOrNull() ?: return url
                 val basePort = ensureStarted()
                 if (basePort <= 0) return url
-                val rewritten = rewriteM3u8Content(decoded, defaultHeaders)
+                val rewritten = rewriteM3u8Content(decoded, safeDefaults)
                 val id = UUID.randomUUID().toString().replace("-", "")
                 putBounded(m3u8Store, m3u8Order, id, rewritten)
                 "http://127.0.0.1:$basePort/m3u8/$id.m3u8"
@@ -84,7 +128,7 @@ class SkyLocalProxyService @Inject constructor(
                 val realUrl = runCatching {
                     String(decodeBase64(b64), Charsets.UTF_8).trim()
                 }.getOrNull()?.takeIf { it.startsWith("http", ignoreCase = true) } ?: return url
-                registerProxyTarget(realUrl, defaultHeaders)
+                registerProxyTarget(realUrl, safeDefaults)
             }
 
             url.startsWith("MAGIC_PROXY_v2") -> {
@@ -94,7 +138,7 @@ class SkyLocalProxyService @Inject constructor(
                 }.getOrNull() ?: return url
                 val realUrl = cfg.optString("url").trim()
                 if (!realUrl.startsWith("http", ignoreCase = true)) return url
-                val mergedHeaders = LinkedHashMap<String, String>(defaultHeaders)
+                val mergedHeaders = LinkedHashMap<String, String>(safeDefaults)
                 val hdrObj = cfg.optJSONObject("headers")
                 if (hdrObj != null) {
                     val keys = hdrObj.keys()
@@ -104,7 +148,7 @@ class SkyLocalProxyService @Inject constructor(
                         if (k.isNotBlank() && v.isNotBlank()) mergedHeaders[k] = v
                     }
                 }
-                registerProxyTarget(realUrl, mergedHeaders)
+                registerProxyTarget(realUrl, KestrelHeaderSanitizer.sanitizeMap(mergedHeaders))
             }
 
             else -> url
@@ -115,7 +159,9 @@ class SkyLocalProxyService @Inject constructor(
         val basePort = ensureStarted()
         if (basePort <= 0) return realUrl
         val id = UUID.randomUUID().toString().replace("-", "")
-        putBounded(proxyStore, proxyOrder, id, ProxyTarget(realUrl, headers))
+        val cleanHeaders = KestrelHeaderSanitizer.sanitizeMap(headers)
+            .filterKeys { it.lowercase() !in hopByHopHeaders }
+        putBounded(proxyStore, proxyOrder, id, ProxyTarget(realUrl, cleanHeaders))
         return "http://127.0.0.1:$basePort/proxy/$id"
     }
 
@@ -208,20 +254,38 @@ class SkyLocalProxyService @Inject constructor(
                             writeError(out, 404, "Not Found")
                             return
                         }
+                        val (ua, preparedHeaders) = KestrelHeaderSanitizer.preparePlaybackHeaders(
+                            url = target.url,
+                            rawHeaders = target.headers,
+                            referer = target.headers.entries.firstOrNull { it.key.equals("referer", true) }?.value
+                        )
                         val reqBuilder = Request.Builder().url(target.url)
                         if (method == "HEAD") reqBuilder.head() else reqBuilder.get()
-                        target.headers.forEach { (k, v) ->
-                            runCatching { reqBuilder.header(k, v) }
+                        preparedHeaders.forEach { (k, v) ->
+                            if (k.lowercase() !in hopByHopHeaders) {
+                                runCatching { reqBuilder.header(k, KestrelHeaderSanitizer.sanitizeValue(v)) }
+                            }
+                        }
+                        if (preparedHeaders.keys.none { it.equals("user-agent", true) } && ua.isNotBlank()) {
+                            runCatching { reqBuilder.header("User-Agent", ua) }
                         }
                         reqHeaders.entries.firstOrNull { it.key.equals("range", ignoreCase = true) }?.let {
-                            reqBuilder.header("Range", it.value)
+                            val cleanRange = KestrelHeaderSanitizer.sanitizeValue(it.value)
+                            if (cleanRange.isNotBlank()) reqBuilder.header("Range", cleanRange)
                         }
                         proxyClient.newCall(reqBuilder.build()).execute().use { resp ->
-                            val statusMsg = resp.message.ifBlank { "OK" }
-                            val contentType = resp.header("Content-Type") ?: "application/octet-stream"
+                            val statusMsg = resp.message
+                                .replace('\r', ' ')
+                                .replace('\n', ' ')
+                                .trim()
+                                .ifBlank { "OK" }
+                            val contentType = (resp.header("Content-Type") ?: "application/octet-stream")
+                                .replace('\r', ' ').replace('\n', ' ').trim()
                             val contentLength = resp.body?.contentLength() ?: -1L
                             val contentRange = resp.header("Content-Range")
+                                ?.replace('\r', ' ')?.replace('\n', ' ')?.trim()
                             val acceptRanges = resp.header("Accept-Ranges")
+                                ?.replace('\r', ' ')?.replace('\n', ' ')?.trim()
                             val head = buildString {
                                 append("HTTP/1.1 ${resp.code} $statusMsg\r\n")
                                 append("Content-Type: $contentType\r\n")
@@ -272,8 +336,9 @@ class SkyLocalProxyService @Inject constructor(
     }
 
     private fun writeError(out: BufferedOutputStream, code: Int, reason: String) {
-        val body = reason.toByteArray(Charsets.UTF_8)
-        val head = "HTTP/1.1 $code $reason\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+        val safeReason = reason.replace('\r', ' ').replace('\n', ' ').trim().ifBlank { "Error" }
+        val body = safeReason.toByteArray(Charsets.UTF_8)
+        val head = "HTTP/1.1 $code $safeReason\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
         out.write(head.toByteArray(Charsets.US_ASCII))
         out.write(body)
         out.flush()

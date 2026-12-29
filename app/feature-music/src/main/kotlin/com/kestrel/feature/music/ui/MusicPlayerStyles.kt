@@ -425,7 +425,7 @@ private fun NeonCardPlayerView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Lyrics", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Şarkı Sözleri", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Icon(Icons.Outlined.KeyboardArrowUp, "Expand Lyrics", tint = Color.White.copy(alpha = 0.72f))
         }
     }
@@ -462,7 +462,7 @@ private fun StudioChaptersPlayerView(
         ) {
             CircularIconChip(Icons.Outlined.KeyboardArrowDown, Color(0xFF1B1B1E), Color.White, 38.dp, onDismiss)
             Spacer(Modifier.width(12.dp))
-            Text("Now Playing", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Şimdi Çalıyor", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.width(14.dp))
             Text(
                 "Chapters",
@@ -1429,7 +1429,7 @@ private fun PureWaveformPlayerView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onDismiss) { Icon(Icons.Outlined.KeyboardArrowDown, "Close", tint = ink) }
-            Text("Now Playing", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Şimdi Çalıyor", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             IconButton(onClick = onOpenQueue) { Icon(Icons.AutoMirrored.Outlined.QueueMusic, "Queue", tint = ink) }
         }
 
@@ -1508,7 +1508,7 @@ private fun PureWaveformPlayerView(
                 .padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            Text("Lyrics", color = ink.copy(alpha = 0.65f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onOpenLyrics))
+            Text("Şarkı Sözleri", color = ink.copy(alpha = 0.65f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onOpenLyrics))
             Text("Queue", color = ink.copy(alpha = 0.65f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onOpenQueue))
         }
     }
@@ -1569,7 +1569,7 @@ private fun AcidLimeLyricsPlayerView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircularIconChip(Icons.AutoMirrored.Rounded.ArrowBack, Color.White.copy(alpha = 0.14f), Color.White, 42.dp, onDismiss)
-                Text("Now Playing", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Şimdi Çalıyor", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 CircularIconChip(
                     if (playerState.isCurrentLiked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                     Color.White.copy(alpha = 0.14f),
@@ -1772,7 +1772,7 @@ private fun AmberPulsePlayerView(
                     .clickable(onClick = onOpenLyrics)
                     .padding(horizontal = 24.dp, vertical = 10.dp)
             ) {
-                Text("Lyrics", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text("Şarkı Sözleri", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
             IconButton(onClick = onOpenSleepTimer) {
                 Icon(Icons.Outlined.Timer, "Sleep timer", tint = if (playerState.sleepTimerRemainingMs != null) amber else Color.White.copy(alpha = 0.72f))
@@ -2089,7 +2089,7 @@ private fun StyledOverlayPanelModal(
                                 Text(item.artist, color = Color.White.copy(alpha = 0.58f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (active) {
-                                Text("Playing", color = Color(0xFF1ED760), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Oynatılıyor", color = Color(0xFF1ED760), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -2268,7 +2268,7 @@ private fun TurntableVinylPlayerView(
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Track", color = palette.inkPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Lyrics",
+                            "Şarkı Sözleri",
                             color = palette.inkSecondary.copy(alpha = 0.72f),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Medium,

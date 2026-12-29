@@ -848,7 +848,7 @@ private fun CustomColorPickerDialog(
                             contentColor = colors.textPrimary
                         )
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        Text("İptal", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     }
                     Button(
                         onClick = {

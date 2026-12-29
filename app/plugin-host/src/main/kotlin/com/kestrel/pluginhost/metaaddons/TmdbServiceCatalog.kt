@@ -532,9 +532,9 @@ class TmdbServiceCatalog @Inject constructor(
                 )
             } else {
                 listOf(
+                    Spec("Recently Added Movies", "/movie/now_playing", "language=$lang&page=$safePage", true),
                     Spec("Trending Movies · $badge", "/trending/movie/week", "language=$lang&page=$safePage", true),
                     Spec("Popular Movies", "/movie/popular", "language=$lang&page=$safePage", true),
-                    Spec("Now Playing Movies", "/movie/now_playing", "language=$lang&page=$safePage", true),
                     Spec("Top Rated Movies", "/movie/top_rated", "language=$lang&page=$safePage", true)
                 )
             }
@@ -556,12 +556,24 @@ class TmdbServiceCatalog @Inject constructor(
                 )
             } else {
                 listOf(
+                    Spec("Recently Added Series", "/tv/on_the_air", "language=$lang&page=$safePage", false),
                     Spec("Trending TV Shows · $badge", "/trending/tv/week", "language=$lang&page=$safePage", false),
                     Spec("Popular TV Shows", "/tv/popular", "language=$lang&page=$safePage", false),
-                    Spec("On The Air", "/tv/on_the_air", "language=$lang&page=$safePage", false),
                     Spec("Top Rated TV Shows", "/tv/top_rated", "language=$lang&page=$safePage", false)
                 )
             }
+
+            HomeDiscoverType.TV -> listOf(
+                Spec("Airing Today on TV · $badge", "/tv/airing_today", "language=$lang&page=$safePage", false),
+                Spec("On The Air Now", "/tv/on_the_air", "language=$lang&page=$safePage", false),
+                Spec(
+                    "Live Broadcast, News & Reality",
+                    "/discover/tv",
+                    "language=$lang&include_adult=$adultFlag&sort_by=popularity.desc&with_genres=10763|10764|10767&page=$safePage",
+                    false
+                ),
+                Spec("Trending TV", "/trending/tv/day", "language=$lang&page=$safePage", false)
+            )
 
             HomeDiscoverType.ANIME -> if (genre != null) {
                 listOf(

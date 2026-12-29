@@ -817,7 +817,7 @@ class EchoExtensionEngine @Inject constructor(
                             id = id,
                             providerId = entry.providerId,
                             title = name,
-                            subtitle = "Artist",
+                            subtitle = "Sanatçı",
                             artist = name,
                             artworkUrl = cover,
                             kind = EchoMusicItemKind.ARTIST
@@ -951,7 +951,7 @@ class EchoExtensionEngine @Inject constructor(
                     id = itemId,
                     providerId = entry.providerId,
                     title = name,
-                    subtitle = "Artist",
+                    subtitle = "Sanatçı",
                     artworkUrl = cover,
                     kind = EchoMusicItemKind.ARTIST,
                     tracks = tracks,

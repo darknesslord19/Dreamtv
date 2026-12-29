@@ -2359,7 +2359,7 @@ private fun TvCastFilmographyOverlay(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("ALL" to "All", "MOVIES" to "Movies", "SERIES" to "Series").forEach { (key, label) ->
+                        listOf("ALL" to "All", "MOVIES" to "Filmler", "SERIES" to "Series").forEach { (key, label) ->
                             val selected = filterTab == key
                             Box(
                                 modifier = Modifier
@@ -2603,7 +2603,7 @@ private fun TvStudioCatalogOverlay(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("ALL" to "All", "MOVIES" to "Movies", "SERIES" to "Series").forEach { (key, label) ->
+                        listOf("ALL" to "All", "MOVIES" to "Filmler", "SERIES" to "Series").forEach { (key, label) ->
                             val selected = filterTab == key
                             Box(
                                 modifier = Modifier

@@ -243,7 +243,11 @@ fun DetailsScreen(
             else -> {
                 val details = state.details!!
                 val isFavorite = state.libraryEntry?.isFavorite == true
-                val isWatched = (state.libraryEntry?.lastPositionMs ?: 0L) > 0L
+                val resumePosMs = state.libraryEntry?.lastPositionMs ?: 0L
+                val resumeDurMs = state.libraryEntry?.durationMs ?: 0L
+                val isWatched = resumePosMs >= 10_000L &&
+                    (resumeDurMs <= 0L || (resumePosMs * 100L / resumeDurMs) < 92L)
+                val resumeTimeLabel = remember(resumePosMs) { formatDetailsResumeClock(resumePosMs) }
                 val seasons = remember(details.episodes, details.seasons) {
                     buildSeasonList(details)
                 }
@@ -254,7 +258,12 @@ fun DetailsScreen(
                 }
                 val primaryEpisode = remember(details.episodes, state.libraryEntry) {
                     val lastId = state.libraryEntry?.lastEpisodeId
-                    details.episodes.firstOrNull { it.id == lastId } ?: details.episodes.firstOrNull()
+                    val byId = lastId?.let { id -> details.episodes.firstOrNull { it.id == id } }
+                    val byLabel = if (byId == null) {
+                        val idx = matchDetailsEpisodeIndexByLabel(details.episodes, state.libraryEntry?.lastEpisodeLabel)
+                        details.episodes.getOrNull(idx)
+                    } else null
+                    byId ?: byLabel ?: details.episodes.firstOrNull()
                 }
 
                 val screenH = LocalConfiguration.current.screenHeightDp.toFloat()
@@ -380,7 +389,8 @@ fun DetailsScreen(
                         onOpenCastPerson = viewModel::openCastFilmography,
                         modifier = Modifier.fillMaxSize(),
                         dynamicBackgroundEnabled = dynamicEnabled,
-                        lastEpisodeId = state.libraryEntry?.lastEpisodeId
+                        lastEpisodeId = state.libraryEntry?.lastEpisodeId,
+                        libraryEntry = state.libraryEntry
                     )
                 } else if (isModernHub) {
                     // ==================== MODERN HUB DETAILS SCREEN ====================
@@ -413,6 +423,7 @@ fun DetailsScreen(
                             ModernHubActionRow(
                                 primaryEpisode = primaryEpisode,
                                 hasResume = isWatched,
+                                resumeTimeLabel = if (isWatched) resumeTimeLabel else null,
                                 isResolving = state.isResolvingLinks,
                                 isFavorite = isFavorite,
                                 onPlay = { viewModel.resolveForPlay(primaryEpisode) },
@@ -1342,6 +1353,9 @@ fun DetailsScreen(
                         onClick = {
                             showMoreSheet = false
                             val ep = d.episodes.firstOrNull { it.id == state.libraryEntry?.lastEpisodeId }
+                                ?: d.episodes.getOrNull(
+                                    matchDetailsEpisodeIndexByLabel(d.episodes, state.libraryEntry?.lastEpisodeLabel)
+                                )
                                 ?: d.episodes.firstOrNull()
                             viewModel.resolveForPlay(
                                 episode = ep,
@@ -1363,6 +1377,9 @@ fun DetailsScreen(
                         onClick = {
                             showMoreSheet = false
                             val ep = d.episodes.firstOrNull { it.id == state.libraryEntry?.lastEpisodeId }
+                                ?: d.episodes.getOrNull(
+                                    matchDetailsEpisodeIndexByLabel(d.episodes, state.libraryEntry?.lastEpisodeLabel)
+                                )
                                 ?: d.episodes.firstOrNull()
                             viewModel.openDownloadPicker(ep)
                         },
@@ -1581,6 +1598,7 @@ private fun ModernHubHeroSection(
 private fun ModernHubActionRow(
     primaryEpisode: Episode?,
     hasResume: Boolean,
+    resumeTimeLabel: String? = null,
     isResolving: Boolean,
     isFavorite: Boolean,
     onPlay: () -> Unit,
@@ -1598,9 +1616,14 @@ private fun ModernHubActionRow(
         val playLabel = when {
             isResolving -> "Finding streams..."
             primaryEpisode != null && primaryEpisode.season != null && primaryEpisode.episodeNumber != null -> {
-                val verb = if (hasResume) "Resume" else "Play"
-                "$verb S${primaryEpisode.season} E${primaryEpisode.episodeNumber}"
+                if (hasResume && !resumeTimeLabel.isNullOrBlank()) {
+                    "Resume S${primaryEpisode.season} E${primaryEpisode.episodeNumber} · $resumeTimeLabel"
+                } else {
+                    val verb = if (hasResume) "Resume" else "Play"
+                    "$verb S${primaryEpisode.season} E${primaryEpisode.episodeNumber}"
+                }
             }
+            hasResume && !resumeTimeLabel.isNullOrBlank() -> "Resume · $resumeTimeLabel"
             hasResume -> "Resume"
             else -> "Play"
         }

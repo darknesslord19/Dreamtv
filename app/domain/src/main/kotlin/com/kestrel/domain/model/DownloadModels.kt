@@ -35,6 +35,7 @@ data class DownloadTask(
     val headers: Map<String, String> = emptyMap(),
     val referer: String? = null,
     val localFilePath: String = "",
+    val sidecarAudioPath: String? = null,
     val totalBytes: Long = 0L,
     val downloadedBytes: Long = 0L,
     val speedBytesPerSec: Long = 0L,
@@ -43,6 +44,10 @@ data class DownloadTask(
     val completedSegments: Int = 0,
     val status: DownloadStatus = DownloadStatus.QUEUED,
     val errorMessage: String? = null,
+    val retryCount: Int = 0,
+    val hasAudioTrack: Boolean? = null,
+    val verifiedIntegrity: Boolean = false,
+    val autoResumeOnNetwork: Boolean = false,
     val createdAtEpochMs: Long = 0L,
     val completedAtEpochMs: Long = 0L
 ) {

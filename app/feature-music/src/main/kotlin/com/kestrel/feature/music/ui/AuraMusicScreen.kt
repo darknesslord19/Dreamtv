@@ -166,333 +166,12 @@ fun AuraMusicScreen(
     onOpenStudioEqualizer: (() -> Unit)? = null,
     viewModel: MusicViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
-    LaunchedEffect(context) {
-        MusicAppearanceStore.ensureInitialized(context)
-    }
-
-    val browseState by viewModel.browseState.collectAsStateWithLifecycle()
-    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
-    val lyricsState by viewModel.lyricsState.collectAsStateWithLifecycle()
-    val isPlayerExpanded by viewModel.isPlayerExpanded.collectAsStateWithLifecycle()
-    val appearance by MusicAppearanceStore.settings.collectAsStateWithLifecycle()
-
-    // Sync persisted Echo Music provider selection into MusicViewModel when installed providers load.
-    LaunchedEffect(appearance.selectedEchoProviderId, browseState.echoProviders) {
-        val persistedId = appearance.selectedEchoProviderId
-        if (persistedId != null && browseState.echoProviders.any { it.id == persistedId }) {
-            if (browseState.selectedEchoProviderId != persistedId) {
-                viewModel.selectEchoProvider(persistedId)
-            }
-        } else if (persistedId == null && browseState.selectedEchoProviderId != null) {
-            viewModel.selectEchoProvider(null)
-        }
-    }
-
-    var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0=Home, 1=New, 2=Library, 3=Search
-    var librarySubPage by rememberSaveable { mutableStateOf<AuraLibrarySubPage?>(null) }
-    var trackMenuTarget by remember { mutableStateOf<MusicTrack?>(null) }
-    var showMusicSettingsSheet by remember { mutableStateOf(false) }
-
-    // Emerald active highlight on monochrome theme; otherwise follows user's Aura accent swatch.
-    val activeNavColor = if (settings.colorSwatch == AnisuColorSwatch.WHITE) {
-        Color(0xFF1ED760)
-    } else {
-        settings.colorSwatch.primaryColor()
-    }
-    val accent = settings.colorSwatch.primaryColor()
-    val onAccent = settings.colorSwatch.onPrimaryColor()
-
-    LaunchedEffect(browseState.toastMessage) {
-        val msg = browseState.toastMessage ?: return@LaunchedEffect
-        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-        viewModel.dismissToast()
-    }
-
-    LaunchedEffect(activeTab) {
-        when (activeTab) {
-            0 -> viewModel.ensureHomeLoaded(force = false)
-            1 -> {
-                val newChip = browseState.chips.firstOrNull { it.id == "new_releases" || it.browseId == "FEmusic_new_releases" }
-                    ?: MusicMoodChip(id = "new_releases", title = "New releases", browseId = "FEmusic_new_releases")
-                if (browseState.shelves.isEmpty() || browseState.selectedChipId != newChip.id) {
-                    viewModel.selectChip(newChip)
-                }
-            }
-            3 -> viewModel.setSearchActive(true)
-        }
-        if (activeTab != 3 && browseState.searchActive) {
-            viewModel.setSearchActive(false)
-        }
-    }
-
-    BackHandler(enabled = true) {
-        when {
-            isPlayerExpanded -> viewModel.playbackController.closePlayerOverlay()
-            showMusicSettingsSheet -> showMusicSettingsSheet = false
-            trackMenuTarget != null -> trackMenuTarget = null
-            browseState.activeDetail != null -> viewModel.closeCollection()
-            activeTab == 2 && librarySubPage != null -> librarySubPage = null
-            activeTab != 0 -> activeTab = 0
-            else -> onClose()
-        }
-    }
-
-    val hasMiniPlayer = playerState.currentTrack != null
-    val bottomClearance = if (hasMiniPlayer) 180.dp else 112.dp
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFF000000))
-    ) {
-        AnisuAmbientCirclesBackground(settings = settings)
-
-        val detail = browseState.activeDetail
-        if (detail != null) {
-            AuraCollectionDetailView(
-                detail = detail,
-                isLoading = browseState.isLoadingDetail,
-                accent = accent,
-                onAccent = onAccent,
-                bottomClearance = bottomClearance,
-                onBack = { viewModel.closeCollection() },
-                onPlayAll = {
-                    detail.tracks.firstOrNull()?.let { first ->
-                        viewModel.playTrack(
-                            track = first,
-                            queue = detail.tracks,
-                            playlistTitle = detail.title,
-                            sourceLabel = "Playing from ${detail.itemType.name.lowercase().replaceFirstChar { it.uppercase() }}"
-                        )
-                    }
-                },
-                onShufflePlay = {
-                    val shuffled = detail.tracks.shuffled()
-                    shuffled.firstOrNull()?.let { first ->
-                        viewModel.playTrack(
-                            track = first,
-                            queue = shuffled,
-                            playlistTitle = detail.title,
-                            sourceLabel = "Shuffle • ${detail.title}"
-                        )
-                    }
-                },
-                onDownloadAll = { viewModel.downloadAllInCollection(detail) },
-                onTrackClick = { track ->
-                    viewModel.playTrack(
-                        track = track,
-                        queue = detail.tracks,
-                        playlistTitle = detail.title,
-                        sourceLabel = "Playing from ${detail.title}"
-                    )
-                },
-                onTrackMore = { trackMenuTarget = it },
-                onCardClick = { card, items, title -> viewModel.onCardClick(card, items, title) }
-            )
-        } else {
-            when (activeTab) {
-                0 -> {
-                    AuraListenNowTab(
-                        browseState = browseState,
-                        accent = activeNavColor,
-                        onAccent = onAccent,
-                        bottomClearance = bottomClearance,
-                        onChipSelected = { viewModel.selectChip(it) },
-                        onSelectEchoProvider = { id ->
-                            MusicAppearanceStore.setSelectedEchoProviderId(context, id)
-                            viewModel.selectEchoProvider(id)
-                        },
-                        onCardClick = { card, items, title -> viewModel.onCardClick(card, items, title) },
-                        onLoadMore = { viewModel.loadMoreHome() },
-                        onRetry = { viewModel.ensureHomeLoaded(force = true) },
-                        onOpenSettings = { showMusicSettingsSheet = true },
-                        onOpenStudioEqualizer = onOpenStudioEqualizer,
-                        onTrackMore = { trackMenuTarget = it },
-                        onPlayReco = { viewModel.playTrack(track = it, queue = browseState.recoTracks, playlistTitle = "Recommended") },
-                        onLoadMoreReco = { viewModel.loadMoreReco() }
-                    )
-                }
-                1 -> AuraNewTab(
-                    browseState = browseState,
-                    accent = activeNavColor,
-                    bottomClearance = bottomClearance,
-                    onCardClick = { card, items, title -> viewModel.onCardClick(card, items, title) },
-                    onRefresh = {
-                        val newChip = MusicMoodChip(id = "new_releases", title = "New releases", browseId = "FEmusic_new_releases")
-                        viewModel.selectChip(newChip)
-                    },
-                    onOpenSettings = { showMusicSettingsSheet = true }
-                )
-                2 -> {
-                    val sub = librarySubPage
-                    if (sub == null) {
-                        AuraLibraryTab(
-                            browseState = browseState,
-                            accent = activeNavColor,
-                            bottomClearance = bottomClearance,
-                            onSelectSubPage = { librarySubPage = it },
-                            onTrackClick = { track, list ->
-                                viewModel.playTrack(track = track, queue = list, playlistTitle = "Library")
-                            },
-                            onTrackMore = { trackMenuTarget = it },
-                            onOpenSettings = { showMusicSettingsSheet = true }
-                        )
-                    } else {
-                        AuraLibrarySubPageView(
-                            subPage = sub,
-                            browseState = browseState,
-                            accent = activeNavColor,
-                            bottomClearance = bottomClearance,
-                            onBack = { librarySubPage = null },
-                            onTrackClick = { track, list ->
-                                viewModel.playTrack(track = track, queue = list, playlistTitle = sub.title)
-                            },
-                            onTrackMore = { trackMenuTarget = it },
-                            onPlayDownload = { viewModel.playOfflineDownload(it) },
-                            onPauseDownload = { viewModel.pauseDownload(it) },
-                            onResumeDownload = { viewModel.resumeDownload(it) },
-                            onRetryDownload = { viewModel.retryDownload(it) },
-                            onDeleteDownload = { viewModel.deleteDownload(it) }
-                        )
-                    }
-                }
-                3 -> AuraSearchTab(
-                    browseState = browseState,
-                    accent = activeNavColor,
-                    bottomClearance = bottomClearance,
-                    onQueryChange = { viewModel.onSearchQueryChanged(it) },
-                    onSubmitSearch = { viewModel.submitSearch() },
-                    onSelectSuggestion = { viewModel.onSelectSearchSuggestion(it) },
-                    onSelectFilter = { viewModel.selectSearchFilter(it) },
-                    onBrowseCategory = { q ->
-                        viewModel.onSearchQueryChanged(q)
-                        viewModel.submitSearch()
-                    },
-                    onCardClick = { card, items, title -> viewModel.onCardClick(card, items, title) },
-                    onOpenSettings = { showMusicSettingsSheet = true }
-                )
-            }
-        }
-
-        // Bottom Floating Mini-Player + Detached Glass Dock
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            AnimatedVisibility(
-                visible = hasMiniPlayer,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                AuraFloatingMiniPlayer(
-                    state = playerState,
-                    accent = activeNavColor,
-                    lightSurface = false,
-                    onExpand = { viewModel.playbackController.openPlayerOverlay() },
-                    onTogglePlayPause = { viewModel.playbackController.togglePlayPause() },
-                    onSkipNext = { viewModel.playbackController.skipNext() }
-                )
-            }
-
-            AuraDetachedBottomDock(
-                activeTab = activeTab,
-                accent = activeNavColor,
-                lightSurface = false,
-                onSelectTab = { tab ->
-                    activeTab = tab
-                    if (tab == 2) librarySubPage = null
-                }
-            )
-        }
-
-        // Full-Screen Player Overlay (Dispatches to selected style or Aura Default)
-        AnimatedVisibility(
-            visible = isPlayerExpanded && playerState.currentTrack != null,
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
-            MusicPlayerSheet(
-                controller = viewModel.playbackController,
-                playerState = playerState,
-                lyricsState = lyricsState,
-                onDismiss = { viewModel.playbackController.closePlayerOverlay() },
-                onOpenStudioEqualizer = onOpenStudioEqualizer
-            )
-        }
-
-        if (showMusicSettingsSheet) {
-            MusicSettingsSheet(
-                appearance = appearance,
-                echoProviders = browseState.echoProviders,
-                selectedEchoProviderId = browseState.selectedEchoProviderId,
-                accent = activeNavColor,
-                onSelectPlayerStyle = { style ->
-                    MusicAppearanceStore.setPlayerStyle(context, style)
-                },
-                onSelectHomeStyle = { style ->
-                    MusicAppearanceStore.setHomeStyle(context, style)
-                },
-                onSelectEchoProvider = { providerId ->
-                    MusicAppearanceStore.setSelectedEchoProviderId(context, providerId)
-                    viewModel.selectEchoProvider(providerId)
-                    activeTab = 0
-                },
-                onRefreshEchoProviders = {
-                    viewModel.refreshEchoProviders()
-                },
-                onOpenStudioEqualizer = onOpenStudioEqualizer?.let { openEq ->
-                    {
-                        showMusicSettingsSheet = false
-                        openEq()
-                    }
-                },
-                onReturnToProfile = {
-                    showMusicSettingsSheet = false
-                    onClose()
-                },
-                onDismiss = { showMusicSettingsSheet = false }
-            )
-        }
-
-        val menuTrack = trackMenuTarget
-        if (menuTrack != null) {
-            AuraTrackOptionsDialog(
-                track = menuTrack,
-                accent = activeNavColor,
-                onDismiss = { trackMenuTarget = null },
-                onPlayNext = {
-                    viewModel.playNext(menuTrack)
-                    trackMenuTarget = null
-                },
-                onAddToQueue = {
-                    viewModel.addToQueue(menuTrack)
-                    trackMenuTarget = null
-                },
-                onStartMix = {
-                    viewModel.startMix(menuTrack)
-                    trackMenuTarget = null
-                },
-                onWatchVideo = {
-                    viewModel.watchTrackVideo(menuTrack)
-                    trackMenuTarget = null
-                },
-                onDownload = {
-                    viewModel.downloadTrack(menuTrack)
-                    trackMenuTarget = null
-                },
-                onDeleteDownload = if (menuTrack.isDownloaded) {
-                    {
-                        viewModel.deleteDownloadByVideoId(menuTrack.videoId)
-                        trackMenuTarget = null
-                    }
-                } else null
-            )
-        }
-    }
+    MusicExperienceHost(
+        modifier = modifier,
+        onClose = onClose,
+        onOpenStudioEqualizer = onOpenStudioEqualizer,
+        musicViewModel = viewModel
+    )
 }
 
 @Composable
@@ -770,7 +449,7 @@ private fun AuraLibraryTab(
     ) {
         item(key = "lib_header") {
             AuraTopHeaderBar(
-                title = "Library",
+                title = "Kitaplık",
                 accent = accent,
                 onOpenSettings = onOpenSettings
             )
@@ -979,7 +658,7 @@ private fun AuraSearchTab(
     ) {
         item(key = "search_header") {
             AuraTopHeaderBar(
-                title = "Search",
+                title = "Ara",
                 accent = accent,
                 onOpenSettings = onOpenSettings
             )
@@ -1369,7 +1048,7 @@ private fun AuraCollectionDetailView(
                         ) {
                             Icon(Icons.Rounded.PlayArrow, null, tint = onAccent)
                             Spacer(Modifier.width(6.dp))
-                            Text("Play", color = onAccent, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                            Text("Oynat", color = onAccent, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                         }
                         Row(
                             modifier = Modifier
@@ -1383,7 +1062,7 @@ private fun AuraCollectionDetailView(
                         ) {
                             Icon(Icons.Rounded.Shuffle, null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Shuffle", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                            Text("Karıştır", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                         }
                     }
                 }
@@ -1731,7 +1410,7 @@ private fun AuraTrackOptionsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = accent, fontWeight = FontWeight.Bold)
+                Text("Kapat", color = accent, fontWeight = FontWeight.Bold)
             }
         }
     )

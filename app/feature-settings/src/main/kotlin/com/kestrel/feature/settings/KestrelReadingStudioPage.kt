@@ -935,12 +935,12 @@ private fun TouchGridMapperDialog(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { onUpdate { it.resetZonesFor(it.activeGridMode, it.activeGridAxis) } }) {
-                        Text("Reset", color = accent)
+                        Text("Sıfırla", color = accent)
                     }
                     Button(
                         onClick = onDismiss,
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
-                    ) { Text("Done") }
+                    ) { Text("Tamam") }
                 }
             }
         }
@@ -1063,6 +1063,7 @@ internal fun StudioNavTile(
     accent: Color,
     onClick: () -> Unit
 ) {
+    val colors = KestrelTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1075,16 +1076,16 @@ internal fun StudioNavTile(
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(accent.copy(alpha = 0.15f)),
+                .background(accent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(title, color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Text(
                 subtitle,
-                color = Color.White.copy(alpha = 0.62f),
+                color = colors.textSecondary,
                 fontSize = 12.5.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -1093,7 +1094,7 @@ internal fun StudioNavTile(
         Icon(
             Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.42f),
+            tint = colors.textSecondary.copy(alpha = 0.72f),
             modifier = Modifier.size(20.dp)
         )
     }
@@ -1108,6 +1109,7 @@ internal fun StudioSwitchTile(
     accent: Color,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val colors = KestrelTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1120,16 +1122,16 @@ internal fun StudioSwitchTile(
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(accent.copy(alpha = 0.15f)),
+                .background(accent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(title, color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Text(
                 subtitle,
-                color = Color.White.copy(alpha = 0.62f),
+                color = colors.textSecondary,
                 fontSize = 12.5.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -1141,9 +1143,9 @@ internal fun StudioSwitchTile(
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = accent,
-                uncheckedThumbColor = Color.White.copy(alpha = 0.85f),
-                uncheckedTrackColor = Color.White.copy(alpha = 0.16f),
-                uncheckedBorderColor = Color.White.copy(alpha = 0.24f)
+                uncheckedThumbColor = colors.textSecondary,
+                uncheckedTrackColor = colors.surfaceLow,
+                uncheckedBorderColor = colors.borderSubtle
             )
         )
     }
@@ -1160,6 +1162,7 @@ internal fun StudioSliderTile(
     accent: Color,
     onValueChange: (Float) -> Unit
 ) {
+    val colors = KestrelTheme.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1175,18 +1178,18 @@ internal fun StudioSliderTile(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.15f)),
+                    .background(accent.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
-                Text(valueLabel, color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp)
+                Text(title, color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
+                Text(valueLabel, color = colors.textSecondary, fontSize = 12.sp)
             }
             Text(
                 text = badgeText,
-                color = Color.White.copy(alpha = 0.88f),
+                color = colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp
             )
@@ -1196,9 +1199,9 @@ internal fun StudioSliderTile(
             onValueChange = onValueChange,
             valueRange = range,
             colors = SliderDefaults.colors(
-                thumbColor = Color.White,
+                thumbColor = accent,
                 activeTrackColor = accent,
-                inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+                inactiveTrackColor = colors.borderSubtle
             )
         )
     }
@@ -1210,16 +1213,17 @@ internal fun StudioSegmentedPair(
     rightLabel: String,
     leftSelected: Boolean,
     accent: Color,
-    onAccent: Color = Color.Black,
+    onAccent: Color = Color.White,
     onSelectLeft: () -> Unit,
     onSelectRight: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = KestrelTheme.colors
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+            .background(colors.surfaceLow)
+            .border(1.dp, colors.borderSubtle, RoundedCornerShape(14.dp))
             .padding(3.dp)
     ) {
         Box(
@@ -1233,7 +1237,7 @@ internal fun StudioSegmentedPair(
         ) {
             Text(
                 leftLabel,
-                color = if (leftSelected) onAccent else Color.White,
+                color = if (leftSelected) onAccent else colors.textPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -1251,7 +1255,7 @@ internal fun StudioSegmentedPair(
         ) {
             Text(
                 rightLabel,
-                color = if (!leftSelected) onAccent else Color.White,
+                color = if (!leftSelected) onAccent else colors.textPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -1272,13 +1276,15 @@ internal fun <T> StudioRadioPickerDialog(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = KestrelTheme.colors
+    val dialogSurface = if (colors.isLightTheme) Color(0xFFF3F7F4) else Color(0xFF141B17)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.90f)
                 .clip(RoundedCornerShape(24.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)),
-            color = Color(0xFF14171D)
+                .border(1.dp, colors.borderSubtle, RoundedCornerShape(24.dp)),
+            color = dialogSurface
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -1286,7 +1292,7 @@ internal fun <T> StudioRadioPickerDialog(
             ) {
                 Text(
                     title,
-                    color = Color.White,
+                    color = colors.textPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth()
@@ -1315,21 +1321,17 @@ internal fun <T> StudioRadioPickerDialog(
                                 onClick = { onSelect(item) },
                                 colors = RadioButtonDefaults.colors(
                                     selectedColor = accent,
-                                    unselectedColor = Color.White.copy(alpha = 0.45f)
+                                    unselectedColor = colors.textSecondary
                                 )
                             )
                             Text(
                                 text = labelOf(item),
-                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.82f),
-                                fontSize = 13.5.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                color = if (isSelected) accent else colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) {
-                        Text("Kapat", color = accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

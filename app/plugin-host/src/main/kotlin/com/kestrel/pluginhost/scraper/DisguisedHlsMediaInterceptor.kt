@@ -2,6 +2,7 @@
 package com.kestrel.pluginhost.scraper
 
 import com.kestrel.core.network.KestrelCookieJar
+import com.kestrel.core.network.KestrelHeaderSanitizer
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -61,12 +62,16 @@ class DisguisedHlsMediaInterceptor : Interceptor {
         val host = originalReq.url.host.lowercase()
         val cachedStrategy = hostStrategyCache[host]
 
-        val isSignedCloud = host.contains("r2.cloudflarestorage.com") ||
-            host.contains("pixeldrain.") ||
-            originalReq.url.encodedQuery.orEmpty().contains("X-Amz-Signature", ignoreCase = true)
+        val urlStr = originalReq.url.toString()
+        val isStrictSigned = KestrelHeaderSanitizer.isStrictlyHeaderlessSignedUrl(urlStr)
+        val startStrategy = when {
+            isStrictSigned -> HeaderStrategy.UA_ONLY
+            cachedStrategy != null -> cachedStrategy
+            else -> HeaderStrategy.ORIGINAL
+        }
         val initialReq = applyStrategy(
             baseReq = originalReq,
-            strategy = if (isSignedCloud) HeaderStrategy.UA_ONLY else (cachedStrategy ?: HeaderStrategy.ORIGINAL),
+            strategy = startStrategy,
             stripRange = false
         )
         val prevProbe = com.kestrel.core.network.KestrelGlobalInterceptors.isMediaHeaderProbe.get() ?: false
@@ -99,17 +104,18 @@ class DisguisedHlsMediaInterceptor : Interceptor {
         val isWafOrDocument = resp.header("cf-mitigated").equals("challenge", ignoreCase = true) ||
             initialCt.contains("application/json")
 
-        // Adaptive CDN header self-healing on 403 / 401 / 400
-        if (resp.code in listOf(403, 401, 400) && !isWafOrDocument) {
+        // Adaptive CDN header self-healing on 403 / 401 / 400 (bounded, aborts on 429, never caches HTML)
+        if (resp.code in listOf(403, 401, 400) && !isWafOrDocument && !isStrictSigned) {
             val fallbacks = listOf(
                 HeaderStrategy.NO_ORIGIN,
                 HeaderStrategy.REFERER_ONLY,
                 HeaderStrategy.UA_ONLY,
                 HeaderStrategy.STREAM_ORIGIN,
                 HeaderStrategy.ORIGINAL
-            ).filter { it != (cachedStrategy ?: HeaderStrategy.ORIGINAL) }
+            ).filter { it != startStrategy }.take(3)
 
             for (strategy in fallbacks) {
+                if (chain.call().isCanceled()) break
                 val candidateReq = applyStrategy(
                     baseReq = originalReq,
                     strategy = strategy,
@@ -123,12 +129,18 @@ class DisguisedHlsMediaInterceptor : Interceptor {
                     com.kestrel.core.network.KestrelGlobalInterceptors.isMediaHeaderProbe.set(prev3)
                 } ?: continue
                 if (candidateResp.isSuccessful) {
+                    val ct = candidateResp.header("Content-Type").orEmpty().lowercase()
+                    val isHtmlPage = ct.contains("text/html") || ct.contains("application/xhtml")
                     resp.close()
-                    hostStrategyCache[host] = strategy
+                    if (!isHtmlPage && !(KestrelHeaderSanitizer.isSharedMultiTenantCdnHost(host) && strategy == HeaderStrategy.UA_ONLY)) {
+                        hostStrategyCache[host] = strategy
+                    }
                     resp = candidateResp
                     break
                 } else {
+                    val failCode = candidateResp.code
                     candidateResp.close()
+                    if (failCode == 429) break
                 }
             }
         }
@@ -247,11 +259,19 @@ class DisguisedHlsMediaInterceptor : Interceptor {
     ): Request {
         val builder = baseReq.newBuilder()
         val urlStr = baseReq.url.toString()
-        val solvedUa = KestrelCookieJar.getUserAgentForHost(urlStr)
-        val existingUa = solvedUa
-            ?: baseReq.header("User-Agent")?.takeIf { it.isNotBlank() }
-            ?: KestrelCookieJar.getEffectiveUserAgent(urlStr)
-        val existingRef = baseReq.header("Referer")?.takeIf { it.isNotBlank() }
+        val explicitUa = baseReq.header("User-Agent")?.let { KestrelHeaderSanitizer.sanitizeValue(it) }?.takeIf { it.isNotBlank() }
+        val isCustomAppUa = explicitUa != null && !explicitUa.contains("Mozilla/", ignoreCase = true)
+        val hasClearance = !isCustomAppUa && KestrelCookieJar.hasCfClearanceCookie(urlStr)
+        val solvedUa = if (isCustomAppUa) null else KestrelCookieJar.getUserAgentForHost(urlStr)?.let {
+            KestrelHeaderSanitizer.sanitizeValue(it).takeIf { s -> s.isNotBlank() }
+        }
+        val existingUa = when {
+            hasClearance && solvedUa != null -> solvedUa
+            explicitUa != null -> explicitUa
+            solvedUa != null -> solvedUa
+            else -> KestrelHeaderSanitizer.sanitizeValue(KestrelCookieJar.getEffectiveUserAgent(urlStr))
+        }
+        val existingRef = baseReq.header("Referer")?.let { KestrelHeaderSanitizer.sanitizeValue(it) }?.takeIf { it.isNotBlank() }
 
         builder.header("User-Agent", existingUa)
         if (baseReq.header("Accept").isNullOrBlank()) {

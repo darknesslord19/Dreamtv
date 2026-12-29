@@ -153,7 +153,7 @@ fun HomeScreen(
     customizeSettings: AppCustomizeSettings = AppCustomizeSettings(),
     continueWatching: List<LibraryEntry> = emptyList(),
     watchlist: List<LibraryEntry> = emptyList(),
-    activeProfileName: String = "Guest",
+    activeProfileName: String = "Misafir",
     useAmbientCinemaUi: Boolean = false,
     onSelectFeedFilter: (HomeFeedFilter) -> Unit = {},
     onOpenSearch: () -> Unit = {},
@@ -185,6 +185,7 @@ fun HomeScreen(
             onRefresh = viewModel::refreshCatalogs,
             modifier = modifier,
             onLoadMoreService = viewModel::loadMoreServiceFeed,
+            onLoadMoreCatalog = viewModel::loadMoreHomeCatalogs,
             homeViewModel = viewModel
         )
         return
@@ -202,6 +203,37 @@ fun HomeScreen(
             onRequestHeroDetails = viewModel::requestHeroDetails,
             onResumeMedia = onResumeMedia,
             onRefresh = viewModel::refreshCatalogs,
+            modifier = modifier
+        )
+        return
+    }
+
+    val appContextForUiStyle = LocalContext.current
+    LaunchedEffect(appContextForUiStyle) {
+        com.kestrel.core.preferences.AppUiStylePrefsStore.initialize(appContextForUiStyle)
+    }
+    val appUiStyle by com.kestrel.core.preferences.AppUiStylePrefsStore.state.collectAsStateWithLifecycle()
+    if (appUiStyle.homeStyle != com.kestrel.core.preferences.KizakuHomeStyle.CLASSIC_KIZAKU) {
+        val activeProviderName = state.providers.firstOrNull { it.providerId == state.selectedProviderId }?.name ?: "KizaKu"
+        val derivedHeroItems = state.rows.flatMap { it.items }.distinctBy { it.id }.take(6)
+        KizakuSageHomeScreen(
+            style = appUiStyle.homeStyle,
+            providerLabel = activeProviderName,
+            heroItems = derivedHeroItems,
+            catalogRows = state.rows,
+            continueWatching = continueWatching,
+            watchlistCount = watchlist.size,
+            activeFilter = feedFilter,
+            onSelectFilter = onSelectFeedFilter,
+            onOpenProviderPicker = onOpenProviders,
+            onOpenSearch = onOpenSearch,
+            onOpenNotifications = onOpenNotifications,
+            onOpenMenu = onOpenSettings,
+            onOpenMedia = onOpenMedia,
+            onPlayMedia = { m -> onResumeMedia?.invoke(m) ?: onOpenMedia(m) },
+            onToggleWatchlist = viewModel::toggleWatchlist,
+            onOpenAiCurator = onOpenProviders,
+            onOpenWatchlist = onOpenExtensions,
             modifier = modifier
         )
         return
@@ -786,7 +818,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = customizeSettings.studio.customBrandTitle.ifBlank { "Kizaku" },
+                    text = customizeSettings.studio.customBrandTitle.ifBlank { "DreamTV" },
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (colors.isLightTheme && heroItems.isEmpty()) colors.textPrimary else Color.White,
@@ -1024,18 +1056,27 @@ fun ProviderSelectorSheet(
 ) {
     var query by remember { mutableStateOf("") }
     var selectedFamily by remember { mutableStateOf<RepoType?>(null) }
+    var selectedContentType by remember { mutableStateOf(ProviderContentTypeFilter.ALL) }
 
     val availableFamilies = remember(providers) {
         providers.map { it.repoType }.distinct().sortedBy { it.ordinal }
     }
-    val filtered = remember(providers, query, selectedFamily) {
+    val availableContentTypes = remember(providers) {
+        ProviderContentTypeFilter.entries.filter { filter ->
+            filter == ProviderContentTypeFilter.ALL || providers.any { p -> p.matchesContentType(filter) }
+        }
+    }
+    val filtered = remember(providers, query, selectedFamily, selectedContentType) {
         val q = query.trim().lowercase(Locale.US)
         providers.filter { p ->
-            val typeLabel = providerEcosystemLabel(p.repoType).lowercase(Locale.US)
+            val ecoLabel = providerEcosystemLabel(p.repoType).lowercase(Locale.US)
+            val typesText = p.contentTypeLabels().joinToString(" ").lowercase(Locale.US)
             (selectedFamily == null || p.repoType == selectedFamily) &&
+                p.matchesContentType(selectedContentType) &&
                 (q.isEmpty() ||
                     p.name.lowercase(Locale.US).contains(q) ||
-                    typeLabel.contains(q) ||
+                    ecoLabel.contains(q) ||
+                    typesText.contains(q) ||
                     p.language.lowercase(Locale.US).contains(q))
         }.distinctBy { it.providerId }
     }
@@ -1153,7 +1194,30 @@ fun ProviderSelectorSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Ecosystem / Provider Type filter chips
+                // Content Type filter chips (All, Movies, Series, Anime, Live, Others)
+                if (availableContentTypes.size > 1) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(availableContentTypes, key = { "ctype_${it.name}" }) { cType ->
+                            val active = selectedContentType == cType
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (active) pillAccent else pillIdle)
+                                    .clickable { selectedContentType = cType }
+                                    .padding(horizontal = 15.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = cType.label,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (active) Color(0xFF140F20) else textPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Ecosystem / App runtime filter chips (CloudStream, SkyStream, Stremio, etc.)
                 if (availableFamilies.size > 1) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item(key = "fam_all") {
@@ -1161,15 +1225,20 @@ fun ProviderSelectorSheet(
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(if (active) pillAccent else pillIdle)
+                                    .background(if (active) pillAccent.copy(alpha = 0.24f) else pillIdle)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (active) pillAccent else Color.Transparent,
+                                        shape = CircleShape
+                                    )
                                     .clickable { selectedFamily = null }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    text = "Tüm türler",
-                                    fontSize = 12.5.sp,
+                                    text = "Tüm uygulamalar",
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (active) Color(0xFF140F20) else textPrimary
+                                    color = if (active) pillAccent else textPrimary
                                 )
                             }
                         }
@@ -1178,15 +1247,20 @@ fun ProviderSelectorSheet(
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(if (active) pillAccent else pillIdle)
+                                    .background(if (active) pillAccent.copy(alpha = 0.24f) else pillIdle)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (active) pillAccent else Color.Transparent,
+                                        shape = CircleShape
+                                    )
                                     .clickable { selectedFamily = fam }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = providerEcosystemLabel(fam),
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (active) Color(0xFF140F20) else textPrimary
+                                    color = if (active) pillAccent else textPrimary
                                 )
                             }
                         }
@@ -1218,12 +1292,7 @@ fun ProviderSelectorSheet(
                             val active = provider.providerId == selectedProviderId
                             val ecoLabel = providerEcosystemLabel(provider.repoType)
                             val langCode = provider.language.trim().ifBlank { "EN" }.uppercase(Locale.US)
-                            val typeSummary = provider.supportedTypes
-                                .firstOrNull()
-                                ?.name
-                                ?.lowercase(Locale.US)
-                                ?.replaceFirstChar { it.uppercaseChar() }
-                                ?.replace("_", " ")
+                            val typeSummary = provider.contentTypeLabels().take(2).joinToString(", ").ifBlank { null }
                             val subtitleText = listOfNotNull(langCode, ecoLabel, typeSummary).joinToString(" · ")
                             val monogram = provider.name
                                 .replace(Regex("[^A-Za-z0-9]"), "")
@@ -1260,7 +1329,8 @@ fun ProviderSelectorSheet(
                                             iconUrl = provider.iconUrl,
                                             accentColor = pillAccent,
                                             size = 42.dp,
-                                            cornerRadius = 21.dp
+                                            cornerRadius = 21.dp,
+                                            providerId = provider.providerId
                                         )
                                     } else {
                                         Text(
@@ -1325,6 +1395,40 @@ fun ProviderSelectorSheet(
         }
     }
 }
+
+private enum class ProviderContentTypeFilter(val label: String) {
+    ALL("All"),
+    MOVIES("Filmler"),
+    SERIES("Series"),
+    ANIME("Anime"),
+    LIVE("Live"),
+    OTHERS("Others")
+}
+
+private fun ProviderOption.matchesContentType(filter: ProviderContentTypeFilter): Boolean = when (filter) {
+    ProviderContentTypeFilter.ALL -> true
+    ProviderContentTypeFilter.MOVIES -> MediaType.MOVIE in supportedTypes
+    ProviderContentTypeFilter.SERIES -> MediaType.TV_SERIES in supportedTypes
+    ProviderContentTypeFilter.ANIME -> isAnimeSource || MediaType.ANIME in supportedTypes || MediaType.OVA in supportedTypes
+    ProviderContentTypeFilter.LIVE -> MediaType.LIVE in supportedTypes || name.contains("live", ignoreCase = true) || name.contains("iptv", ignoreCase = true) || name.contains("sport", ignoreCase = true)
+    ProviderContentTypeFilter.OTHERS -> supportedTypes.isEmpty() ||
+        MediaType.CARTOON in supportedTypes ||
+        MediaType.DOCUMENTARY in supportedTypes ||
+        MediaType.OTHER in supportedTypes ||
+        (MediaType.MOVIE !in supportedTypes && MediaType.TV_SERIES !in supportedTypes &&
+            MediaType.ANIME !in supportedTypes && MediaType.OVA !in supportedTypes &&
+            MediaType.LIVE !in supportedTypes)
+}
+
+private fun ProviderOption.contentTypeLabels(): List<String> = buildList {
+    if (MediaType.MOVIE in supportedTypes) add("Filmler")
+    if (MediaType.TV_SERIES in supportedTypes) add("Series")
+    if (isAnimeSource || MediaType.ANIME in supportedTypes || MediaType.OVA in supportedTypes) add("Anime")
+    if (MediaType.LIVE in supportedTypes) add("Live")
+    if (MediaType.CARTOON in supportedTypes) add("Cartoon")
+    if (MediaType.DOCUMENTARY in supportedTypes) add("Docs")
+    if (isEmpty() || MediaType.OTHER in supportedTypes) add("Others")
+}.distinct()
 
 private fun providerEcosystemLabel(repoType: RepoType): String = when (repoType) {
     RepoType.CLOUDSTREAM -> "CloudStream"
@@ -1432,3 +1536,4 @@ private fun HeroPagerDots(
         }
     }
 }
+

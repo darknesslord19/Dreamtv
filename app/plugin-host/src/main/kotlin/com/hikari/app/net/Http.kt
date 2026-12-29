@@ -337,6 +337,7 @@ object Http {
 
     private fun applyHeaders(builder: Request.Builder, headers: Map<String, String>, url: String) {
         val solvedUa = KestrelCookieJar.getUserAgentForHost(url)
+        val hasClearance = solvedUa != null && KestrelCookieJar.hasCfClearanceCookie(url)
         var hasUa = false
         headers.forEach { (k, v) ->
             if (v.isBlank()) return@forEach
@@ -345,7 +346,7 @@ object Http {
             }
             if (k.equals("user-agent", ignoreCase = true)) {
                 hasUa = true
-                builder.header(k, solvedUa ?: v)
+                builder.header(k, if (hasClearance && solvedUa != null) solvedUa else v)
             } else {
                 builder.header(k, v)
             }

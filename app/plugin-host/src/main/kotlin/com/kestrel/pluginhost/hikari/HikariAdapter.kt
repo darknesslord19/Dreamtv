@@ -7,7 +7,7 @@ import com.hikari.ext.HikariEpisode
 import com.hikari.ext.HikariMedia
 import com.hikari.ext.HikariMediaType
 import com.hikari.ext.HikariProvider
-import com.hikari.ext.HikariStream
+import com.kestrel.core.network.KestrelHeaderSanitizer
 import com.kestrel.core.perf.BackgroundThreadPriority
 import com.kestrel.domain.model.CatalogRow
 import com.kestrel.domain.model.Episode
@@ -23,6 +23,8 @@ import com.kestrel.domain.model.StreamSource
 import com.kestrel.domain.model.SubtitleTrack
 import com.kestrel.domain.provider.SourceProvider
 import com.kestrel.pluginhost.PluginSandbox
+import com.kestrel.pluginhost.compat.ProviderCompatGuard
+import com.kestrel.pluginhost.compat.SmartTubeAudioResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -40,10 +42,11 @@ import java.util.concurrent.ConcurrentHashMap
  * Adapts a DEX-loaded [HikariProvider] into Kizaku's [SourceProvider].
  *
  * Key reliability guarantees:
- * - Multi-catalog providers (e.g. 51CG with 27 category walls) are fetched in responsive
- *   batches rather than blocking home startup for 40+ seconds.
- * - Completed rows are collected incrementally so a single slow category or soft timeout
- *   NEVER discards rows that already succeeded.
+ * - Multi-catalog providers are fetched in responsive batches rather than blocking home startup.
+ * - Completed rows are collected incrementally so a single slow category never discards rows.
+ * - All stream/subtitle headers are sanitized via [KestrelHeaderSanitizer].
+ * - Adaptive video+audio streams are paired via [SmartTubeAudioResolver].
+ * - Search, load, and stream resolution are guarded via [ProviderCompatGuard].
  */
 class HikariAdapter(
     private val plugin: PluginMetadata,
@@ -84,16 +87,11 @@ class HikariAdapter(
             if (allCatalogs.isEmpty()) return@execute emptyList()
 
             val safePage = page.coerceAtLeast(1)
-
-            // Providers like 51CG expose 20–30+ catalogs where each card triggers image/translation
-            // requests. Fetch catalogs in clean slices so page 1 renders fast and later pages reveal
-            // additional catalog rows without exceeding the sandbox timeout.
             val batchCatalogs: List<HikariCatalog>
             val catalogPage: Int
             if (allCatalogs.size > MAX_CATALOGS_PER_HOME_BATCH) {
                 val startIndex = (safePage - 1) * MAX_CATALOGS_PER_HOME_BATCH
                 if (startIndex >= allCatalogs.size) {
-                    // All catalog slices already shown: cycle page 2+ inside the primary catalogs.
                     batchCatalogs = allCatalogs.take(MAX_CATALOGS_PER_HOME_BATCH)
                     catalogPage = ((startIndex - allCatalogs.size) / MAX_CATALOGS_PER_HOME_BATCH) + 2
                 } else {
@@ -109,7 +107,6 @@ class HikariAdapter(
             val completedByIndex = ConcurrentHashMap<Int, CatalogRow>()
             val semaphore = Semaphore(MAX_CONCURRENT_CATALOGS)
 
-            // Soft budget ensures we ALWAYS return any rows that loaded before the hard timeout.
             withTimeoutOrNull(CATALOG_SOFT_BUDGET_MS) {
                 coroutineScope {
                     batchCatalogs.mapIndexed { index, cat ->
@@ -155,59 +152,77 @@ class HikariAdapter(
         }
 
     override suspend fun search(query: String, page: Int): Result<List<MediaSummary>> =
-        sandbox.execute(pluginId = pluginId, timeoutMs = 28_000L) {
-            val trimmed = query.trim()
-            if (trimmed.isBlank()) return@execute emptyList()
-            provider.search(trimmed, page.coerceAtLeast(1))
-                .mapNotNull { runCatching { mapMediaSummary(it) }.getOrNull() }
+        ProviderCompatGuard.executeGuarded(
+            providerId = providerId,
+            providerName = name,
+            ecosystem = "HIKARI",
+            language = language,
+            iconUrl = iconUrl,
+            timeoutMs = 34_000L
+        ) {
+            sandbox.execute(pluginId = pluginId, timeoutMs = 32_000L) {
+                val trimmed = query.trim()
+                if (trimmed.isBlank()) return@execute emptyList()
+                provider.search(trimmed, page.coerceAtLeast(1))
+                    .mapNotNull { runCatching { mapMediaSummary(it) }.getOrNull() }
+            }.getOrThrow()
         }
 
     override suspend fun load(url: String): Result<MediaDetails> =
-        sandbox.execute(pluginId = pluginId, timeoutMs = 30_000L) {
-            val seedMedia = decodeMediaToken(url)
-            val meta = runCatching { provider.getMeta(seedMedia) }.getOrElse { seedMedia }
-            val episodes = runCatching { provider.getEpisodes(meta) }.getOrNull().orEmpty()
+        ProviderCompatGuard.executeGuarded(
+            providerId = providerId,
+            providerName = name,
+            ecosystem = "HIKARI",
+            language = language,
+            iconUrl = iconUrl,
+            timeoutMs = 36_000L
+        ) {
+            sandbox.execute(pluginId = pluginId, timeoutMs = 34_000L) {
+                val seedMedia = decodeMediaToken(url)
+                val meta = runCatching { provider.getMeta(seedMedia) }.getOrElse { seedMedia }
+                val episodes = runCatching { provider.getEpisodes(meta) }.getOrNull().orEmpty()
 
-            val mappedEpisodes = episodes.mapIndexed { idx, ep ->
-                Episode(
-                    id = stableId("$providerId:${meta.id}:${ep.id}:${ep.season}:${ep.number}:$idx"),
-                    name = ep.name?.takeIf { it.isNotBlank() } ?: "Episode ${ep.number}",
-                    season = ep.season,
-                    episodeNumber = ep.number,
-                    dataUrl = encodeEpisodeToken(meta, ep),
-                    posterUrl = resolveUrl(ep.image)
+                val mappedEpisodes = episodes.mapIndexed { idx, ep ->
+                    Episode(
+                        id = stableId("$providerId:${meta.id}:${ep.id}:${ep.season}:${ep.number}:$idx"),
+                        name = ep.name?.takeIf { it.isNotBlank() } ?: "Episode ${ep.number}",
+                        season = ep.season,
+                        episodeNumber = ep.number,
+                        dataUrl = encodeEpisodeToken(meta, ep),
+                        posterUrl = resolveUrl(ep.image)
+                    )
+                }
+
+                val seasons = mappedEpisodes.mapNotNull { it.season }
+                    .distinct()
+                    .sorted()
+                    .map { s -> SeasonInfo(season = s, name = "Season $s") }
+
+                val poster = resolveUrl(meta.posterUrl)
+                val backdrop = resolveUrl(meta.backdropUrl) ?: poster
+                val playData = if (mappedEpisodes.isEmpty()) encodeMediaToken(meta) else null
+
+                MediaDetails(
+                    id = stableId("$providerId:${meta.id}"),
+                    providerId = providerId,
+                    providerName = name,
+                    title = meta.title.ifBlank { seedMedia.title },
+                    url = encodeMediaToken(meta),
+                    type = if (mappedEpisodes.size > 1) MediaType.TV_SERIES else mapMediaType(meta.type),
+                    plot = meta.overview?.takeIf { it.isNotBlank() },
+                    posterUrl = poster,
+                    backdropUrl = backdrop,
+                    year = meta.year,
+                    tags = meta.genres.filter { it.isNotBlank() },
+                    seasons = seasons,
+                    episodes = mappedEpisodes,
+                    playDataUrl = playData
                 )
-            }
-
-            val seasons = mappedEpisodes.mapNotNull { it.season }
-                .distinct()
-                .sorted()
-                .map { s -> SeasonInfo(season = s, name = "Season $s") }
-
-            val poster = resolveUrl(meta.posterUrl)
-            val backdrop = resolveUrl(meta.backdropUrl) ?: poster
-            val playData = if (mappedEpisodes.isEmpty()) encodeMediaToken(meta) else null
-
-            MediaDetails(
-                id = stableId("$providerId:${meta.id}"),
-                providerId = providerId,
-                providerName = name,
-                title = meta.title.ifBlank { seedMedia.title },
-                url = encodeMediaToken(meta),
-                type = if (mappedEpisodes.size > 1) MediaType.TV_SERIES else mapMediaType(meta.type),
-                plot = meta.overview?.takeIf { it.isNotBlank() },
-                posterUrl = poster,
-                backdropUrl = backdrop,
-                year = meta.year,
-                tags = meta.genres.filter { it.isNotBlank() },
-                seasons = seasons,
-                episodes = mappedEpisodes,
-                playDataUrl = playData
-            )
+            }.getOrThrow()
         }
 
     override suspend fun getLinks(data: String): Result<ResolvedLinks> =
-        getLinks(data = data, timeoutMs = 25_000L)
+        getLinks(data = data, timeoutMs = 38_000L)
 
     override suspend fun getLinks(data: String, timeoutMs: Long): Result<ResolvedLinks> =
         getLinksStreaming(
@@ -222,80 +237,102 @@ class HikariAdapter(
         timeoutMs: Long,
         onStream: (StreamSource) -> Unit,
         onSubtitle: (SubtitleTrack) -> Unit
-    ): Result<ResolvedLinks> =
-        sandbox.execute(
-            pluginId = pluginId,
-            timeoutMs = timeoutMs.coerceIn(4_000L, 45_000L),
-            maxRetries = 0
+    ): Result<ResolvedLinks> {
+        val effectiveTimeout = timeoutMs.coerceIn(22_000L, 48_000L)
+        return ProviderCompatGuard.executeGuarded(
+            providerId = providerId,
+            providerName = name,
+            ecosystem = "HIKARI",
+            language = language,
+            iconUrl = iconUrl,
+            timeoutMs = effectiveTimeout + 2_000L
         ) {
-            BackgroundThreadPriority.runWithElevatedPriority {
-                val (media, episode) = decodeEpisodeOrMediaToken(data)
-                val rawStreams = provider.getStreams(media, episode)
-                val streams = mutableListOf<StreamSource>()
-                val allSubtitles = mutableListOf<SubtitleTrack>()
-                val seenStreamKeys = HashSet<String>()
-                val seenSubKeys = HashSet<String>()
+            sandbox.execute(
+                pluginId = pluginId,
+                timeoutMs = effectiveTimeout,
+                maxRetries = 0
+            ) {
+                BackgroundThreadPriority.runWithElevatedPriority {
+                    val (media, episode) = decodeEpisodeOrMediaToken(data)
+                    val rawStreams = provider.getStreams(media, episode)
+                    val streams = mutableListOf<StreamSource>()
+                    val allSubtitles = mutableListOf<SubtitleTrack>()
+                    val seenStreamKeys = HashSet<String>()
+                    val seenSubKeys = HashSet<String>()
 
-                rawStreams.forEachIndexed { idx, s ->
-                    val subs = s.subtitles
-                        .filter { it.url.isNotBlank() }
-                        .map { sub ->
-                            SubtitleTrack(
-                                url = resolveUrl(sub.url) ?: sub.url,
-                                language = sub.lang.ifBlank { "en" },
-                                label = sub.lang.ifBlank { "Subtitles" }
-                            )
-                        }
-                    subs.forEach { sub ->
-                        if (seenSubKeys.add("${sub.url}|${sub.language}")) {
-                            allSubtitles.add(sub)
-                            onSubtitle(sub)
-                        }
-                    }
-
-                    val streamUrl = resolveUrl(s.url)
-                    if (!streamUrl.isNullOrBlank() && !s.externalUrl) {
-                        val isTorrentStream = s.isTorrent ||
-                            streamUrl.startsWith("magnet:", ignoreCase = true) ||
-                            streamUrl.endsWith(".torrent", ignoreCase = true)
-                        val format = when {
-                            isTorrentStream -> StreamFormat.OTHER
-                            s.isM3u8 -> StreamFormat.HLS
-                            s.isMpd -> StreamFormat.DASH
-                            else -> inferFormatFromUrl(streamUrl)
-                        }
-                        val qualityScore = parseQualityScore(s.name, streamUrl)
-                        val qualityLabel = parseQualityLabel(s.name, qualityScore)
-                        val mapped = StreamSource(
-                            id = stableId("$providerId:$streamUrl:${s.name}:$idx"),
-                            providerId = providerId,
-                            providerName = name,
-                            extractorName = s.name.ifBlank { name },
-                            url = streamUrl,
-                            qualityLabel = qualityLabel,
-                            qualityScore = qualityScore,
-                            format = format,
-                            headers = s.headers,
-                            referer = s.headers.entries
+                    rawStreams.forEachIndexed { idx, s ->
+                        runCatching {
+                            val rawRef = s.headers.entries
                                 .firstOrNull { it.key.equals("referer", ignoreCase = true) }
-                                ?.value,
-                            subtitles = subs,
-                            torrentDownloadUrl = if (isTorrentStream) streamUrl else null,
-                            isTorrent = isTorrentStream
-                        )
-                        if (seenStreamKeys.add("${mapped.url}|${mapped.extractorName}")) {
-                            streams.add(mapped)
-                            onStream(mapped)
+                                ?.value
+                            val subs = s.subtitles
+                                .filter { it.url.isNotBlank() }
+                                .map { sub ->
+                                    SubtitleTrack(
+                                        url = resolveUrl(sub.url) ?: sub.url,
+                                        language = sub.lang.ifBlank { "en" },
+                                        label = sub.lang.ifBlank { "Subtitles" }
+                                    )
+                                }
+                            subs.forEach { sub ->
+                                if (seenSubKeys.add("${sub.url}|${sub.language}")) {
+                                    allSubtitles.add(sub)
+                                    onSubtitle(sub)
+                                }
+                            }
+
+                            val streamUrl = resolveUrl(s.url)
+                            if (!streamUrl.isNullOrBlank() && !s.externalUrl) {
+                                val (_, safeHeaders) = KestrelHeaderSanitizer.preparePlaybackHeaders(
+                                    url = streamUrl,
+                                    rawHeaders = s.headers,
+                                    referer = rawRef
+                                )
+                                val isTorrentStream = s.isTorrent ||
+                                    streamUrl.startsWith("magnet:", ignoreCase = true) ||
+                                    streamUrl.endsWith(".torrent", ignoreCase = true)
+                                val format = when {
+                                    isTorrentStream -> StreamFormat.OTHER
+                                    s.isM3u8 -> StreamFormat.HLS
+                                    s.isMpd -> StreamFormat.DASH
+                                    else -> inferFormatFromUrl(streamUrl)
+                                }
+                                val qualityScore = parseQualityScore(s.name, streamUrl)
+                                val qualityLabel = parseQualityLabel(s.name, qualityScore)
+                                val mapped = StreamSource(
+                                    id = stableId("$providerId:$streamUrl:${s.name}:$idx"),
+                                    providerId = providerId,
+                                    providerName = name,
+                                    extractorName = s.name.ifBlank { name },
+                                    url = streamUrl,
+                                    qualityLabel = qualityLabel,
+                                    qualityScore = qualityScore,
+                                    format = format,
+                                    headers = safeHeaders,
+                                    referer = safeHeaders.entries
+                                        .firstOrNull { it.key.equals("referer", ignoreCase = true) }
+                                        ?.value,
+                                    subtitles = subs,
+                                    torrentDownloadUrl = if (isTorrentStream) streamUrl else null,
+                                    isTorrent = isTorrentStream
+                                )
+                                if (seenStreamKeys.add("${mapped.url}|${mapped.extractorName}")) {
+                                    streams.add(mapped)
+                                    onStream(mapped)
+                                }
+                            }
                         }
                     }
-                }
 
-                ResolvedLinks(
-                    streams = streams.sortedByDescending { it.qualityScore },
-                    subtitles = allSubtitles
-                )
-            }
+                    val paired = SmartTubeAudioResolver.attachCompanionAudio(streams)
+                    ResolvedLinks(
+                        streams = paired.sortedByDescending { it.qualityScore },
+                        subtitles = allSubtitles
+                    )
+                }
+            }.getOrThrow()
         }
+    }
 
     private fun mapMediaSummary(media: HikariMedia): MediaSummary = MediaSummary(
         id = stableId("$providerId:${media.id}"),

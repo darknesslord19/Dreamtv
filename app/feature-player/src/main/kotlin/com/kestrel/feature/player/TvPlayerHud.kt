@@ -153,6 +153,9 @@ fun TvPlayerHudOverlay(
     onSelectSource: (StreamSource) -> Unit,
     onSelectSpeed: (Float) -> Unit,
     onSelectResizeMode: (Int) -> Unit,
+    zoomPercent: Int = 100,
+    onSelectZoomPercent: (Int) -> Unit = {},
+    onStartDpadZoomAdjust: () -> Unit = {},
     onSelectAudio: (TrackOption) -> Unit,
     onResetAudioDefault: () -> Unit,
     onSelectSubtitle: (TrackOption) -> Unit,
@@ -190,13 +193,20 @@ fun TvPlayerHudOverlay(
                 TvPlayerPopup.LANGUAGE -> languagePillFocus
                 else -> qualityPillFocus
             }
-            delay(40)
-            runCatching { targetFocus.requestFocus() }
+            repeat(5) { attempt ->
+                delay(if (attempt == 0) 40L else 80L)
+                if (runCatching { targetFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+            }
         } else if (showInlineEpisodes) {
-            delay(60)
-            runCatching { episodeStripFirstFocus.requestFocus() }
+            repeat(5) { attempt ->
+                delay(if (attempt == 0) 60L else 80L)
+                if (runCatching { episodeStripFirstFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+            }
         } else if (activePopup != TvPlayerPopup.NONE) {
-            runCatching { popupFirstFocus.requestFocus() }
+            repeat(5) { attempt ->
+                delay(if (attempt == 0) 40L else 80L)
+                if (runCatching { popupFirstFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+            }
         }
         previousPopup = activePopup
     }
@@ -524,6 +534,38 @@ fun TvPlayerHudOverlay(
                                         }
                                     }
                                 }
+                                // Percentage Zoom controls (100, 105, 110...200%) for D-pad remotes
+                                listOf(
+                                    "−5%" to { onSelectZoomPercent((zoomPercent - 5).coerceIn(100, 200)) },
+                                    "$zoomPercent% ▲▼" to onStartDpadZoomAdjust,
+                                    "+5%" to { onSelectZoomPercent((zoomPercent + 5).coerceIn(100, 200)) }
+                                ).forEach { (btnLabel, action) ->
+                                    var focused by remember { mutableStateOf(false) }
+                                    val shape = RoundedCornerShape(10.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .onFocusChanged { focused = it.isFocused }
+                                            .tvFocusable(
+                                                shape = shape,
+                                                focusedScale = 1.05f,
+                                                focusedBorderColor = Color.White,
+                                                unfocusedBorderColor = Color.White.copy(alpha = 0.24f),
+                                                focusedBackground = Color.Transparent,
+                                                unfocusedBackground = Color.Transparent,
+                                                onClick = action
+                                            )
+                                            .background(tvClassicGlassPillBrush(focused, zoomPercent > 100), shape)
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = btnLabel,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -762,7 +804,7 @@ fun TvPlayerHudOverlay(
 
                         if (episodes.isNotEmpty()) {
                             TvHudPill(
-                                text = "Episodes",
+                                text = "Bölümler",
                                 active = activePopup == TvPlayerPopup.EPISODES,
                                 scale = scale,
                                 focusRequester = episodesPillFocus,
@@ -775,7 +817,7 @@ fun TvPlayerHudOverlay(
                         }
 
                         TvHudPill(
-                            text = "Language",
+                            text = "Dil",
                             active = activePopup == TvPlayerPopup.LANGUAGE,
                             scale = scale,
                             focusRequester = languagePillFocus,

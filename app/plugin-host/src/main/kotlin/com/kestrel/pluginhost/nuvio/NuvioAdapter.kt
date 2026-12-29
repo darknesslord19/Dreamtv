@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.pluginhost.nuvio
 
+import com.kestrel.core.diag.KestrelCrashAndLogcatManager
+import com.kestrel.core.network.KestrelHeaderSanitizer
 import com.kestrel.domain.model.ActorCredit
 import com.kestrel.domain.model.CatalogRow
 import com.kestrel.domain.model.Episode
@@ -457,7 +459,8 @@ class NuvioAdapter(
                     }
                 }
 
-                val streamReferer = mergedHeaders.entries
+                val safeHeaders = KestrelHeaderSanitizer.sanitizeMap(mergedHeaders)
+                val streamReferer = safeHeaders.entries
                     .firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value
                 val streamUrl = when {
                     rawStreamUrl.startsWith("http://", ignoreCase = true) ||
@@ -503,17 +506,23 @@ class NuvioAdapter(
                 }
 
                 val lowerUrl = streamUrl.lowercase()
+                val pathOnly = lowerUrl.substringBefore('?').substringBefore('#')
+                val queryOnly = lowerUrl.substringAfter('?', "").substringBefore('#')
                 val declaredType = listOf("type", "format")
                     .firstNotNullOfOrNull { k -> if (!obj.isNull(k)) obj.optString(k).lowercase() else null }
                     .orEmpty()
                 val isHlsFlag = obj.optBoolean("isHls", false) || obj.optBoolean("isM3U8", false) || obj.optBoolean("isM3u8", false)
+                val isHlsQuery = "format=hls" in queryOnly || "type=hls" in queryOnly ||
+                    "mime=hls" in queryOnly || "format=m3u8" in queryOnly || "mpegurl" in queryOnly
+                val isDashQuery = "format=dash" in queryOnly || "type=dash" in queryOnly || "dash+xml" in queryOnly
                 val format = when {
-                    isHlsFlag || ".m3u8" in lowerUrl || "/hls/" in lowerUrl || "m3u8" in lowerUrl ||
-                        "master.txt" in lowerUrl || "m3u8" in declaredType || "hls" in declaredType ||
+                    isHlsFlag || pathOnly.endsWith(".m3u8") || pathOnly.endsWith(".m3u") ||
+                        "/hls/" in pathOnly || "master.txt" in pathOnly || "playlist.txt" in pathOnly ||
+                        isHlsQuery || "m3u8" in declaredType || "hls" in declaredType ||
                         "mpegurl" in declaredType -> StreamFormat.HLS
-                    ".mpd" in lowerUrl || "mpd" in declaredType || "dash" in declaredType -> StreamFormat.DASH
-                    ".mp4" in lowerUrl || ".mkv" in lowerUrl || ".webm" in lowerUrl ||
-                        declaredType == "mp4" || declaredType == "mkv" -> StreamFormat.MP4
+                    pathOnly.endsWith(".mpd") || "/dash/" in pathOnly || isDashQuery ||
+                        "mpd" in declaredType || "dash" in declaredType -> StreamFormat.DASH
+                    pathOnly.endsWith(".mp4") || pathOnly.endsWith(".m4v") || declaredType == "mp4" -> StreamFormat.MP4
                     else -> StreamFormat.OTHER
                 }
 
@@ -557,17 +566,25 @@ class NuvioAdapter(
                         qualityLabel = qualityLabel,
                         qualityScore = qualityScore,
                         format = format,
-                        headers = mergedHeaders,
-                        referer = mergedHeaders["Referer"] ?: mergedHeaders["referer"],
+                        headers = safeHeaders,
+                        referer = streamReferer,
                         subtitles = itemSubsList
                     )
                 )
             }
         }
 
+        val deduped = streams.distinctBy { "${it.url}|${it.extractorName}" }.sortedByDescending { it.qualityScore }
+        KestrelCrashAndLogcatManager.logDiagnostic(
+            component = "NuvioAdapter",
+            provider = name,
+            operation = "parseStreams",
+            status = if (deduped.isNotEmpty()) "OK" else "NO_SERVERS",
+            details = "raw=${streamsArr?.length() ?: 0} emitted=${deduped.size} subs=${subtitles.size}"
+        )
         return ResolvedLinks(
-            streams = streams.distinctBy { it.url }.sortedByDescending { it.qualityScore },
-            subtitles = subtitles.distinctBy { it.url }
+            streams = deduped,
+            subtitles = subtitles.distinctBy { "${it.url}|${it.language}" }
         )
     }
 

@@ -894,7 +894,7 @@ private fun PhoneAddIptvPlaylistDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = Color.White.copy(alpha = 0.72f))
+                Text("İptal", color = Color.White.copy(alpha = 0.72f))
             }
         }
     )

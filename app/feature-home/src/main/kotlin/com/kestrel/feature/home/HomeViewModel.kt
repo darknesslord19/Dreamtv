@@ -250,7 +250,7 @@ class HomeViewModel @Inject constructor(
                             iconUrl = meta?.iconUrl ?: provider.iconUrl,
                             repoType = provider.repoType,
                             language = provider.language.ifBlank { meta?.language ?: "en" },
-                            authors = if (isUniversalScraper) listOf("Web Scraper") else meta?.authors.orEmpty(),
+                            authors = if (isUniversalScraper) listOf("Web Tarayıcı") else meta?.authors.orEmpty(),
                             supportedTypes = supportedTypes,
                             isAnimeSource = animeFlag,
                             hasSettings = canConfigure
@@ -259,7 +259,7 @@ class HomeViewModel @Inject constructor(
                 }.distinctBy { it.providerId } to syncDone
             }
                 .distinctUntilChanged()
-                .debounce(30L)
+                .debounce(350L)
                 .flowOn(Dispatchers.Default)
                 .catch { _ ->
                     _uiState.update { it.copy(isLoading = false) }
@@ -441,6 +441,12 @@ class HomeViewModel @Inject constructor(
         userPickedProvider = true
         PluginLoadPriority.preferredProviderId = providerId ?: "builtin"
         KestrelGlobalInterceptors.resetTransientBlocks()
+        // Clear any active Discover filter so switching providers actually displays that provider's catalog.
+        discoverJob?.cancel()
+        discoverJob = null
+        loadMoreJob?.cancel()
+        loadMoreJob = null
+        discoverRowsCache = emptyList()
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 homePrefs.edit().putString(KEY_LAST_PROVIDER, providerId ?: "").apply()
@@ -452,16 +458,19 @@ class HomeViewModel @Inject constructor(
         }
         val cachedForProvider = filterRows(allCachedRows, providerId)
         val shouldRefresh = (providerId != null && (hadError || cachedForProvider.isEmpty() || providerId !in explicitlyLoadedProviderIds)) ||
-            (providerId == null && allCachedRows.isEmpty())
+            (providerId == null && allCachedRows.map { it.providerId }.distinct().size < 2)
         val initialVisibleRows = cachedForProvider.ifEmpty {
             if (shouldRefresh) filterRows(snapshotFallbackRows, providerId) else emptyList()
         }
         _uiState.update { state ->
             state.copy(
                 selectedProviderId = providerId,
+                activeDiscoverType = null,
+                activeDiscoverGenre = null,
                 rows = initialVisibleRows,
                 isLoading = shouldRefresh && initialVisibleRows.isEmpty(),
                 isRefreshing = shouldRefresh,
+                isLoadingMore = false,
                 providerErrors = filterErrors(allCachedErrors, providerId)
             )
         }
@@ -1253,6 +1262,7 @@ class HomeViewModel @Inject constructor(
                     val typeMatches = when (type) {
                         HomeDiscoverType.MOVIES -> item.type == MediaType.MOVIE
                         HomeDiscoverType.TV_SHOWS -> item.type == MediaType.TV_SERIES
+                        HomeDiscoverType.TV -> item.type == MediaType.LIVE || item.type == MediaType.TV_SERIES
                         HomeDiscoverType.ANIME -> item.type == MediaType.ANIME || item.type == MediaType.OVA
                         HomeDiscoverType.FOR_YOU -> true
                     }
@@ -1267,6 +1277,7 @@ class HomeViewModel @Inject constructor(
                     when (type) {
                         HomeDiscoverType.MOVIES -> item.type == MediaType.MOVIE
                         HomeDiscoverType.TV_SHOWS -> item.type == MediaType.TV_SERIES
+                        HomeDiscoverType.TV -> item.type == MediaType.LIVE || item.type == MediaType.TV_SERIES
                         HomeDiscoverType.ANIME -> item.type == MediaType.ANIME || item.type == MediaType.OVA
                         HomeDiscoverType.FOR_YOU -> true
                     }

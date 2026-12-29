@@ -575,7 +575,7 @@ fun SnapshotArchiveAtelierPage(
                             .height(44.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("Cancel", color = Color.White)
+                        Text("İptal", color = Color.White)
                     }
                     Button(
                         onClick = {
@@ -731,7 +731,7 @@ private fun GithubGistConfigDialog(
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = Color.White.copy(alpha = 0.7f))
+                    Text("İptal", color = Color.White.copy(alpha = 0.7f))
                 }
                 Button(
                     onClick = {

@@ -5,6 +5,7 @@ enum class HomeDiscoverType(val label: String) {
     FOR_YOU("For you"),
     MOVIES("Movies"),
     TV_SHOWS("TV shows"),
+    TV("TV"),
     ANIME("Anime")
 }
 

@@ -2,6 +2,8 @@
 package com.kestrel.pluginhost.skystream
 
 import android.util.Base64
+import com.kestrel.core.diag.KestrelCrashAndLogcatManager
+import com.kestrel.core.network.KestrelHeaderSanitizer
 import com.kestrel.domain.model.ActorCredit
 import com.kestrel.domain.model.CatalogRow
 import com.kestrel.domain.model.Episode
@@ -18,6 +20,8 @@ import com.kestrel.domain.model.SubtitleTrack
 import com.kestrel.domain.model.TrailerInfo
 import com.kestrel.domain.provider.SourceProvider
 import com.kestrel.pluginhost.PluginSandbox
+import com.kestrel.pluginhost.compat.ProviderCompatGuard
+import com.kestrel.pluginhost.compat.SmartTubeAudioResolver
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -66,328 +70,392 @@ class SkyStreamAdapter(
     }
 
     override suspend fun getCatalog(page: Int): Result<List<CatalogRow>> =
-        sandbox.execute(pluginId = pluginId, timeoutMs = 45_000L) {
-            if (page > 1) return@execute emptyList()
-            val out = engine.getHome(
-                pluginId = pluginId,
-                packageName = plugin.internalName,
-                payload = readPayload(),
-                timeoutMs = 40_000L
-            )
-            throwIfFailed(out, "$name failed to load catalog")
-            val data = out.opt("data") ?: return@execute emptyList()
-            val rows = mutableListOf<CatalogRow>()
-            when (data) {
-                is JSONObject -> {
-                    val keys = data.keys()
-                    while (keys.hasNext()) {
-                        val sectionTitle = keys.next()
-                        val arr = data.optJSONArray(sectionTitle) ?: continue
-                        val items = parseItemList(arr)
-                        if (items.isNotEmpty()) {
-                            rows.add(
-                                CatalogRow(
-                                    id = stableId("$providerId:$sectionTitle"),
-                                    providerId = providerId,
-                                    providerName = name,
-                                    title = sectionTitle,
-                                    items = items,
-                                    hasNextPage = false
-                                )
-                            )
-                        }
-                    }
-                }
-                is JSONArray -> {
-                    val first = data.optJSONObject(0)
-                    if (first != null && (first.has("items") || first.has("list") || first.has("data"))) {
-                        for (i in 0 until data.length()) {
-                            val sec = data.optJSONObject(i) ?: continue
-                            val title = sec.optString("title").ifBlank { sec.optString("name") }.ifBlank { "Row ${i + 1}" }
-                            val arr = sec.optJSONArray("items") ?: sec.optJSONArray("list") ?: sec.optJSONArray("data")
+        ProviderCompatGuard.executeGuarded(
+            providerId = providerId,
+            providerName = name,
+            ecosystem = "SKYSTREAM",
+            language = language,
+            iconUrl = iconUrl,
+            timeoutMs = 46_000L
+        ) {
+            sandbox.execute(pluginId = pluginId, timeoutMs = 45_000L) {
+                if (page > 1) return@execute emptyList()
+                val out = engine.getHome(
+                    pluginId = pluginId,
+                    packageName = plugin.internalName,
+                    payload = readPayload(),
+                    timeoutMs = 40_000L
+                )
+                throwIfFailed(out, "$name failed to load catalog")
+                val data = out.opt("data") ?: return@execute emptyList()
+                val rows = mutableListOf<CatalogRow>()
+                when (data) {
+                    is JSONObject -> {
+                        val keys = data.keys()
+                        while (keys.hasNext()) {
+                            val sectionTitle = keys.next()
+                            val arr = data.optJSONArray(sectionTitle) ?: continue
                             val items = parseItemList(arr)
                             if (items.isNotEmpty()) {
                                 rows.add(
                                     CatalogRow(
-                                        id = stableId("$providerId:$title:$i"),
+                                        id = stableId("$providerId:$sectionTitle"),
                                         providerId = providerId,
                                         providerName = name,
-                                        title = title,
+                                        title = sectionTitle,
                                         items = items,
                                         hasNextPage = false
                                     )
                                 )
                             }
                         }
-                    } else {
-                        val items = parseItemList(data)
-                        if (items.isNotEmpty()) {
-                            rows.add(
-                                CatalogRow(
-                                    id = stableId("$providerId:featured"),
-                                    providerId = providerId,
-                                    providerName = name,
-                                    title = "Featured",
-                                    items = items,
-                                    hasNextPage = false
+                    }
+                    is JSONArray -> {
+                        val first = data.optJSONObject(0)
+                        if (first != null && (first.has("items") || first.has("list") || first.has("data"))) {
+                            for (i in 0 until data.length()) {
+                                val sec = data.optJSONObject(i) ?: continue
+                                val title = sec.optString("title").ifBlank { sec.optString("name") }.ifBlank { "Row ${i + 1}" }
+                                val arr = sec.optJSONArray("items") ?: sec.optJSONArray("list") ?: sec.optJSONArray("data")
+                                val items = parseItemList(arr)
+                                if (items.isNotEmpty()) {
+                                    rows.add(
+                                        CatalogRow(
+                                            id = stableId("$providerId:$title:$i"),
+                                            providerId = providerId,
+                                            providerName = name,
+                                            title = title,
+                                            items = items,
+                                            hasNextPage = false
+                                        )
+                                    )
+                                }
+                            }
+                        } else {
+                            val items = parseItemList(data)
+                            if (items.isNotEmpty()) {
+                                rows.add(
+                                    CatalogRow(
+                                        id = stableId("$providerId:featured"),
+                                        providerId = providerId,
+                                        providerName = name,
+                                        title = "Öne Çıkan",
+                                        items = items,
+                                        hasNextPage = false
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
-            }
-            rows
+                rows
+            }.getOrThrow()
         }
 
     override suspend fun search(query: String, page: Int): Result<List<MediaSummary>> =
-        sandbox.execute(pluginId = pluginId, timeoutMs = 35_000L) {
-            if (page > 1) return@execute emptyList()
-            val trimmed = query.trim()
-            if (trimmed.isBlank()) return@execute emptyList()
-            val out = engine.search(
-                pluginId = pluginId,
-                packageName = plugin.internalName,
-                payload = readPayload(),
-                query = trimmed,
-                timeoutMs = 30_000L
-            )
-            throwIfFailed(out, "$name search failed")
-            parseItemList(out.optJSONArray("data"))
+        ProviderCompatGuard.executeGuarded(
+            providerId = providerId,
+            providerName = name,
+            ecosystem = "SKYSTREAM",
+            language = language,
+            iconUrl = iconUrl,
+            timeoutMs = 36_000L
+        ) {
+            sandbox.execute(pluginId = pluginId, timeoutMs = 35_000L) {
+                if (page > 1) return@execute emptyList()
+                val trimmed = query.trim()
+                if (trimmed.isBlank()) return@execute emptyList()
+                val out = engine.search(
+                    pluginId = pluginId,
+                    packageName = plugin.internalName,
+                    payload = readPayload(),
+                    query = trimmed,
+                    timeoutMs = 30_000L
+                )
+                throwIfFailed(out, "$name search failed")
+                parseItemList(out.optJSONArray("data"))
+            }.getOrThrow()
         }
 
     override suspend fun load(url: String): Result<MediaDetails> =
-        sandbox.execute(pluginId = pluginId, timeoutMs = 36_000L) {
-            val out = engine.load(
-                pluginId = pluginId,
-                packageName = plugin.internalName,
-                payload = readPayload(),
-                url = url,
-                timeoutMs = 32_000L
-            )
-            throwIfFailed(out, "$name failed to load details for $url")
-            val data = out.optJSONObject("data")
-                ?: error(out.optString("message").ifBlank { "$name returned no details for $url" })
+        ProviderCompatGuard.executeGuarded(
+            providerId = providerId,
+            providerName = name,
+            ecosystem = "SKYSTREAM",
+            language = language,
+            iconUrl = iconUrl,
+            timeoutMs = 38_000L
+        ) {
+            sandbox.execute(pluginId = pluginId, timeoutMs = 36_000L) {
+                val out = engine.load(
+                    pluginId = pluginId,
+                    packageName = plugin.internalName,
+                    payload = readPayload(),
+                    url = url,
+                    timeoutMs = 32_000L
+                )
+                throwIfFailed(out, "$name failed to load details for $url")
+                val data = out.optJSONObject("data")
+                    ?: error(out.optString("message").ifBlank { "$name returned no details for $url" })
 
-            val title = data.optString("title").ifBlank { data.optString("name") }.ifBlank { url }
-            val resolvedUrl = data.optString("url").ifBlank { url }
-            val poster = optNullableString(data, "posterUrl") ?: optNullableString(data, "poster")
-            val backdrop = optNullableString(data, "bannerUrl")
-                ?: optNullableString(data, "backdropUrl")
-                ?: poster
-            val logo = optNullableString(data, "logoUrl")
-            val plot = optNullableString(data, "description")
-                ?: optNullableString(data, "plot")
-                ?: optNullableString(data, "synopsis")
-            val year = parseYear(data)
-            val rating = data.optDouble("score").takeIf { !it.isNaN() && it > 0.0 }
-                ?: data.optDouble("rating").takeIf { !it.isNaN() && it > 0.0 }
+                val title = data.optString("title").ifBlank { data.optString("name") }.ifBlank { url }
+                val resolvedUrl = data.optString("url").ifBlank { url }
+                val poster = optNullableString(data, "posterUrl") ?: optNullableString(data, "poster")
+                val backdrop = optNullableString(data, "bannerUrl")
+                    ?: optNullableString(data, "backdropUrl")
+                    ?: poster
+                val logo = optNullableString(data, "logoUrl")
+                val plot = optNullableString(data, "description")
+                    ?: optNullableString(data, "plot")
+                    ?: optNullableString(data, "synopsis")
+                val year = parseYear(data)
+                val rating = data.optDouble("score").takeIf { !it.isNaN() && it > 0.0 }
+                    ?: data.optDouble("rating").takeIf { !it.isNaN() && it > 0.0 }
 
-            val tags = buildList {
-                val arr = data.optJSONArray("tags") ?: data.optJSONArray("genres")
-                if (arr != null) {
-                    for (i in 0 until arr.length()) {
-                        val t = arr.optString(i).trim()
-                        if (t.isNotBlank()) add(t)
-                    }
-                }
-            }
-
-            val actors = buildList {
-                val arr = data.optJSONArray("actors")
-                if (arr != null) {
-                    for (i in 0 until arr.length()) {
-                        val o = arr.optJSONObject(i) ?: continue
-                        val actorName = o.optString("name").trim()
-                        if (actorName.isNotBlank()) {
-                            add(
-                                ActorCredit(
-                                    name = actorName,
-                                    role = optNullableString(o, "role"),
-                                    imageUrl = optNullableString(o, "imageUrl") ?: optNullableString(o, "image")
-                                )
-                            )
+                val tags = buildList {
+                    val arr = data.optJSONArray("tags") ?: data.optJSONArray("genres")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val t = arr.optString(i).trim()
+                            if (t.isNotBlank()) add(t)
                         }
                     }
                 }
-            }
 
-            val trailers = buildList {
-                val arr = data.optJSONArray("trailers")
-                if (arr != null) {
-                    for (i in 0 until arr.length()) {
-                        val o = arr.optJSONObject(i) ?: continue
-                        val tUrl = o.optString("url").trim()
-                        if (tUrl.isNotBlank()) {
-                            add(
-                                TrailerInfo(
-                                    url = tUrl,
-                                    title = o.optString("name").ifBlank { o.optString("title") }.ifBlank { "Trailer" },
-                                    thumbnailUrl = optNullableString(o, "thumbnailUrl") ?: poster
+                val actors = buildList {
+                    val arr = data.optJSONArray("actors")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            val actorName = o.optString("name").trim()
+                            if (actorName.isNotBlank()) {
+                                add(
+                                    ActorCredit(
+                                        name = actorName,
+                                        role = optNullableString(o, "role"),
+                                        imageUrl = optNullableString(o, "imageUrl") ?: optNullableString(o, "image")
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
-            }
 
-            val epArr = data.optJSONArray("episodes") ?: JSONArray()
-            val episodes = buildList {
-                for (i in 0 until epArr.length()) {
-                    val o = epArr.optJSONObject(i) ?: continue
-                    val inlineStreams = o.optJSONArray("streams")
-                    val rawEpUrl = o.optString("url")
-                        .ifBlank { o.optString("dataUrl") }
-                        .ifBlank { o.optString("data") }
-                        .ifBlank { o.optString("link") }
-                        .trim()
-                    val epUrl = when {
-                        rawEpUrl.isNotBlank() -> rawEpUrl
-                        inlineStreams != null && inlineStreams.length() > 0 -> encodeInlineStreamsToken(inlineStreams)
-                        else -> ""
+                val trailers = buildList {
+                    val arr = data.optJSONArray("trailers")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            val tUrl = o.optString("url").trim()
+                            if (tUrl.isNotBlank()) {
+                                add(
+                                    TrailerInfo(
+                                        url = tUrl,
+                                        title = o.optString("name").ifBlank { o.optString("title") }.ifBlank { "Trailer" },
+                                        thumbnailUrl = optNullableString(o, "thumbnailUrl") ?: poster
+                                    )
+                                )
+                            }
+                        }
                     }
-                    if (epUrl.isBlank()) continue
-                    val season = o.optInt("season").takeIf { it > 0 } ?: 1
-                    val epNum = o.optInt("episode").takeIf { it > 0 }
-                        ?: o.optInt("episodeNumber").takeIf { it > 0 }
-                        ?: (i + 1)
-                    val epName = optNullableString(o, "name")
-                        ?: optNullableString(o, "title")
-                        ?: "Episode $epNum"
-                    add(
-                        Episode(
-                            id = stableId("$providerId:$resolvedUrl:$season:$epNum:$epUrl"),
-                            name = epName,
-                            season = season,
-                            episodeNumber = epNum,
-                            dataUrl = epUrl,
-                            posterUrl = optNullableString(o, "posterUrl") ?: optNullableString(o, "thumbnailUrl"),
-                            description = optNullableString(o, "description")
+                }
+
+                val epArr = data.optJSONArray("episodes") ?: JSONArray()
+                val episodes = buildList {
+                    for (i in 0 until epArr.length()) {
+                        val o = epArr.optJSONObject(i) ?: continue
+                        val inlineStreams = o.optJSONArray("streams")
+                        val rawEpUrl = o.optString("url")
+                            .ifBlank { o.optString("dataUrl") }
+                            .ifBlank { o.optString("data") }
+                            .ifBlank { o.optString("link") }
+                            .trim()
+                        val epUrl = when {
+                            rawEpUrl.isNotBlank() -> rawEpUrl
+                            inlineStreams != null && inlineStreams.length() > 0 -> encodeInlineStreamsToken(inlineStreams)
+                            else -> ""
+                        }
+                        if (epUrl.isBlank()) continue
+                        val season = o.optInt("season").takeIf { it > 0 } ?: 1
+                        val epNum = o.optInt("episode").takeIf { it > 0 }
+                            ?: o.optInt("episodeNumber").takeIf { it > 0 }
+                            ?: (i + 1)
+                        val epName = optNullableString(o, "name")
+                            ?: optNullableString(o, "title")
+                            ?: "Episode $epNum"
+                        add(
+                            Episode(
+                                id = stableId("$providerId:$resolvedUrl:$season:$epNum:$epUrl"),
+                                name = epName,
+                                season = season,
+                                episodeNumber = epNum,
+                                dataUrl = epUrl,
+                                posterUrl = optNullableString(o, "posterUrl") ?: optNullableString(o, "thumbnailUrl"),
+                                description = optNullableString(o, "description")
+                            )
                         )
-                    )
+                    }
                 }
-            }
 
-            val seasons = episodes.mapNotNull { it.season }
-                .distinct()
-                .sorted()
-                .map { s -> SeasonInfo(season = s, name = "Season $s") }
+                val seasons = episodes.mapNotNull { it.season }
+                    .distinct()
+                    .sorted()
+                    .map { s -> SeasonInfo(season = s, name = "Season $s") }
 
-            val rawType = data.optString("type").lowercase()
-            val mediaType = when {
-                "anime" in rawType -> MediaType.ANIME
-                episodes.size > 1 || "series" in rawType || "tv" in rawType -> MediaType.TV_SERIES
-                "live" in rawType -> MediaType.LIVE
-                else -> MediaType.MOVIE
-            }
+                val rawType = data.optString("type").lowercase()
+                val mediaType = when {
+                    "anime" in rawType -> MediaType.ANIME
+                    episodes.size > 1 || "series" in rawType || "tv" in rawType -> MediaType.TV_SERIES
+                    "live" in rawType -> MediaType.LIVE
+                    else -> MediaType.MOVIE
+                }
 
-            val topInlineStreams = data.optJSONArray("streams")?.takeIf { it.length() > 0 }
-            val playDataUrl = when {
-                episodes.size == 1 && (mediaType == MediaType.MOVIE || mediaType == MediaType.ANIME) ->
-                    episodes.first().dataUrl
-                episodes.isNotEmpty() -> null
-                topInlineStreams != null -> encodeInlineStreamsToken(topInlineStreams)
-                else -> optNullableString(data, "data")
-                    ?: optNullableString(data, "playData")
-                    ?: resolvedUrl
-            }
+                val topInlineStreams = data.optJSONArray("streams")?.takeIf { it.length() > 0 }
+                val playDataUrl = when {
+                    episodes.size == 1 && (mediaType == MediaType.MOVIE || mediaType == MediaType.ANIME) ->
+                        episodes.first().dataUrl
+                    episodes.isNotEmpty() -> null
+                    topInlineStreams != null -> encodeInlineStreamsToken(topInlineStreams)
+                    else -> optNullableString(data, "data")
+                        ?: optNullableString(data, "playData")
+                        ?: resolvedUrl
+                }
 
-            MediaDetails(
-                id = stableId("$providerId:$resolvedUrl"),
-                providerId = providerId,
-                providerName = name,
-                title = title,
-                url = resolvedUrl,
-                type = mediaType,
-                plot = plot,
-                posterUrl = poster,
-                backdropUrl = backdrop,
-                logoUrl = logo,
-                year = year,
-                rating = rating,
-                tags = tags,
-                actors = actors,
-                trailers = trailers,
-                seasons = seasons,
-                episodes = episodes,
-                playDataUrl = playDataUrl
-            )
+                MediaDetails(
+                    id = stableId("$providerId:$resolvedUrl"),
+                    providerId = providerId,
+                    providerName = name,
+                    title = title,
+                    url = resolvedUrl,
+                    type = mediaType,
+                    plot = plot,
+                    posterUrl = poster,
+                    backdropUrl = backdrop,
+                    logoUrl = logo,
+                    year = year,
+                    rating = rating,
+                    tags = tags,
+                    actors = actors,
+                    trailers = trailers,
+                    seasons = seasons,
+                    episodes = episodes,
+                    playDataUrl = playDataUrl
+                )
+            }.getOrThrow()
         }
 
     override suspend fun getLinks(data: String): Result<ResolvedLinks> =
         getLinks(data = data, timeoutMs = 45_000L)
 
-    override suspend fun getLinks(data: String, timeoutMs: Long): Result<ResolvedLinks> =
-        sandbox.execute(pluginId = pluginId, timeoutMs = timeoutMs.coerceAtLeast(10_000L)) {
-            val arr: JSONArray = if (data.startsWith(INLINE_STREAMS_PREFIX)) {
-                val b64 = data.removePrefix(INLINE_STREAMS_PREFIX)
-                val decoded = String(Base64.decode(b64, Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)
-                JSONArray(decoded)
-            } else {
-                val innerTimeout = (timeoutMs - 2_000L).coerceAtLeast(8_000L)
-                val out = engine.loadStreams(
-                    pluginId = pluginId,
-                    packageName = plugin.internalName,
-                    payload = readPayload(),
-                    url = data,
-                    timeoutMs = innerTimeout
-                )
-                throwIfFailed(out, "$name failed to resolve streams")
-                out.optJSONArray("data") ?: JSONArray()
-            }
-
-            val streams = mutableListOf<StreamSource>()
-            val allSubtitles = mutableListOf<SubtitleTrack>()
-
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val rawStreamUrlRaw = o.optString("url").trim()
-                if (rawStreamUrlRaw.isBlank()) continue
-                val rawStreamUrl = if (rawStreamUrlRaw.startsWith("//")) "https:$rawStreamUrlRaw" else rawStreamUrlRaw
-                val headers = parseHeaders(o.optJSONObject("headers"))
-                val streamUrl = engine.resolveMagicUrl(rawStreamUrl, headers)
-                val subs = parseSubtitles(o.optJSONArray("subtitles"), headers)
-                allSubtitles.addAll(subs)
-
-                val sourceName = o.optString("name")
-                    .ifBlank { o.optString("source") }
-                    .ifBlank { name }
-                val isM3u8 = o.optBoolean("isM3U8", false) ||
-                    o.optBoolean("isM3u8", false) ||
-                    rawStreamUrl.startsWith("magic_m3u8:")
-                val typeStr = o.optString("type").lowercase()
-                val format = when {
-                    isM3u8 || "m3u8" in typeStr || "hls" in typeStr -> StreamFormat.HLS
-                    "mpd" in typeStr || "dash" in typeStr -> StreamFormat.DASH
-                    "mp4" in typeStr || "mkv" in typeStr || "webm" in typeStr -> StreamFormat.MP4
-                    else -> inferFormatFromUrl(streamUrl)
-                }
-                val qRaw = optNullableString(o, "quality") ?: ""
-                val score = parseQualityScore("$qRaw $sourceName $streamUrl")
-                val qualityLabel = if (score > 0) "${score}p" else qRaw.ifBlank { "Auto" }
-
-                streams.add(
-                    StreamSource(
-                        id = stableId("$providerId:$streamUrl:$sourceName:$i"),
-                        providerId = providerId,
-                        providerName = name,
-                        extractorName = sourceName,
-                        url = streamUrl,
-                        qualityLabel = qualityLabel,
-                        qualityScore = score,
-                        format = format,
-                        headers = headers,
-                        referer = headers.entries.firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value,
-                        subtitles = subs
+    override suspend fun getLinks(data: String, timeoutMs: Long): Result<ResolvedLinks> {
+        val effectiveTimeout = timeoutMs.coerceIn(22_000L, 50_000L)
+        return ProviderCompatGuard.executeGuarded(
+            providerId = providerId,
+            providerName = name,
+            ecosystem = "SKYSTREAM",
+            language = language,
+            iconUrl = iconUrl,
+            timeoutMs = effectiveTimeout + 2_000L
+        ) {
+            sandbox.execute(pluginId = pluginId, timeoutMs = effectiveTimeout) {
+                val arr: JSONArray = if (data.startsWith(INLINE_STREAMS_PREFIX)) {
+                    val b64 = data.removePrefix(INLINE_STREAMS_PREFIX)
+                    val decoded = String(Base64.decode(b64, Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)
+                    JSONArray(decoded)
+                } else {
+                    val innerTimeout = (effectiveTimeout - 2_000L).coerceAtLeast(18_000L)
+                    val out = engine.loadStreams(
+                        pluginId = pluginId,
+                        packageName = plugin.internalName,
+                        payload = readPayload(),
+                        url = data,
+                        timeoutMs = innerTimeout
                     )
-                )
-            }
+                    throwIfFailed(out, "$name failed to resolve streams")
+                    out.optJSONArray("data") ?: JSONArray()
+                }
 
-            ResolvedLinks(
-                streams = streams.distinctBy { "${it.url}|${it.extractorName}" }
-                    .sortedByDescending { it.qualityScore },
-                subtitles = allSubtitles.distinctBy { "${it.url}|${it.language}" }
-            )
+                val streams = mutableListOf<StreamSource>()
+                val allSubtitles = mutableListOf<SubtitleTrack>()
+
+                for (i in 0 until arr.length()) {
+                    runCatching {
+                        val o = arr.optJSONObject(i) ?: return@runCatching
+                        val rawStreamUrlRaw = o.optString("url").trim()
+                        if (rawStreamUrlRaw.isBlank()) return@runCatching
+                        val rawStreamUrl = if (rawStreamUrlRaw.startsWith("//")) "https:$rawStreamUrlRaw" else rawStreamUrlRaw
+                        val rawHeaders = parseHeaders(o.optJSONObject("headers"))
+                        val rawRef = rawHeaders.entries.firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value
+                        val (_, safeHeaders) = KestrelHeaderSanitizer.preparePlaybackHeaders(
+                            url = rawStreamUrl,
+                            rawHeaders = rawHeaders,
+                            referer = rawRef
+                        )
+                        val streamUrl = engine.resolveMagicUrl(rawStreamUrl, safeHeaders)
+                        val subs = parseSubtitles(o.optJSONArray("subtitles"), safeHeaders)
+                        allSubtitles.addAll(subs)
+
+                        val sourceName = o.optString("name")
+                            .ifBlank { o.optString("source") }
+                            .ifBlank { name }
+                        val isM3u8 = o.optBoolean("isM3U8", false) ||
+                            o.optBoolean("isM3u8", false) ||
+                            rawStreamUrl.startsWith("magic_m3u8:")
+                        val typeStr = o.optString("type").lowercase()
+                        val format = when {
+                            isM3u8 || "m3u8" in typeStr || "hls" in typeStr -> StreamFormat.HLS
+                            "mpd" in typeStr || "dash" in typeStr -> StreamFormat.DASH
+                            "mp4" in typeStr || "mkv" in typeStr || "webm" in typeStr -> StreamFormat.MP4
+                            else -> inferFormatFromUrl(streamUrl)
+                        }
+                        val qRaw = optNullableString(o, "quality") ?: ""
+                        val score = parseQualityScore("$qRaw $sourceName $streamUrl")
+                        val qualityLabel = if (score > 0) "${score}p" else qRaw.ifBlank { "Auto" }
+
+                        streams.add(
+                            StreamSource(
+                                id = stableId("$providerId:$streamUrl:$sourceName:$i"),
+                                providerId = providerId,
+                                providerName = name,
+                                extractorName = sourceName,
+                                url = streamUrl,
+                                qualityLabel = qualityLabel,
+                                qualityScore = score,
+                                format = format,
+                                headers = safeHeaders,
+                                referer = safeHeaders.entries.firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value,
+                                subtitles = subs
+                            )
+                        )
+                    }.onFailure { err ->
+                        KestrelCrashAndLogcatManager.logDiagnostic(
+                            component = "SkyStreamAdapter",
+                            provider = name,
+                            operation = "loadStreams.item",
+                            status = "DROPPED",
+                            details = "index=$i ${err.message.orEmpty()}",
+                            error = err
+                        )
+                    }
+                }
+
+                val paired = SmartTubeAudioResolver.attachCompanionAudio(
+                    streams.distinctBy { "${it.url}|${it.extractorName}" }
+                )
+                KestrelCrashAndLogcatManager.logDiagnostic(
+                    component = "SkyStreamAdapter",
+                    provider = name,
+                    operation = "loadStreams",
+                    status = if (paired.isNotEmpty()) "OK" else "NO_SERVERS",
+                    details = "raw=${arr.length()} emitted=${paired.size} subs=${allSubtitles.size}"
+                )
+                ResolvedLinks(
+                    streams = paired.sortedByDescending { it.qualityScore },
+                    subtitles = allSubtitles.distinctBy { "${it.url}|${it.language}" }
+                )
+            }.getOrThrow()
         }
+    }
 
     private fun parseItemList(arr: JSONArray?): List<MediaSummary> {
         if (arr == null) return emptyList()
@@ -444,7 +512,7 @@ class SkyStreamAdapter(
             val v = obj.optString(k)
             if (k.isNotBlank() && v.isNotBlank()) map[k] = v
         }
-        return map
+        return KestrelHeaderSanitizer.sanitizeMap(map)
     }
 
     private fun parseSubtitles(arr: JSONArray?, fallbackHeaders: Map<String, String>): List<SubtitleTrack> {
@@ -455,7 +523,7 @@ class SkyStreamAdapter(
                 val rawUrl = o.optString("url").trim()
                 if (rawUrl.isBlank()) continue
                 val subHeaders = parseHeaders(o.optJSONObject("headers"))
-                val effectiveHeaders = subHeaders.ifEmpty { fallbackHeaders }
+                val effectiveHeaders = KestrelHeaderSanitizer.sanitizeMap(subHeaders.ifEmpty { fallbackHeaders })
                 val resolvedSubUrl = engine.resolveMagicUrl(rawUrl, effectiveHeaders)
                 val lang = o.optString("lang").ifBlank { o.optString("language") }.ifBlank { "en" }
                 val label = o.optString("label").ifBlank { lang }
@@ -469,10 +537,18 @@ class SkyStreamAdapter(
 
     private fun inferFormatFromUrl(url: String): StreamFormat {
         val lower = url.lowercase()
+        val pathOnly = lower.substringBefore('?').substringBefore('#')
+        val queryOnly = lower.substringAfter('?', "").substringBefore('#')
+        val isHlsQuery = "format=hls" in queryOnly || "type=hls" in queryOnly ||
+            "mime=hls" in queryOnly || "format=m3u8" in queryOnly || "mpegurl" in queryOnly
+        val isDashQuery = "format=dash" in queryOnly || "type=dash" in queryOnly || "dash+xml" in queryOnly
         return when {
-            ".m3u8" in lower || "/hls/" in lower || "m3u8" in lower -> StreamFormat.HLS
-            ".mpd" in lower || "/dash/" in lower -> StreamFormat.DASH
-            ".mp4" in lower || ".mkv" in lower || ".webm" in lower -> StreamFormat.MP4
+            pathOnly.endsWith(".m3u8") || pathOnly.endsWith(".m3u") ||
+                "/hls/" in pathOnly || "master.txt" in pathOnly || "playlist.txt" in pathOnly ||
+                isHlsQuery -> StreamFormat.HLS
+            pathOnly.endsWith(".mpd") || "/dash/" in pathOnly || isDashQuery -> StreamFormat.DASH
+            pathOnly.endsWith(".mp4") || pathOnly.endsWith(".m4v") -> StreamFormat.MP4
+            // Leave .mkv / .webm / extension-less URLs as OTHER for container auto-sniffing.
             else -> StreamFormat.OTHER
         }
     }

@@ -5,6 +5,7 @@ import com.kestrel.feature.music.model.LyricsState
 import com.kestrel.feature.music.model.SyncLyricLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -16,13 +17,11 @@ import kotlin.math.abs
 
 @Serializable
 private data class LrcLibTrackDto(
-    val id: Long = 0L,
-    val trackName: String = "",
-    val artistName: String = "",
-    val albumName: String? = null,
-    val duration: Double = 0.0,
-    val plainLyrics: String? = null,
-    val syncedLyrics: String? = null
+    @SerialName("trackName") val trackName: String = "",
+    @SerialName("artistName") val artistName: String = "",
+    @SerialName("duration") val duration: Double = 0.0,
+    @SerialName("plainLyrics") val plainLyrics: String? = null,
+    @SerialName("syncedLyrics") val syncedLyrics: String? = null
 )
 
 @Singleton
@@ -30,30 +29,34 @@ class LyricsClient @Inject constructor(
     private val okHttpClient: OkHttpClient,
     private val json: Json
 ) {
+    private val lrcLineRegex = Regex("""\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?]\s*(.*)""")
+
     suspend fun fetchLyrics(
         videoId: String,
         title: String,
         artist: String,
-        durationSeconds: Int
+        durationSeconds: Int,
+        timingOffsetMs: Int = 0
     ): LyricsState = withContext(Dispatchers.IO) {
-        val cleanedTitle = cleanTrackMetadata(title)
-        val cleanedArtist = cleanArtistName(artist)
+        val cleanedTitle = cleanTrackTitle(title)
+        val cleanedArtist = artist.substringBefore(",").substringBefore("•").trim()
 
-        val candidates = queryLrcLib(trackName = cleanedTitle, artistName = cleanedArtist)
-            .ifEmpty { queryLrcLib(trackName = cleanedTitle, artistName = null) }
-            .ifEmpty { queryLrcLib(query = "$cleanedArtist $cleanedTitle") }
-            .ifEmpty { queryLrcLib(query = cleanedTitle) }
-
+        val candidates = buildList {
+            addAll(queryLrcLib(trackName = cleanedTitle, artistName = cleanedArtist))
+            if (isEmpty()) {
+                addAll(queryLrcLib(query = "$cleanedTitle $cleanedArtist".trim()))
+            }
+        }
         if (candidates.isEmpty()) {
             return@withContext LyricsState(
                 videoId = videoId,
                 isLoading = false,
-                error = "No lyrics found for this track"
+                error = "No lyrics found for this track."
             )
         }
 
         val best = pickBestMatch(candidates, cleanedTitle, cleanedArtist, durationSeconds)
-        val synced = parseLrcLines(best?.syncedLyrics.orEmpty())
+        val synced = parseLrcLines(best?.syncedLyrics.orEmpty(), timingOffsetMs)
         val plain = best?.plainLyrics?.takeIf { it.isNotBlank() }
 
         LyricsState(
@@ -61,7 +64,7 @@ class LyricsClient @Inject constructor(
             isLoading = false,
             syncedLines = synced,
             plainLyrics = plain,
-            error = if (synced.isEmpty() && plain == null) "Lyrics unavailable" else null
+            error = if (synced.isEmpty() && plain == null) "Lyrics unavailable." else null
         )
     }
 
@@ -77,7 +80,7 @@ class LyricsClient @Inject constructor(
 
         val req = Request.Builder()
             .url(urlBuilder.build())
-            .header("User-Agent", "KestrelMusic/1.0")
+            .header("User-Agent", "KizaKuMusic/1.0")
             .build()
         okHttpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return@runCatching emptyList()
@@ -92,75 +95,51 @@ class LyricsClient @Inject constructor(
         cleanTitle: String,
         cleanArtist: String,
         durationSeconds: Int
-    ): LrcLibTrackDto? {
-        return tracks.maxByOrNull { t ->
-            var score = 0.0
-            if (!t.syncedLyrics.isNullOrBlank()) score += 2.0
-            if (durationSeconds > 0 && t.duration > 0) {
-                val diff = abs(t.duration - durationSeconds)
-                when {
-                    diff <= 3.0 -> score += 2.0
-                    diff <= 8.0 -> score += 1.0
-                    diff > 20.0 -> score -= 1.5
-                }
+    ): LrcLibTrackDto? = tracks.maxByOrNull { t ->
+        var score = 0.0
+        if (!t.syncedLyrics.isNullOrBlank()) score += 2.0
+        if (durationSeconds > 0 && t.duration > 0) {
+            val diff = abs(t.duration - durationSeconds)
+            when {
+                diff <= 3.0 -> score += 2.0
+                diff <= 8.0 -> score += 1.0
+                diff > 20.0 -> score -= 1.5
             }
-            if (t.trackName.contains(cleanTitle, ignoreCase = true) ||
-                cleanTitle.contains(t.trackName, ignoreCase = true)
-            ) {
-                score += 1.5
-            }
-            if (cleanArtist.isNotBlank() && (
-                    t.artistName.contains(cleanArtist, ignoreCase = true) ||
-                        cleanArtist.contains(t.artistName, ignoreCase = true)
-                    )
-            ) {
-                score += 1.5
-            }
-            score
         }
+        if (t.trackName.contains(cleanTitle, true) || cleanTitle.contains(t.trackName, true)) {
+            score += 1.5
+        }
+        if (cleanArtist.isNotBlank() && (t.artistName.contains(cleanArtist, true) || cleanArtist.contains(t.artistName, true))) {
+            score += 1.5
+        }
+        score
     }
 
-    private fun parseLrcLines(rawLrc: String): List<SyncLyricLine> {
+    private fun parseLrcLines(rawLrc: String, offsetMs: Int): List<SyncLyricLine> {
         if (rawLrc.isBlank()) return emptyList()
-        val timeRegex = Regex("""\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?]""")
-        val out = mutableListOf<SyncLyricLine>()
-        rawLrc.lineSequence().forEach { line ->
-            val matches = timeRegex.findAll(line).toList()
-            if (matches.isEmpty()) return@forEach
-            val text = timeRegex.replace(line, "").trim()
-            if (text.isEmpty()) return@forEach
-            matches.forEach { m ->
+        return rawLrc.lineSequence()
+            .mapNotNull { line ->
+                val m = lrcLineRegex.matchEntire(line.trim()) ?: return@mapNotNull null
                 val mins = m.groupValues[1].toLongOrNull() ?: 0L
                 val secs = m.groupValues[2].toLongOrNull() ?: 0L
                 val fracRaw = m.groupValues[3]
-                val millis = when (fracRaw.length) {
-                    0 -> 0L
+                val ms = when (fracRaw.length) {
                     1 -> (fracRaw.toLongOrNull() ?: 0L) * 100L
                     2 -> (fracRaw.toLongOrNull() ?: 0L) * 10L
-                    else -> fracRaw.take(3).toLongOrNull() ?: 0L
+                    3 -> fracRaw.toLongOrNull() ?: 0L
+                    else -> 0L
                 }
-                val ts = (mins * 60L + secs) * 1000L + millis
-                out.add(SyncLyricLine(timestampMs = ts, text = text))
+                val text = m.groupValues[4].trim()
+                if (text.isEmpty()) return@mapNotNull null
+                val ts = (mins * 60_000L + secs * 1_000L + ms + offsetMs).coerceAtLeast(0L)
+                SyncLyricLine(timestampMs = ts, text = text)
             }
-        }
-        return out.sortedBy { it.timestampMs }
+            .sortedBy { it.timestampMs }
+            .toList()
     }
 
-    private fun cleanTrackMetadata(raw: String): String {
-        return raw
-            .replace(Regex("""\((official\s*(music\s*)?video|lyric\s*video|audio|visualizer|hd|4k|Explicit)\)""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\[(official\s*(music\s*)?video|lyrics?|audio|mv|hd|4k)]""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\s+(feat\.|ft\.)\s+.*$""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\s{2,}"""), " ")
-            .trim()
-    }
-
-    private fun cleanArtistName(raw: String): String {
-        return raw
-            .substringBefore(",")
-            .substringBefore("&")
-            .substringBefore("•")
-            .replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "")
-            .trim()
-    }
+    private fun cleanTrackTitle(raw: String): String = raw
+        .replace(Regex("""\s*[\[(](official|lyrics?|audio|music video|mv|hd|4k|visualizer|remastered).*?[\])]""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s+-\s+(topic|vevo)$""", RegexOption.IGNORE_CASE), "")
+        .trim()
 }

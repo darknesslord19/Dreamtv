@@ -220,7 +220,7 @@ class ZangetsuAdapter(
         getLinks(data = data, timeoutMs = 40_000L)
 
     override suspend fun getLinks(data: String, timeoutMs: Long): Result<ResolvedLinks> =
-        sandbox.execute(pluginId = pluginId, timeoutMs = timeoutMs.coerceAtLeast(8_000L)) {
+        sandbox.execute(pluginId = pluginId, timeoutMs = timeoutMs.coerceIn(18_000L, 45_000L)) {
             val out = engine.getVideoSources(
                 pluginId = pluginId,
                 sourceId = plugin.internalName,
@@ -311,7 +311,7 @@ class ZangetsuAdapter(
                         url = iframe.url,
                         capture = VIDEO_CAPTURE_REGEX,
                         additional = emptyList(),
-                        timeoutMs = 10_000L,
+                        timeoutMs = 14_000L,
                         script = null
                     )
                     captured.forEachIndexed { idx, hit ->

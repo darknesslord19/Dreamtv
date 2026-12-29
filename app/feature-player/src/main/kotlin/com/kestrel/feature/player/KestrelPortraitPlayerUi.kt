@@ -598,7 +598,7 @@ fun KestrelPortraitPlayerUi(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "About",
+                                text = "Hakkında",
                                 color = colors.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold

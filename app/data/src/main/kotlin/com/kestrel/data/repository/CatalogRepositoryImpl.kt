@@ -2,7 +2,14 @@
 package com.kestrel.data.repository
 
 import com.kestrel.domain.repository.PluginLoadPriority
+import android.content.Context
+import com.kestrel.core.debrid.DebridManager
+import com.kestrel.core.debrid.DebridProvider
 import com.kestrel.core.di.IoDispatcher
+import com.kestrel.core.diag.KestrelCrashAndLogcatManager
+import com.kestrel.core.preferences.KizakuExtrasStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import okhttp3.OkHttpClient
 import com.kestrel.data.local.PluginDao
 import com.kestrel.data.local.toDomain
 import com.kestrel.data.local.toEntity
@@ -24,6 +31,7 @@ import com.kestrel.domain.model.SearchContentCategory
 import com.kestrel.domain.model.ServerSearchSettings
 import com.kestrel.domain.model.ServerSearchTarget
 import com.kestrel.domain.model.ServicePage
+import com.kestrel.domain.model.StreamFormat
 import com.kestrel.domain.model.StreamSource
 import com.kestrel.domain.model.StreamingServiceFilter
 import com.kestrel.domain.model.SubtitleTrack
@@ -39,6 +47,8 @@ import com.kestrel.domain.repository.ProviderCatalogResult
 import com.kestrel.domain.repository.ProviderSearchResult
 import com.kestrel.domain.repository.UniversalScraperRepository
 import com.kestrel.pluginhost.builtin.BuiltInMetadataClient
+import com.kestrel.pluginhost.compat.ProviderCompatGuard
+import com.kestrel.pluginhost.compat.SmartTubeAudioResolver
 import com.kestrel.pluginhost.metaaddons.MetaAddonConfig
 import com.kestrel.pluginhost.metaaddons.MetaAddonHub
 import com.kestrel.pluginhost.nuvio.CinemetaCatalogClient
@@ -85,6 +95,8 @@ class CatalogRepositoryImpl @Inject constructor(
     private val providerSettingsStore: ProviderSettingsStore,
     private val echoMusicBridge: EchoMusicRuntimeBridge,
     private val json: Json,
+    @ApplicationContext private val appContext: Context,
+    private val okHttpClient: OkHttpClient,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : CatalogRepository {
 
@@ -146,6 +158,11 @@ class CatalogRepositoryImpl @Inject constructor(
                 suspend fun loadOne(plugin: com.kestrel.domain.model.PluginMetadata) {
                     val result = runtimeLoader.loadPlugin(plugin)
                     if (result.isFailure) {
+                        KestrelCrashAndLogcatManager.log(
+                            "PluginLoad",
+                            "W",
+                            "Disabled ${plugin.displayName}: ${result.exceptionOrNull()?.message}"
+                        )
                         pluginDao.upsert(
                             plugin.copy(
                                 isEnabled = false,
@@ -168,7 +185,11 @@ class CatalogRepositoryImpl @Inject constructor(
                 supervisorScope {
                     toLoad.map { plugin ->
                         async {
-                            loadSemaphore.withPermit { loadOne(plugin) }
+                            loadSemaphore.withPermit {
+                                loadOne(plugin)
+                                // Give UI & GC breathing room when booting 100-500+ plugins.
+                                kotlinx.coroutines.delay(20L)
+                            }
                         }
                     }.awaitAll()
                 }
@@ -189,11 +210,30 @@ class CatalogRepositoryImpl @Inject constructor(
         var activeNow = runtimeLoader.activeProviders.first()
         var matching = if (providerFilterId != null) {
             val direct = activeNow.filter { it.providerId == providerFilterId }
-            if (direct.isNotEmpty()) direct else {
-                syncEnabledPlugins(force = true)
-                activeNow = runtimeLoader.activeProviders.first()
+            if (direct.isNotEmpty()) {
+                direct
+            } else {
+                // Fast targeted load: load just the requested plugin before falling back to syncing 300+ plugins.
+                val targetPlugin = runCatching {
+                    pluginDao.getInstalledOrUpdatable()
+                        .map { it.toDomain(json) }
+                        .firstOrNull { plugin ->
+                            plugin.isEnabled &&
+                                (plugin.id == providerFilterId || providerFilterId.startsWith("${plugin.id}:"))
+                        }
+                }.getOrNull()
+                if (targetPlugin != null) {
+                    runCatching { runtimeLoader.loadPlugin(targetPlugin) }
+                    activeNow = runtimeLoader.activeProviders.first()
+                }
                 activeNow.filter { it.providerId == providerFilterId }.ifEmpty {
                     listOfNotNull(runtimeLoader.getProvider(providerFilterId))
+                }.ifEmpty {
+                    syncEnabledPlugins(force = true)
+                    activeNow = runtimeLoader.activeProviders.first()
+                    activeNow.filter { it.providerId == providerFilterId }.ifEmpty {
+                        listOfNotNull(runtimeLoader.getProvider(providerFilterId))
+                    }
                 }
             }
         } else {
@@ -263,9 +303,25 @@ class CatalogRepositoryImpl @Inject constructor(
         page: Int,
         providerFilterId: String?,
         providerFilterIds: Set<String>?
-    ): List<ProviderSearchResult> = withContext(ioDispatcher) {
-        if (query.isBlank()) return@withContext emptyList()
-        syncEnabledPlugins(force = false)
+    ): List<ProviderSearchResult> = searchAllStream(
+        query = query,
+        page = page,
+        providerFilterId = providerFilterId,
+        providerFilterIds = providerFilterIds
+    ).toList()
+
+    override fun searchAllStream(
+        query: String,
+        page: Int,
+        providerFilterId: String?,
+        providerFilterIds: Set<String>?
+    ): Flow<ProviderSearchResult> = channelFlow {
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return@channelFlow
+        val alreadyActive = runtimeLoader.activeProviders.first()
+        if (alreadyActive.isEmpty()) {
+            syncEnabledPlugins(force = false)
+        }
         val allProviders = runtimeLoader.activeProviders.first()
         val effectiveIds = when {
             !providerFilterIds.isNullOrEmpty() -> providerFilterIds
@@ -277,23 +333,34 @@ class CatalogRepositoryImpl @Inject constructor(
         } else {
             allProviders
         }
-        val semaphore = Semaphore(MAX_CONCURRENT_PROVIDERS)
+        if (providers.isEmpty()) return@channelFlow
+        val perProviderTimeoutMs = if (providers.size == 1) 18_000L else 8_500L
+        val semaphore = Semaphore(if (providers.size <= 4) providers.size.coerceAtLeast(1) else MAX_CONCURRENT_SEARCH_STREAM)
         supervisorScope {
-            providers.map { provider ->
-                async {
+            providers.forEach { provider ->
+                launch {
                     semaphore.withPermit {
-                        val result = provider.search(query.trim(), page)
-                        ProviderSearchResult(
-                            providerId = provider.providerId,
-                            providerName = provider.name,
-                            items = result.getOrDefault(emptyList()),
-                            errorMessage = result.exceptionOrNull()?.message
+                        val timed = withTimeoutOrNull(perProviderTimeoutMs) {
+                            provider.search(trimmed, page)
+                        }
+                        val items = timed?.getOrDefault(emptyList()).orEmpty()
+                        val errMsg = when {
+                            timed == null -> "Timed out"
+                            else -> timed.exceptionOrNull()?.message
+                        }
+                        send(
+                            ProviderSearchResult(
+                                providerId = provider.providerId,
+                                providerName = provider.name,
+                                items = items,
+                                errorMessage = errMsg
+                            )
                         )
                     }
                 }
-            }.awaitAll()
+            }
         }
-    }
+    }.flowOn(ioDispatcher)
 
     override suspend fun loadDetails(providerId: String, url: String): Result<MediaDetails> =
         withContext(ioDispatcher) {
@@ -555,32 +622,127 @@ class CatalogRepositoryImpl @Inject constructor(
             getCachedLinks(providerId, dataUrl)?.let { return@withContext Result.success(it) }
             val provider = findProviderWithFallback(providerId)
                 ?: return@withContext Result.failure(IllegalStateException("Provider unavailable ($providerId)"))
-            val baseResult = provider.getLinks(dataUrl)
+            val baseResult = ProviderCompatGuard.executeGuarded(
+                providerId = providerId,
+                providerName = provider.name,
+                ecosystem = provider.repoType.name,
+                language = provider.language,
+                iconUrl = provider.iconUrl,
+                timeoutMs = 45_000L
+            ) { provider.getLinks(dataUrl).getOrThrow() }
             val baseLinks = baseResult.getOrNull() ?: return@withContext baseResult
 
             // Also merge subtitles from any active Stremio subtitle addons when we have a Stremio-compatible ID.
             val extraSubs = fetchExtraStremioSubtitlesFromDataUrl(dataUrl, excludeProviderId = providerId)
-            val merged = if (extraSubs.isEmpty()) {
-                baseLinks
-            } else {
-                baseLinks.copy(subtitles = (baseLinks.subtitles + extraSubs).distinctBy { it.url })
-            }
+            val merged = baseLinks.copy(
+                streams = withCompanionAudio(baseLinks.streams),
+                subtitles = (baseLinks.subtitles + extraSubs).distinctBy { it.url }
+            )
             putCachedLinks(providerId, dataUrl, merged)
             Result.success(merged)
         }
 
+    private fun withCompanionAudio(streams: List<StreamSource>): List<StreamSource> =
+        SmartTubeAudioResolver.attachCompanionAudio(streams).ifEmpty { streams }
+
     override suspend fun resolvePlayableStream(source: StreamSource): Result<StreamSource> =
         withContext(ioDispatcher) {
-            runCatching {
-                val provider = runtimeLoader.getProvider(source.providerId)
-                    ?: runtimeLoader.activeProviders.first().firstOrNull { it.providerId == source.providerId }
+            val isMagnetOrTorrent = source.isTorrent ||
+                source.url.trim().startsWith("magnet:", ignoreCase = true) ||
+                (!source.infoHash.isNullOrBlank() && !source.url.trim().startsWith("http", ignoreCase = true))
+
+            val provider = runtimeLoader.getProvider(source.providerId)
+                ?: runtimeLoader.activeProviders.first().firstOrNull { it.providerId == source.providerId }
+
+            if (!isMagnetOrTorrent) {
                 val resolver = provider as? SeanimeDirectResolver
-                if (resolver != null) {
-                    resolver.resolveTorrentPlaybackUrl(source, timeoutMs = 18_000L).getOrElse { source }
+                return@withContext if (resolver != null) {
+                    resolver.resolveTorrentPlaybackUrl(source, timeoutMs = 18_000L)
                 } else {
-                    source
+                    Result.success(source)
                 }
             }
+
+            val magnetOrHash = when {
+                source.url.trim().startsWith("magnet:", ignoreCase = true) -> source.url.trim()
+                source.torrentDownloadUrl?.trim()?.startsWith("magnet:", ignoreCase = true) == true -> source.torrentDownloadUrl!!.trim()
+                !source.infoHash.isNullOrBlank() -> "magnet:?xt=urn:btih:${source.infoHash!!.trim()}"
+                else -> source.url.trim()
+            }
+
+            var lastErrorMessage: String? = null
+
+            // Priority 1: Resolve through configured Debrid service (Real-Debrid, Premiumize, AllDebrid, TorBox)
+            if (magnetOrHash.isNotBlank()) {
+                val extras = runCatching { KizakuExtrasStore.get(appContext) }.getOrNull()
+                if (extras != null) {
+                    val orderedProviders = buildList {
+                        val activeKey = extras.debridKeys[extras.activeDebridProvider]?.trim().orEmpty()
+                        if (activeKey.isNotEmpty()) add(extras.activeDebridProvider to activeKey)
+                        DebridProvider.entries.forEach { p ->
+                            if (p != extras.activeDebridProvider) {
+                                val k = extras.debridKeys[p]?.trim().orEmpty()
+                                if (k.isNotEmpty()) add(p to k)
+                            }
+                        }
+                    }
+                    if (orderedProviders.isNotEmpty()) {
+                        val debridManager = DebridManager(okHttpClient)
+                        for ((debridProvider, apiKey) in orderedProviders) {
+                            val resolved = debridManager.resolveMagnet(debridProvider, apiKey, magnetOrHash)
+                            val stream = resolved.getOrNull()
+                            if (stream != null && stream.directUrl.startsWith("http", ignoreCase = true)) {
+                                val ext = stream.filename.substringAfterLast('.', "").lowercase(Locale.US)
+                                val fmt = when (ext) {
+                                    "mp4", "m4v" -> StreamFormat.MP4
+                                    "m3u8" -> StreamFormat.HLS
+                                    else -> StreamFormat.OTHER
+                                }
+                                return@withContext Result.success(
+                                    source.copy(
+                                        url = stream.directUrl,
+                                        format = fmt,
+                                        isTorrent = false,
+                                        extractorName = "${source.extractorName} [${debridProvider.displayName}]"
+                                    )
+                                )
+                            } else {
+                                lastErrorMessage = resolved.exceptionOrNull()?.message
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Priority 2: Seanime direct torrent resolver
+            val seanimeResolver = provider as? SeanimeDirectResolver
+            if (seanimeResolver != null) {
+                val seanimeRes = seanimeResolver.resolveTorrentPlaybackUrl(source, timeoutMs = 18_000L)
+                val resolved = seanimeRes.getOrNull()
+                if (resolved != null && resolved.url.startsWith("http", ignoreCase = true)) {
+                    return@withContext Result.success(resolved)
+                }
+                lastErrorMessage = seanimeRes.exceptionOrNull()?.message ?: lastErrorMessage
+            }
+
+            // Priority 3: Built-in libtorrent4j sequential localhost HTTP 206 bridge (Stremio / Torrentio)
+            val stremioAdapter = provider as? StremioAdapter
+                ?: runtimeLoader.activeProviders.first().filterIsInstance<StremioAdapter>().firstOrNull()
+            if (stremioAdapter != null && magnetOrHash.isNotBlank()) {
+                val p2pRes = stremioAdapter.resolveMagnetStream(source.copy(url = magnetOrHash), timeoutMs = 25_000L)
+                val resolved = p2pRes.getOrNull()
+                if (resolved != null && resolved.url.startsWith("http", ignoreCase = true)) {
+                    return@withContext Result.success(resolved)
+                }
+                lastErrorMessage = p2pRes.exceptionOrNull()?.message ?: lastErrorMessage
+            }
+
+            // Never return a raw magnet: URI to ExoPlayer (avoids "Malformed URL" player crash)
+            Result.failure(
+                java.io.IOException(
+                    lastErrorMessage ?: "Unable to resolve torrent stream. Configure Real-Debrid/Premiumize or ensure peers are available."
+                )
+            )
         }
 
     override fun resolveLinksMultiServer(
@@ -733,7 +895,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
         fun snapshot(completed: Int): MultiServerResolutionUpdate {
             val list = progressByProvider.values.toList()
-            val streams = list.flatMap { it.streams }
+            val streams = list.flatMap { withCompanionAudio(it.streams) }
                 .distinctBy { "${it.providerId}|${it.url.ifBlank { it.id }}" }
                 .sortedWith(
                     compareByDescending<StreamSource> { it.isBestRelease }
@@ -1177,7 +1339,12 @@ class CatalogRepositoryImpl @Inject constructor(
                         searchResults = provider.search(relaxedQuery, 1).getOrDefault(emptyList())
                     }
                 }
-                val bestMatch = pickBestSummaryMatch(
+                val strictMatch = if (target.episode != null) {
+                    EpisodeMatchResolver.pickBestSeriesMatch(searchResults, query, inferredYear, target.season)
+                } else {
+                    null
+                }
+                val bestMatch = strictMatch ?: pickBestSummaryMatch(
                     results = searchResults,
                     title = query,
                     year = inferredYear,
@@ -1190,16 +1357,24 @@ class CatalogRepositoryImpl @Inject constructor(
                     val s = target.season ?: 1
                     val e = target.episode ?: 1
                     val distinctSeasons = loaded.episodes.mapNotNull { it.season }.distinct().size
-                    val matchedEp = loaded.episodes.firstOrNull { ep ->
+                    val exactEp = if (target.episode != null) {
+                        EpisodeMatchResolver.pickExactEpisode(
+                            loaded.episodes, target.season, target.episode, query, bestMatch.title
+                        )
+                    } else {
+                        null
+                    }
+                    val matchedEp = exactEp ?: loaded.episodes.firstOrNull { ep ->
                         (ep.season == null || ep.season == s) && ep.episodeNumber == e
                     } ?: if (target.season == null && target.episode == null) {
                         loaded.episodes.firstOrNull()
-                    } else if (loaded.episodes.size == 1 && (treatAsMovie || (target.episode ?: 1) <= 1)) {
+                    } else if (loaded.episodes.size == 1) {
                         loaded.episodes.firstOrNull()
                     } else if (distinctSeasons <= 1) {
                         loaded.episodes.firstOrNull { ep -> ep.episodeNumber == e }
                     } else {
-                        null
+                        loaded.episodes.firstOrNull { ep -> ep.episodeNumber == e && (ep.season == null || ep.season == 0) }
+                            ?: loaded.episodes.firstOrNull { ep -> ep.episodeNumber == e }
                     }
                     matchedEp?.dataUrl ?: return Result.success(ResolvedLinks())
                 } else {
@@ -1443,13 +1618,22 @@ class CatalogRepositoryImpl @Inject constructor(
         for (item in results) {
             val normItem = normalizeTitle(item.title)
             if (normItem.isBlank()) continue
-            if (year != null && item.year != null && abs(year - item.year!!) > 2) continue
+            if (year != null && item.year != null && abs(year - item.year!!) > 3) continue
             val itemSeasonNum = extractTrailingSeasonOrPart(item.title)
             if (targetSeasonNum != null && itemSeasonNum != null && targetSeasonNum != itemSeasonNum) continue
             val itemTokens = tokenizeTitle(item.title)
+            val normTargetPrefix = normalizeTitle(title.substringBefore(':'))
+            val normItemPrefix = normalizeTitle(item.title.substringBefore(':'))
+            val normTargetSuffix = if (':' in title) normalizeTitle(title.substringAfter(':')) else ""
+            val normItemSuffix = if (':' in item.title) normalizeTitle(item.title.substringAfter(':')) else ""
             var score = 0
             if (normItem == normTarget) {
                 score += 120
+            } else if (
+                (normTargetPrefix.length >= 5 && (normTargetPrefix == normItemPrefix || normTargetPrefix == normItemSuffix)) ||
+                (normTargetSuffix.length >= 5 && (normTargetSuffix == normItemPrefix || normTargetSuffix == normItemSuffix))
+            ) {
+                score += 90
             } else if (targetTokens.isNotEmpty() && itemTokens.isNotEmpty()) {
                 val intersection = targetTokens.intersect(itemTokens).size
                 val union = targetTokens.union(itemTokens).size
@@ -1799,28 +1983,36 @@ class CatalogRepositoryImpl @Inject constructor(
 
     private suspend fun findProviderWithFallback(providerId: String): com.kestrel.domain.provider.SourceProvider? {
         runtimeLoader.getProvider(providerId)?.let { return it }
-        syncEnabledPlugins(force = true)
-        runtimeLoader.getProvider(providerId)?.let { return it }
 
-        val active = runtimeLoader.activeProviders.first()
-        active.firstOrNull { it.providerId.equals(providerId, ignoreCase = true) }?.let { return it }
-
-        val pluginKey = providerId.substringBefore(':')
-        val suffixKey = providerId.substringAfter(':', "")
-        return active.firstOrNull { cand ->
-            cand.pluginId.equals(pluginKey, ignoreCase = true) ||
-                cand.providerId.equals(pluginKey, ignoreCase = true) ||
-                (suffixKey.isNotBlank() && cand.providerId.endsWith(":$suffixKey", ignoreCase = true)) ||
-                cand.name.equals(providerId, ignoreCase = true)
+        fun lookupIn(list: List<com.kestrel.domain.provider.SourceProvider>): com.kestrel.domain.provider.SourceProvider? {
+            list.firstOrNull { it.providerId.equals(providerId, ignoreCase = true) }?.let { return it }
+            val pluginKey = providerId.substringBefore(':')
+            val suffixKey = providerId.substringAfter(':', "")
+            return list.firstOrNull { cand ->
+                cand.pluginId.equals(pluginKey, ignoreCase = true) ||
+                    cand.providerId.equals(pluginKey, ignoreCase = true) ||
+                    (suffixKey.isNotBlank() && cand.providerId.endsWith(":$suffixKey", ignoreCase = true)) ||
+                    cand.name.equals(providerId, ignoreCase = true)
+            }
         }
+
+        lookupIn(runtimeLoader.activeProviders.first())?.let { return it }
+
+        // Never stall title navigation indefinitely behind syncMutex across 67+ plugins.
+        withTimeoutOrNull(6_000L) {
+            syncEnabledPlugins(force = false)
+        }
+        runtimeLoader.getProvider(providerId)?.let { return it }
+        return lookupIn(runtimeLoader.activeProviders.first())
     }
 
     companion object {
         private const val MAX_CONCURRENT_PROVIDERS = 10
+        private const val MAX_CONCURRENT_SEARCH_STREAM = 16
         private const val MAX_CONCURRENT_CATALOG_PROVIDERS = 6
         private const val MAX_CONCURRENT_SERVER_SEARCH = 24
         private const val MAX_CONCURRENT_JS_SERVER_SEARCH = 6
-        private const val MAX_CONCURRENT_PLUGIN_LOADS = 6
+        private const val MAX_CONCURRENT_PLUGIN_LOADS = 2
         private const val MULTI_PROVIDER_EMIT_INTERVAL_MS = 180L
         private const val EXTERNAL_ID_RESOLUTION_TIMEOUT_MS = 12_000L
         private const val PROVIDER_CATALOG_TIMEOUT_MS = 38_000L
@@ -1831,3 +2023,4 @@ class CatalogRepositoryImpl @Inject constructor(
         private const val LINKS_CACHE_TTL_MS = 0L // Real-time fresh servers only (no stale cache)
     }
 }
+

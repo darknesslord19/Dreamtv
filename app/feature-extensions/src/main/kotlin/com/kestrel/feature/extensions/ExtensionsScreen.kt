@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.feature.extensions
 
+import com.kestrel.core.designsystem.SourceAppIcon
+import com.kestrel.core.designsystem.SourceAppIcons
 import android.annotation.SuppressLint
 import android.os.Message
 import android.webkit.CookieManager
@@ -1026,7 +1028,10 @@ private fun CompactEngineCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
+            val appIcon = SourceAppIcons.forName(tile.target.substringAfter(PAGE_LIST_PREFIX))
+            if (appIcon != null) {
+                SourceAppIcon(resId = appIcon, size = 38.dp)
+            } else Box(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
@@ -1192,6 +1197,7 @@ private fun HubPage(
                     ) {
                         MenuRowContent(
                             icon = filter.icon,
+                            appIcon = filter.type?.let { SourceAppIcons.forName(it.name) },
                             title = filter.title,
                             subtitle = filter.subtitle + " · " + count
                         )
@@ -1229,7 +1235,8 @@ private fun HubPage(
 private fun MenuRowContent(
     icon: ImageVector,
     title: String,
-    subtitle: String
+    subtitle: String,
+    appIcon: Int? = null
 ) {
     val colors = KestrelTheme.colors
     Row(
@@ -1237,7 +1244,9 @@ private fun MenuRowContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(
+        if (appIcon != null) {
+            SourceAppIcon(resId = appIcon, size = 50.dp)
+        } else Box(
             modifier = Modifier
                 .size(50.dp)
                 .clip(RoundedCornerShape(17.dp))
@@ -1679,7 +1688,7 @@ private fun PluginCard(
                 PluginInstallState.NOT_INSTALLED,
                 PluginInstallState.ERROR -> {
                     GlassPillButton(
-                        text = "Install",
+                        text = "Kur",
                         icon = Icons.Outlined.Download,
                         onClick = onInstallOrUpdate,
                         busy = isBusy
@@ -1815,7 +1824,7 @@ private fun AddRepoDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancel", color = colors.textSecondary)
+                Text(text = "İptal", color = colors.textSecondary)
             }
         }
     )
@@ -1909,7 +1918,7 @@ private fun NuvioSettingsDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancel", color = colors.textSecondary)
+                Text(text = "İptal", color = colors.textSecondary)
             }
         }
     )
@@ -2037,7 +2046,7 @@ private fun StremioSettingsDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancel", color = colors.textSecondary)
+                Text(text = "İptal", color = colors.textSecondary)
             }
         }
     )

@@ -7,10 +7,12 @@ import com.kestrel.domain.model.GenreCategory
 import com.kestrel.domain.model.MediaSummary
 import com.kestrel.domain.model.SearchContentCategory
 import com.kestrel.domain.model.StreamingServiceFilter
+import com.kestrel.domain.playback.PlaybackSessionManager
 import com.kestrel.domain.repository.CatalogRepository
 import com.kestrel.domain.repository.ProviderSearchResult
 import com.kestrel.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import okhttp3.OkHttpClient
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -82,7 +84,9 @@ data class SearchUiState(
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    val okHttpClient: OkHttpClient,
+    val playbackSessionManager: PlaybackSessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -287,9 +291,6 @@ class SearchViewModel @Inject constructor(
                     val suggestionsDeferred = async {
                         catalogRepository.searchSuggestions(q, network)
                     }
-                    val providersDeferred = async {
-                        catalogRepository.searchAll(q, page = 1, providerFilterId = filterId)
-                    }
                     val suggestions = suggestionsDeferred.await()
                     _uiState.update { state ->
                         if (state.query.trim() == q) {
@@ -298,12 +299,29 @@ class SearchViewModel @Inject constructor(
                             state
                         }
                     }
-                    val providerResults = providersDeferred.await()
+                    val collected = ArrayList<ProviderSearchResult>()
+                    catalogRepository.searchAllStream(q, page = 1, providerFilterId = filterId)
+                        .collect { result ->
+                            if (_uiState.value.query.trim() != q) return@collect
+                            collected.add(result)
+                            val nonEmpty = collected.filter { it.items.isNotEmpty() }
+                            val merged = if (nonEmpty.isNotEmpty()) nonEmpty + collected.filter { it.items.isEmpty() } else collected.toList()
+                            _uiState.update { state ->
+                                if (state.query.trim() == q) {
+                                    state.copy(
+                                        isSearching = nonEmpty.isEmpty(),
+                                        groups = merged
+                                    )
+                                } else {
+                                    state
+                                }
+                            }
+                        }
                     _uiState.update { state ->
                         if (state.query.trim() == q) {
-                            state.copy(isSearching = false, groups = providerResults)
-                        } else {
                             state.copy(isSearching = false)
+                        } else {
+                            state
                         }
                     }
                 }
@@ -319,18 +337,30 @@ class SearchViewModel @Inject constructor(
         val filterIds = resolvePhoneProviderFilterIds(current)
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            _uiState.update { it.copy(isSearching = true, hasSearched = true) }
-            val results = catalogRepository.searchAll(
+            _uiState.update { it.copy(isSearching = true, hasSearched = true, groups = emptyList()) }
+            val collected = ArrayList<ProviderSearchResult>()
+            catalogRepository.searchAllStream(
                 query = q,
                 page = 1,
                 providerFilterId = if (filterIds?.size == 1) filterIds.first() else null,
                 providerFilterIds = filterIds
-            )
-            _uiState.update {
-                it.copy(
-                    isSearching = false,
-                    groups = results
-                )
+            ).collect { result ->
+                if (_uiState.value.query.trim() != q) return@collect
+                collected.add(result)
+                val hasItems = collected.any { it.items.isNotEmpty() }
+                _uiState.update { state ->
+                    if (state.query.trim() == q) {
+                        state.copy(
+                            isSearching = !hasItems,
+                            groups = collected.sortedByDescending { it.items.isNotEmpty() }
+                        )
+                    } else {
+                        state
+                    }
+                }
+            }
+            _uiState.update { state ->
+                if (state.query.trim() == q) state.copy(isSearching = false) else state
             }
         }
     }
@@ -403,18 +433,29 @@ class SearchViewModel @Inject constructor(
         val filterIds = resolvePhoneProviderFilterIds(_uiState.value)
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            val results = catalogRepository.searchAll(
+            val collected = ArrayList<ProviderSearchResult>()
+            catalogRepository.searchAllStream(
                 query = q,
                 page = 1,
                 providerFilterId = if (filterIds?.size == 1) filterIds.first() else null,
                 providerFilterIds = filterIds
-            )
-            _uiState.update { state ->
-                if (state.query.trim() == q) {
-                    state.copy(isSearching = false, groups = results)
-                } else {
-                    state.copy(isSearching = false)
+            ).collect { result ->
+                if (_uiState.value.query.trim() != q) return@collect
+                collected.add(result)
+                val hasItems = collected.any { it.items.isNotEmpty() }
+                _uiState.update { state ->
+                    if (state.query.trim() == q) {
+                        state.copy(
+                            isSearching = !hasItems,
+                            groups = collected.sortedByDescending { it.items.isNotEmpty() }
+                        )
+                    } else {
+                        state
+                    }
                 }
+            }
+            _uiState.update { state ->
+                if (state.query.trim() == q) state.copy(isSearching = false) else state
             }
         }
     }

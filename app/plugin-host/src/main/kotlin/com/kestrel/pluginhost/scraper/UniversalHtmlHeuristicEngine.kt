@@ -3849,21 +3849,33 @@ class UniversalHtmlHeuristicEngine @Inject constructor(
                     }
                 }
 
-                // Last-resort adaptive video fallback only if no HLS/muxed stream exists yet
+                // Last-resort adaptive video fallback paired with best audio/mp4 stream so SmartTube/YouTube always has sound
                 if (streams.isEmpty()) {
-                    val bestAdaptive = (sd["adaptiveFormats"] as? JsonArray)
+                    val adaptiveList = (sd["adaptiveFormats"] as? JsonArray)
                         ?.mapNotNull { it as? JsonObject }
-                        ?.filter { fo ->
+                        .orEmpty()
+                    val bestAdaptive = adaptiveList
+                        .filter { fo ->
                             val mime = (fo["mimeType"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                             val u = (fo["url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                             mime.startsWith("video/mp4", ignoreCase = true) && u.isNotBlank()
                         }
-                        ?.maxByOrNull { (it["height"] as? JsonPrimitive)?.intOrNull ?: 0 }
+                        .maxByOrNull { (it["height"] as? JsonPrimitive)?.intOrNull ?: 0 }
+                    val bestAudioUrl = adaptiveList
+                        .filter { fo ->
+                            val mime = (fo["mimeType"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                            val u = (fo["url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                            mime.startsWith("audio/mp4", ignoreCase = true) && u.isNotBlank()
+                        }
+                        .maxByOrNull { (it["bitrate"] as? JsonPrimitive)?.intOrNull ?: 0 }
+                        ?.get("url")
+                        ?.let { (it as? JsonPrimitive)?.contentOrNull }
+                        ?.takeIf { it.isNotBlank() }
                     if (bestAdaptive != null) {
                         val streamUrl = (bestAdaptive["url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                         val h = (bestAdaptive["height"] as? JsonPrimitive)?.intOrNull ?: 0
                         val qLabel = (bestAdaptive["qualityLabel"] as? JsonPrimitive)?.contentOrNull
-                            ?: if (h > 0) "${h}p (Video)" else "Adaptive Video"
+                            ?: if (h > 0) "${h}p" else "Adaptive Video"
                         if (streamUrl.isNotBlank() && seen.add(streamUrl)) {
                             streams.add(
                                 StreamSource(
@@ -3875,7 +3887,8 @@ class UniversalHtmlHeuristicEngine @Inject constructor(
                                     qualityLabel = qLabel,
                                     qualityScore = 120,
                                     format = StreamFormat.MP4,
-                                    headers = reqHeaders
+                                    headers = reqHeaders,
+                                    companionAudioUrl = bestAudioUrl
                                 )
                             )
                         }

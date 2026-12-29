@@ -208,7 +208,7 @@ fun StudioCustomHomeHeader(
                     ) {
                         if (studio.showBrandTitle) {
                             Text(
-                                text = studio.customBrandTitle.ifBlank { "Kizaku" },
+                                text = studio.customBrandTitle.ifBlank { "DreamTV" },
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,

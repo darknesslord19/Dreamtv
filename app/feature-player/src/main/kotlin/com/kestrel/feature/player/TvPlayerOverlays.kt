@@ -98,13 +98,18 @@ fun applyTvSubtitleStyle(
         sv.setApplyEmbeddedFontSizes(false)
         val fgColor = subtitlePrefs?.textColorHex?.toInt() ?: customize.tvSubtitleTextColorHex.toInt()
         val bgColor = if (subtitlePrefs != null) {
-            val baseBg = subtitlePrefs.backgroundColorHex.toInt()
-            android.graphics.Color.argb(
-                (subtitlePrefs.backgroundOpacity.coerceIn(0f, 1f) * 255f).toInt(),
-                android.graphics.Color.red(baseBg),
-                android.graphics.Color.green(baseBg),
-                android.graphics.Color.blue(baseBg)
-            )
+            val opacity = subtitlePrefs.backgroundOpacity.coerceIn(0f, 1f)
+            if (opacity <= 0.005f) {
+                android.graphics.Color.TRANSPARENT
+            } else {
+                val baseBg = subtitlePrefs.backgroundColorHex.toInt()
+                android.graphics.Color.argb(
+                    (opacity * 255f).toInt(),
+                    android.graphics.Color.red(baseBg),
+                    android.graphics.Color.green(baseBg),
+                    android.graphics.Color.blue(baseBg)
+                )
+            }
         } else {
             customize.tvSubtitleBgColorHex.toInt()
         }
@@ -137,8 +142,9 @@ fun applyTvSubtitleStyle(
         sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * sizeFactor)
         val bottomFraction = (
             verticalPositionPercent
+                ?: subtitlePrefs?.verticalOffsetPercent
                 ?: customize.tvSubtitleVerticalOffsetPercent
-            ).coerceIn(0, 35) / 100f
+            ).coerceIn(0, 45) / 100f
         sv.setBottomPaddingFraction(bottomFraction)
     }
 }
@@ -605,7 +611,7 @@ fun TvUpNextCountdownOverlay(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Play Now",
+                        text = "Şimdi Oynat",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (playNowFocused) Color.Black else Color.White
@@ -626,7 +632,7 @@ fun TvUpNextCountdownOverlay(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Cancel",
+                        text = "İptal",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
@@ -728,7 +734,7 @@ fun TvPlayerEpisodesOverlay(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Episodes",
+                                text = "Bölümler",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White

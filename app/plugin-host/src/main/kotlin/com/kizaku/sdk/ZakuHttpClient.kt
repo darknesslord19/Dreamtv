@@ -1,5 +1,8 @@
 package com.kizaku.sdk
 
+import com.kestrel.core.network.KestrelCookieJar
+import com.kestrel.core.network.KestrelDohDns
+import com.kestrel.core.network.KestrelGlobalInterceptors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
@@ -12,11 +15,19 @@ import java.util.concurrent.TimeUnit
 
 class ZakuHttpClient(
     private val defaultUserAgent: String =
-        "Mozilla/5.0 (Linux; Android 14; Kestrel) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        "Mozilla/5.0 (Linux; Android 14; Kestrel) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36"
 ) {
+    // Share DoH, CookieJar, Accept-Encoding sanitizer, and automatic Cloudflare WebView bypass.
+    // DisguisedHlsMediaInterceptor is intentionally omitted here because ZakuHttpClient fetches HTML/JSON APIs.
     val okHttp: OkHttpClient = OkHttpClient.Builder()
+        .dns(KestrelDohDns)
+        .cookieJar(KestrelCookieJar)
+        .addInterceptor(KestrelGlobalInterceptors.acceptEncodingSanitizer)
+        .addInterceptor(KestrelGlobalInterceptors.cloudflareBypass)
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(28, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .followRedirects(true)
         .followSslRedirects(true)
         .build()

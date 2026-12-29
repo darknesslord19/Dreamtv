@@ -200,7 +200,7 @@ fun KestrelCinemaPlayerHud(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Unlock",
+                        text = "Kilidi aç",
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold

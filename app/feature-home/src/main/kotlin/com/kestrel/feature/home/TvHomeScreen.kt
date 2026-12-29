@@ -211,6 +211,7 @@ fun TvHomeScreen(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     onLoadMoreService: (StreamingServiceFilter) -> Unit = {},
+    onLoadMoreCatalog: () -> Unit = {},
     homeViewModel: HomeViewModel = hiltViewModel()
 ) {
     val colors = KestrelTheme.colors
@@ -258,17 +259,42 @@ fun TvHomeScreen(
         state.rows,
         activeFilter,
         customizeSettings.tvHideUnreleasedContent,
-        customizeSettings.tvShowDiscoverSection
+        customizeSettings.tvShowDiscoverSection,
+        customizeSettings.anisuRedesign.homeRows
     ) {
+        val homeRowConfigs = customizeSettings.anisuRedesign.homeRows
+        val disabledIds = homeRowConfigs.filterNot { it.enabled }.map { it.id.lowercase() }.toSet()
+        val disabledTitles = homeRowConfigs.filterNot { it.enabled }.map { it.title.lowercase() }.toSet()
+        val enabledConfigs = homeRowConfigs.filter { it.enabled }
+        val remaining = state.rows.toMutableList()
+        val ordered = mutableListOf<CatalogRow>()
+        for (cfg in enabledConfigs) {
+            val cfgId = cfg.id.lowercase()
+            val cfgTitle = cfg.title.lowercase()
+            val idx = remaining.indexOfFirst {
+                it.id.lowercase() == cfgId || it.title.lowercase() == cfgTitle
+            }
+            if (idx >= 0) {
+                ordered += remaining.removeAt(idx)
+            }
+        }
+        val extra = remaining.filterNot { row ->
+            val isBuiltInRow = row.providerId.equals("builtin", ignoreCase = true) ||
+                row.providerId.equals("built-in", ignoreCase = true) ||
+                row.providerId.equals("built_in", ignoreCase = true)
+            isBuiltInRow && (row.id.lowercase() in disabledIds || row.title.lowercase() in disabledTitles)
+        }
+        val orderedBase = (ordered + extra).distinctBy { "${it.providerId}_${it.id}" }
+
         val base = if (customizeSettings.tvHideUnreleasedContent) {
-            state.rows.mapNotNull { r ->
+            orderedBase.mapNotNull { r ->
                 val released = r.items.filter { item ->
                     item.year == null || item.year!! <= currentCalendarYear
                 }
                 if (released.isEmpty()) null else r.copy(items = released)
             }
         } else {
-            state.rows
+            orderedBase
         }
         val byFilter = when (activeFilter) {
             HomeFeedFilter.ALL -> base
@@ -542,7 +568,10 @@ fun TvHomeScreen(
                         rootBg = rootBg,
                         providerButtonFocusRequester = providerButtonFocusRequester,
                         onOpenProviderPicker = { providerPickerOpen = true },
-                        onLoadMore = { if (selectedService.usesFeed()) onLoadMoreService(selectedService) },
+                        onLoadMore = {
+                            if (selectedService.usesFeed()) onLoadMoreService(selectedService)
+                            else if (selectedService == StreamingServiceFilter.ALL) onLoadMoreCatalog()
+                        },
                         onSelectFilter = { activeFilter = it },
                         onSelectService = { svc -> openService(svc) },
                         onSelectProvider = chooseCatalogProvider,
@@ -567,6 +596,7 @@ fun TvHomeScreen(
                         onRequestHeroMetadata = requestHeroMetadataOnly,
                         onToggleWatchlist = { media, det -> homeViewModel.toggleWatchlist(media, det) },
                         onOpenProviderPicker = { providerPickerOpen = true },
+                        onLoadMoreCatalog = onLoadMoreCatalog,
                         onOpenMedia = onOpenMedia
                     )
                 }
@@ -593,7 +623,10 @@ fun TvHomeScreen(
                         onRequestHeroMetadata = requestHeroMetadataOnly,
                         onToggleWatchlist = { media, det -> homeViewModel.toggleWatchlist(media, det) },
                         onOpenProviderPicker = { providerPickerOpen = true },
-                        onLoadMoreService = { if (selectedService.usesFeed()) onLoadMoreService(selectedService) },
+                        onLoadMoreService = {
+                            if (selectedService.usesFeed()) onLoadMoreService(selectedService)
+                            else if (selectedService == StreamingServiceFilter.ALL) onLoadMoreCatalog()
+                        },
                         onRetryService = { onSelectService(selectedService) },
                         onClickServiceBrand = { brand -> openService(brand.filter) },
                         onOpenMedia = onOpenMedia
@@ -1563,7 +1596,17 @@ private fun TvHomeModernSidebarLayout(
                 idxAfter == 0 -> TvHomeCardVariant.LANDSCAPE_META
                 else -> TvHomeCardVariant.POSTER_RATED
             }
-            TvCatalogCarouselRow(
+            if (variant == TvHomeCardVariant.POSTER_RATED) {
+                FastTvCatalogRow(
+                    row = row,
+                    pagination = TvRowPaginationState(hasMore = row.items.size >= 10),
+                    isLandscape = false,
+                    posterScale = customizeSettings.tvPosterScale,
+                    onFocused = {},
+                    onOpenMedia = onOpenMedia,
+                    onLoadNextPage = { _, _ -> onLoadMoreService() }
+                )
+            } else TvCatalogCarouselRow(
                 row = row,
                 cardStyle = customizeSettings.tvCardStyle,
                 expandOnFocus = false,
@@ -1988,6 +2031,7 @@ private fun TvHomeClassicBillboardLayout(
     onRequestHeroMetadata: (MediaSummary) -> Unit,
     onToggleWatchlist: (MediaSummary, MediaDetails?) -> Unit,
     onOpenProviderPicker: () -> Unit,
+    onLoadMoreCatalog: () -> Unit = {},
     onOpenMedia: (MediaSummary) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -2187,7 +2231,8 @@ private fun TvHomeClassicBillboardLayout(
                     onFocusItem = { item ->
                         activeRowFocusedItem = item
                     },
-                    onOpenMedia = onOpenMedia
+                    onOpenMedia = onOpenMedia,
+                    onNearEnd = onLoadMoreCatalog
                 )
                 val match = activeRowFocusedItem?.takeIf { focused -> row.items.any { it.id == focused.id } }
                 if (customizeSettings.tvNetflixStyleHome && match != null) {
@@ -2808,8 +2853,8 @@ private fun TvCatalogCarouselRow(
                 key = { idx, item -> "${row.id}_${item.id}_$idx" },
                 contentType = { _, _ -> cardContentType }
             ) { idx, item ->
-                if (idx >= displayItems.size - 6) {
-                    LaunchedEffect(displayItems.size) { onNearEnd() }
+                if (idx >= (displayItems.size - 5).coerceAtLeast(0)) {
+                    LaunchedEffect(row.id, displayItems.size) { onNearEnd() }
                 }
                 TvMediaCard(
                     item = item,

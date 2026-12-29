@@ -28,16 +28,23 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.kestrel.core.designsystem.TvDisplayPerformanceController
+import com.kestrel.core.network.KestrelHeaderSanitizer
 import com.kestrel.core.network.VideoInterceptorRegistry
 import com.kestrel.domain.model.AppCustomizeSettings
+import com.kestrel.domain.model.Episode
 import com.kestrel.domain.model.StreamSource
 import com.kestrel.domain.model.TvAutoFrameRateMode
 import com.kestrel.domain.model.TvDecoderPriority
@@ -186,7 +193,7 @@ class TvPlaybackManager(
             context = appContext,
             mode = compatMode,
             tvPriority = initialCustomize.tvDecoderPriority,
-            forceAsyncQueueing = true
+            forceAsyncQueueing = false
         )
 
         val loadControl = buildLoadControl(initialCustomize)
@@ -203,11 +210,9 @@ class TvPlaybackManager(
         }
 
         val extractorsFactory = DefaultExtractorsFactory()
-            .setConstantBitrateSeekingEnabled(true)
-            .setConstantBitrateSeekingAlwaysEnabled(true)
 
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
-            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+            .setLoadErrorHandlingPolicy(kestrelFastLoadErrorPolicy())
 
         exoPlayer = ExoPlayer.Builder(appContext, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
@@ -427,7 +432,8 @@ class TvPlaybackManager(
         source: StreamSource,
         subtitleConfigs: List<MediaItem.SubtitleConfiguration>,
         mimeType: String?,
-        resumePositionMs: Long
+        resumePositionMs: Long,
+        forceFallbackMode: Int = 0
     ) {
         if (released) return
         activeSource = source
@@ -439,33 +445,25 @@ class TvPlaybackManager(
         consecutiveLowFpsWindows = 0
         resetSmoothnessGuard()
 
-        val rawHeaders = buildMap {
-            putAll(source.headers)
+        val rawHeaders = KestrelHeaderSanitizer.sanitizeMap(source.headers).apply {
             source.referer?.takeIf { it.isNotBlank() }?.let { ref ->
-                if (keys.none { it.equals("referer", ignoreCase = true) }) {
-                    put("Referer", ref)
-                }
-            }
-            // Many video CDNs (HydraX, SRuby, VidSrc, NeoCDN) validate Origin alongside Referer
-            val effectiveReferer = entries.firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value
-            if (!effectiveReferer.isNullOrBlank() && keys.none { it.equals("origin", ignoreCase = true) }) {
-                deriveOriginHeader(effectiveReferer)?.let { origin ->
-                    put("Origin", origin)
+                val cleanRef = KestrelHeaderSanitizer.sanitizeValue(ref)
+                if (cleanRef.isNotBlank() && keys.none { it.equals("referer", ignoreCase = true) }) {
+                    put("Referer", cleanRef)
                 }
             }
             if (keys.none { it.equals("accept", ignoreCase = true) }) {
                 put("Accept", "*/*")
             }
         }
+        val isGoogleVideo = KestrelHeaderSanitizer.isGoogleVideoUrl(source.url)
+        val isStrictSigned = KestrelHeaderSanitizer.isStrictlyHeaderlessSignedUrl(source.url)
         val userAgent = rawHeaders.entries
             .firstOrNull { it.key.equals("user-agent", ignoreCase = true) }
             ?.value
-            ?.takeIf { it.isNotBlank() }
-            ?: defaultUserAgent
-        val srcLower = source.url.lowercase()
-        val isSignedCloud = srcLower.contains("r2.cloudflarestorage.com") ||
-            srcLower.contains("pixeldrain.") ||
-            srcLower.contains("x-amz-signature=")
+            ?.let { KestrelHeaderSanitizer.sanitizeValue(it) }
+            ?.takeIf { it.length >= 4 && it.contains('/') }
+            ?: if (isGoogleVideo) KestrelHeaderSanitizer.resolveGoogleVideoUserAgent(source.url) else defaultUserAgent
         val requestHeaders = rawHeaders.filterKeys { k ->
             val lk = k.lowercase()
             val v = rawHeaders[k].orEmpty().trim()
@@ -477,7 +475,7 @@ class TvPlaybackManager(
                 "content-length", "transfer-encoding", "range", "accept-encoding"
             ) &&
                 !isInvalidRefOrOrigin &&
-                !(isSignedCloud && (lk == "referer" || lk == "origin"))
+                !((isGoogleVideo || isStrictSigned) && (lk == "referer" || lk == "origin"))
         }
 
         dataSourceFactory.updateRequestConfig(userAgent, requestHeaders, source.id, source.url)
@@ -492,29 +490,19 @@ class TvPlaybackManager(
 
         val startPosition = resumePositionMs.coerceAtLeast(0L)
         exoPlayer.volume = 1f
-        val builtItem = mediaItemBuilder.build()
-        val isLocal = KestrelDecoderCompat.isLocalSource(source.url)
-        if (mimeType == MimeTypes.APPLICATION_M3U8 && !isLocal) {
-            val hlsSource = HlsMediaSource.Factory(dataSourceFactory)
-                .setExtractorFactory(
-                    DefaultHlsExtractorFactory(
-                        DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
-                            DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
-                        true
-                    )
-                )
-                .setAllowChunklessPreparation(false)
-                .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
-                .createMediaSource(builtItem)
-            if (startPosition > 0L) {
-                exoPlayer.setMediaSource(hlsSource, startPosition)
-            } else {
-                exoPlayer.setMediaSource(hlsSource)
-            }
-        } else if (startPosition > 0L) {
-            exoPlayer.setMediaItem(builtItem, startPosition)
+        val finalSource: MediaSource = KestrelFastPlaybackHelper.buildMediaSource(
+            context = appContext,
+            baseClient = serverManager.streamingOkHttpClient,
+            source = source,
+            subtitleConfigs = subtitleConfigs,
+            mimeTypeOverride = mimeType,
+            forceFallbackMode = forceFallbackMode,
+            allowChunklessPreparation = false
+        )
+        if (startPosition > 0L) {
+            exoPlayer.setMediaSource(finalSource, startPosition)
         } else {
-            exoPlayer.setMediaItem(builtItem)
+            exoPlayer.setMediaSource(finalSource)
         }
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
@@ -529,11 +517,8 @@ class TvPlaybackManager(
                 if (bufferingStartedAtMs == 0L) {
                     bufferingStartedAtMs = now
                 }
-                // Only count as a server rebuffer stall if we were already playing smoothly AND
-                // this buffering was NOT triggered by a user seek or audio/subtitle language switch.
-                if (hasReachedReady && now >= userTransitionGraceUntilMs) {
-                    handleServerAction(serverManager.recordMidPlaybackRebuffer(src))
-                }
+                // Do NOT count transient HLS/live-segment boundary flickers as stalls;
+                // only checkStallWatchdog() triggers failover after sustained real stalling.
             }
             Player.STATE_READY -> {
                 hasReachedReady = true
@@ -555,8 +540,10 @@ class TvPlaybackManager(
 
         val now = SystemClock.elapsedRealtime()
         val elapsed = now - bufStart
+        val isLive = exoPlayer.isCurrentMediaItemLive
         val limitMs = when {
             now < userTransitionGraceUntilMs -> USER_TRANSITION_TIMEOUT_MS
+            isLive -> LIVE_STALL_TIMEOUT_MS
             hasReachedReady -> MID_PLAY_STALL_TIMEOUT_MS
             else -> INITIAL_CONNECT_TIMEOUT_MS
         }
@@ -602,7 +589,7 @@ class TvPlaybackManager(
                 lastFailoverTriggerMs = now
                 val trigger = {
                     if (!released) {
-                        val resumePos = if (hasReachedReady) {
+                        val resumePos = if (hasReachedReady && !exoPlayer.isCurrentMediaItemLive) {
                             exoPlayer.currentPosition.coerceAtLeast(0L)
                         } else {
                             0L
@@ -748,10 +735,10 @@ class TvPlaybackManager(
 
         override fun createDataSource(): DataSource {
             val snapshot = config
-            val effectiveClient = VideoInterceptorRegistry.clientFor(
+            val effectiveClient = KestrelFastPlaybackHelper.buildResilientPlayerHttpClient(
                 baseClient = okHttpClient,
                 sourceId = snapshot.sourceId,
-                url = snapshot.sourceUrl
+                sourceUrl = snapshot.sourceUrl
             )
             val httpFactory = OkHttpDataSource.Factory(effectiveClient)
                 .setUserAgent(snapshot.userAgent)
@@ -764,10 +751,30 @@ class TvPlaybackManager(
         private const val TAG = "KestrelTvPlayback"
         private const val MIN_SMOOTH_FPS = 42f
         private const val SEVERE_DROPPED_FPS = 12f
-        private const val INITIAL_CONNECT_TIMEOUT_MS = 18_000L
-        private const val MID_PLAY_STALL_TIMEOUT_MS = 20_000L
+        private const val INITIAL_CONNECT_TIMEOUT_MS = 22_000L
+        private const val MID_PLAY_STALL_TIMEOUT_MS = 26_000L
+        private const val LIVE_STALL_TIMEOUT_MS = 32_000L
         private const val USER_TRANSITION_GRACE_MS = 14_000L
         private const val USER_TRANSITION_TIMEOUT_MS = 24_000L
         private const val FAILOVER_COOLDOWN_MS = 6_000L
+
+        /** Never show literal "TBA" in the top bar when series/episode info exists. */
+        fun resolveDisplayEpisodeTitle(seriesTitle: String, episode: Episode?): String {
+            val epName = episode?.name?.trim().orEmpty()
+            val usableName = epName.takeIf { it.isNotBlank() && !it.equals("TBA", ignoreCase = true) }
+            val epTag = if (episode?.season != null && episode.episodeNumber != null) {
+                "S${episode.season} · E${episode.episodeNumber}"
+            } else if (episode?.episodeNumber != null) {
+                "Episode ${episode.episodeNumber}"
+            } else {
+                ""
+            }
+            return when {
+                epTag.isNotEmpty() && usableName != null -> "$epTag — $usableName"
+                epTag.isNotEmpty() -> "$seriesTitle · $epTag"
+                usableName != null -> usableName
+                else -> seriesTitle
+            }
+        }
     }
 }

@@ -1274,9 +1274,9 @@ private fun SettingsHubPage(
             ModernSettingsSearchItem(
                 key = entry.destination.name,
                 title = entry.title,
-                breadcrumb = entry.breadcrumb,
+                section = entry.breadcrumb,
                 keywords = entry.keywords,
-                target = entry.destination
+                destination = entry.destination
             )
         }
     }
@@ -1302,7 +1302,7 @@ private fun SettingsHubPage(
                 ModernRecentSettingsStore.record(ctx, item.key)
                 recentKeys = ModernRecentSettingsStore.load(ctx)
                 searchOpen = false
-                onNavigate(item.target)
+                onNavigate(item.destination)
             }
         )
     } else LazyColumn(
@@ -1382,6 +1382,19 @@ private fun SettingsHubPage(
                     subtitle = "Profil değiştirmek için dokun",
                     showDivider = false,
                     onClick = onSwitchProfile
+                )
+            }
+        }
+
+        item(key = "hub_group_kizaku_studio") {
+            val studio = LocalKizakuStudioLauncher.current
+            ModernSettingsGroupCard {
+                ModernSettingsRow(
+                    icon = Icons.Outlined.Download,
+                    iconTint = ModernSettingsPalette.Cyan,
+                    title = "Debrid & DreamTV Cloud",
+                    showDivider = false,
+                    onClick = studio.openStudio
                 )
             }
         }
@@ -4226,7 +4239,7 @@ fun NuvioSettingsDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancel", color = InkSecondary)
+                Text(text = "İptal", color = InkSecondary)
             }
         }
     )
@@ -4355,7 +4368,7 @@ fun StremioSettingsDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancel", color = InkSecondary)
+                Text(text = "İptal", color = InkSecondary)
             }
         }
     )
@@ -5318,3 +5331,4 @@ private fun MangaActionButton(
         )
     }
 }
+

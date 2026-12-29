@@ -133,7 +133,7 @@ fun CanvasDockWorkbenchPage(
                         ) {
                             Icon(Icons.Rounded.RestartAlt, null, tint = accent, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Reset", color = accent, fontSize = 12.sp)
+                            Text("Sıfırla", color = accent, fontSize = 12.sp)
                         }
                     }
                 }

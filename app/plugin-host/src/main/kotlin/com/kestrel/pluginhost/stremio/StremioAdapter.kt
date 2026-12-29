@@ -60,6 +60,41 @@ class StremioAdapter(
         .toSet().ifEmpty { setOf(MediaType.MOVIE, MediaType.TV_SERIES) }
     override val hasCatalog: Boolean = supportsCatalog() || usesFallbackCinemetaCatalog()
 
+    /**
+     * Resolves a Stremio/Torrentio magnet or infoHash stream to a playable localhost HTTP 206 URL
+     * via Kizaku's built-in libtorrent4j streaming engine when Debrid is unavailable.
+     */
+    suspend fun resolveMagnetStream(source: StreamSource, timeoutMs: Long = 25_000L): Result<StreamSource> {
+        val engine = torrentEngine
+            ?: return Result.failure(java.io.IOException("Built-in torrent engine is unavailable on this device."))
+        val magnetOrHash = when {
+            source.url.startsWith("magnet:", ignoreCase = true) -> source.url
+            !source.torrentDownloadUrl.isNullOrBlank() -> source.torrentDownloadUrl!!
+            !source.infoHash.isNullOrBlank() -> "magnet:?xt=urn:btih:${source.infoHash}"
+            else -> return Result.failure(java.io.IOException("Stream has no valid magnet link or infoHash."))
+        }
+        val requestedFileIdx = Regex("[?&]so=(\\d+)").find(magnetOrHash)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return runCatching {
+            val session = engine.prepareSequentialStream(
+                magnetOrHash = magnetOrHash,
+                requestedFileIdx = requestedFileIdx,
+                metadataTimeoutMs = timeoutMs
+            )
+            val ext = session.fileName.substringAfterLast('.', "").lowercase(Locale.US)
+            val format = when (ext) {
+                "mp4", "m4v" -> StreamFormat.MP4
+                "m3u8" -> StreamFormat.HLS
+                else -> StreamFormat.OTHER
+            }
+            source.copy(
+                url = session.streamUrl,
+                format = format,
+                isTorrent = false,
+                extractorName = "${source.extractorName} [P2P]"
+            )
+        }
+    }
+
     private fun customHeaders(): Map<String, String> =
         settingsStore?.getHeaders(pluginId).orEmpty()
 
@@ -471,7 +506,7 @@ class StremioAdapter(
                             if (fileIdx != null) append("&so=").append(fileIdx)
                             if (trackerParams.isNotEmpty()) append("&").append(trackerParams)
                         }
-                        torrentEngine?.ensureStarted()
+                        // Keep libtorrent lazy until the user actually clicks Play (prevents native startup overhead on every scrape).
                         streams.add(
                             StreamSource(
                                 id = stableId("$providerId:btih:$hash:${fileIdx ?: idx}"),
@@ -887,3 +922,4 @@ class StremioAdapter(
         private val SKIP_RESOURCE_NAMES = listOf("skip", "skip-times", "segments", "aniskip", "intro")
     }
 }
+

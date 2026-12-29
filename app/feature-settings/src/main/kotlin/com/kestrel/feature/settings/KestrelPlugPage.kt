@@ -585,7 +585,7 @@ private fun PlugPackCard(
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = "Install",
+                                text = "Kur",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = KestrelTheme.colors.textPrimary,

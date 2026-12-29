@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kestrel.core.designsystem.KestrelTheme
+import com.kestrel.core.preferences.KestrelExternalApps
 import com.kestrel.domain.model.Episode
 import com.kestrel.domain.model.StreamMetadataParser
 import com.kestrel.domain.model.StreamSource
@@ -113,6 +115,13 @@ fun KizakuDownloadFlowSheet(
     var dontAskAgain by remember { mutableStateOf(prefs.getBoolean("dont_ask_again", false)) }
     var showTips by remember { mutableStateOf(false) }
     var showServers by remember { mutableStateOf(false) }
+    var showExternalDownloaders by remember { mutableStateOf(false) }
+    var preferredExtDownloaderPkg by remember {
+        mutableStateOf(prefs.getString("external_downloader_pkg", "") ?: "")
+    }
+    val installedDownloaders = remember(context) {
+        KestrelExternalApps.queryInstalledDownloaders(context)
+    }
     var selectedSourceId by remember(streams, selectedAudioLang, selectedQuality) {
         mutableStateOf(pickBestStreamForSelection(streams, selectedQuality, selectedAudioLang)?.id ?: "")
     }
@@ -628,11 +637,129 @@ fun KizakuDownloadFlowSheet(
                 } else {
                     Icon(Icons.Outlined.Download, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(20.dp))
                     Text(
-                        text = if (canStart) "Download" else "Retry server search",
+                        text = if (canStart) "İndirme" else "Retry server search",
                         color = colors.onAccent,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
+                }
+            }
+        }
+
+        // External Downloader selector & launcher (1DM / 1DM+ / ADM / FDM / Seal / Browser / etc.)
+        if (chosenSource != null) {
+            val preferredExtLabel = installedDownloaders
+                .firstOrNull { it.packageName == preferredExtDownloaderPkg }
+                ?.label
+            val launchExternal: (String?) -> Unit = { pkg ->
+                val epLabel = when {
+                    isMovie -> ""
+                    effectiveEpisode?.season != null && effectiveEpisode.episodeNumber != null ->
+                        " S${effectiveEpisode.season}E${effectiveEpisode.episodeNumber}"
+                    effectiveEpisode?.episodeNumber != null -> " E${effectiveEpisode.episodeNumber}"
+                    else -> ""
+                }
+                val launched = KestrelExternalApps.openExternalDownloader(
+                    context = context,
+                    url = chosenSource.url,
+                    title = "$title$epLabel",
+                    headers = chosenSource.headers,
+                    referer = chosenSource.referer,
+                    preferredPackage = pkg
+                )
+                if (launched) onDismiss()
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.surfaceHigh.copy(alpha = 0.85f))
+                            .border(1.dp, accentTint.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                            .clickable { launchExternal(preferredExtDownloaderPkg.ifBlank { null }) }
+                            .padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.OpenInNew,
+                            contentDescription = null,
+                            tint = accentTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (preferredExtLabel != null) {
+                                "External ($preferredExtLabel)"
+                            } else {
+                                "External Downloader"
+                            },
+                            color = colors.textPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.surface)
+                            .border(1.dp, colors.borderSubtle, RoundedCornerShape(14.dp))
+                            .clickable { showExternalDownloaders = !showExternalDownloaders }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (showExternalDownloaders) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = "Choose external downloader",
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                AnimatedVisibility(visible = showExternalDownloaders) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DownloadSelectChip(
+                            label = "Ask every time",
+                            selected = preferredExtDownloaderPkg.isBlank(),
+                            accent = accentTint,
+                            selectedBg = selectedPillBg,
+                            textPrimary = colors.textPrimary,
+                            textSecondary = colors.textSecondary,
+                            onClick = {
+                                preferredExtDownloaderPkg = ""
+                                prefs.edit().putString("external_downloader_pkg", "").apply()
+                            }
+                        )
+                        installedDownloaders.take(12).forEach { app ->
+                            DownloadSelectChip(
+                                label = app.label,
+                                selected = preferredExtDownloaderPkg == app.packageName,
+                                accent = accentTint,
+                                selectedBg = selectedPillBg,
+                                textPrimary = colors.textPrimary,
+                                textSecondary = colors.textSecondary,
+                                onClick = {
+                                    preferredExtDownloaderPkg = app.packageName
+                                    prefs.edit().putString("external_downloader_pkg", app.packageName).apply()
+                                    launchExternal(app.packageName)
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }

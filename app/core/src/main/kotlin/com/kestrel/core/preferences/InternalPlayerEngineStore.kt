@@ -52,10 +52,19 @@ class InternalPlayerEngineStore private constructor(context: Context) {
     )
     val engine: StateFlow<InternalPlayerEngine> = _engine.asStateFlow()
 
+    private val _pinchToZoomEnabled = MutableStateFlow(prefs.getBoolean(KEY_PINCH_TO_ZOOM, true))
+    val pinchToZoomEnabled: StateFlow<Boolean> = _pinchToZoomEnabled.asStateFlow()
+
     fun setEngine(next: InternalPlayerEngine) {
         if (_engine.value == next) return
         _engine.value = next
         prefs.edit().putString(KEY_ENGINE, next.name).apply()
+    }
+
+    fun setPinchToZoomEnabled(enabled: Boolean) {
+        if (_pinchToZoomEnabled.value == enabled) return
+        _pinchToZoomEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_PINCH_TO_ZOOM, enabled).apply()
     }
 
     fun toggleEngine(): InternalPlayerEngine {
@@ -67,6 +76,7 @@ class InternalPlayerEngineStore private constructor(context: Context) {
     companion object {
         private const val PREFS_NAME = "kizaku_internal_player_engine"
         private const val KEY_ENGINE = "active_engine"
+        private const val KEY_PINCH_TO_ZOOM = "pinch_to_zoom_enabled"
 
         @Volatile
         private var instance: InternalPlayerEngineStore? = null

@@ -9,6 +9,9 @@
     <files-path
         name="kestrel_internal_downloads"
         path="KestrelDownloads/" />
+    <files-path
+        name="kestrel_logs"
+        path="logs/" />
     <external-files-path
         name="kestrel_movies"
         path="Movies/" />

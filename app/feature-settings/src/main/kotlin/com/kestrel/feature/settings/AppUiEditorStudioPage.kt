@@ -214,7 +214,7 @@ fun AppUiEditorStudioPage(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Reset",
+                            text = "Sıfırla",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary,
@@ -2099,7 +2099,7 @@ private fun LiveInteractiveHomeHeaderPreview(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Reset",
+                                text = "Sıfırla",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.textSecondary,
@@ -2125,7 +2125,7 @@ private fun LiveInteractiveHomeHeaderPreview(
                                     .padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                             Text(
-                                text = "Done",
+                                text = "Tamam",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.onAccent,

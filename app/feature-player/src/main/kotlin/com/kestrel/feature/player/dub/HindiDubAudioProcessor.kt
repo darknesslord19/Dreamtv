@@ -77,6 +77,8 @@ class HindiDubAudioProcessor : AudioProcessor {
 
     // ---- ExoPlayer AudioProcessor internal state ----
 
+    private val audioLock = Any()
+
     private var inputFormat: AudioProcessor.AudioFormat = AudioProcessor.AudioFormat.NOT_SET
     private var outputBuffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
     private var scratchBuffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
@@ -183,7 +185,7 @@ class HindiDubAudioProcessor : AudioProcessor {
 
     // ---- Media3 AudioProcessor implementation ----
 
-    override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+    override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat = synchronized(audioLock) {
         val enc = inputAudioFormat.encoding
         val validEnc = enc == C.ENCODING_PCM_16BIT || enc == C.ENCODING_PCM_FLOAT
         val validCh = inputAudioFormat.channelCount in 1..16
@@ -191,7 +193,7 @@ class HindiDubAudioProcessor : AudioProcessor {
         supported = validEnc && validCh && validRate
         if (!supported) {
             inputFormat = AudioProcessor.AudioFormat.NOT_SET
-            return AudioProcessor.AudioFormat.NOT_SET
+            return@synchronized AudioProcessor.AudioFormat.NOT_SET
         }
         inputFormat = inputAudioFormat
         channelCount = inputAudioFormat.channelCount
@@ -203,14 +205,43 @@ class HindiDubAudioProcessor : AudioProcessor {
         envelopeAlpha = (1.0 - exp(-1.0 / (0.025 * sampleRate))).toFloat()
         computeVocalBandFilters(sampleRate.toDouble())
         resetFilterState()
-        return inputAudioFormat
+        inputAudioFormat
     }
 
-    override fun isActive(): Boolean = supported && inputFormat != AudioProcessor.AudioFormat.NOT_SET
+    /**
+     * Match CloudStream's zero-overhead native DefaultAudioSink path:
+     * Only activate this processor when Hindi dubbing, live PCM capture, or a fade-out duck
+     * envelope is genuinely running. When idle, returning `false` lets Media3 route PCM,
+     * float, multichannel (5.1/7.1), AC-3, E-AC-3, AAC, and Opus directly to AudioTrack
+     * without copying through scratchBuffer (eliminates silent playback on strict OEM HALs).
+     */
+    override fun isActive(): Boolean {
+        val captureOn = liveCaptureEnabled && onLivePcmChunk != null
+        val engaged = dubActive || captureOn || duckEnvelope >= 0.001f
+        return engaged && supported && inputFormat != AudioProcessor.AudioFormat.NOT_SET
+    }
 
-    override fun queueInput(inputBuffer: ByteBuffer) {
+    override fun queueInput(inputBuffer: ByteBuffer) = synchronized(audioLock) {
         val remaining = inputBuffer.remaining()
-        if (remaining <= 0) return
+        if (remaining <= 0) return@synchronized
+
+        val startPos = inputBuffer.position()
+        val captureOn = liveCaptureEnabled && onLivePcmChunk != null
+        if (!dubActive && !captureOn && duckEnvelope < 0.001f) {
+            if (lastReportedSegId != null) {
+                lastReportedSegId = null
+                activeSegmentListener?.invoke(null)
+            }
+            if (scratchBuffer.capacity() < remaining) {
+                scratchBuffer = ByteBuffer.allocateDirect(remaining + 8192).order(ByteOrder.nativeOrder())
+            } else {
+                scratchBuffer.clear()
+            }
+            scratchBuffer.put(inputBuffer)
+            scratchBuffer.flip()
+            outputBuffer = scratchBuffer
+            return@synchronized
+        }
 
         if (scratchBuffer.capacity() < remaining) {
             scratchBuffer = ByteBuffer.allocateDirect(remaining + 8192).order(ByteOrder.nativeOrder())
@@ -218,24 +249,10 @@ class HindiDubAudioProcessor : AudioProcessor {
             scratchBuffer.clear()
         }
 
-        val captureOn = liveCaptureEnabled && onLivePcmChunk != null
-        // FAST ZERO-WORK PASS-THROUGH when dubbing is OFF & no capture running!
-        if (!dubActive && !captureOn && duckEnvelope < 0.001f) {
-            if (lastReportedSegId != null) {
-                lastReportedSegId = null
-                activeSegmentListener?.invoke(null)
-            }
-            scratchBuffer.put(inputBuffer)
-            scratchBuffer.flip()
-            outputBuffer = scratchBuffer
-            return
-        }
-
-        val startPos = inputBuffer.position()
         try {
             val bytesPerSample = if (isFloatPcm) 4 else 2
             val frameBytes = bytesPerSample * channelCount
-            val frameCount = remaining / frameBytes
+            val frameCount = if (frameBytes > 0) remaining / frameBytes else 0
             val basePosMs = currentEstimatedPlaybackMs()
 
             val activeSeg = if (dubActive && isPlayingNow) findSegmentAt(basePosMs) else null
@@ -258,9 +275,9 @@ class HindiDubAudioProcessor : AudioProcessor {
             for (f in 0 until frameCount) {
                 var monoSum = 0f
                 for (ch in 0 until channelCount) {
-                    val s = readSample(inputBuffer)
-                    frameSamples[ch] = s
-                    monoSum += s
+                    val sample = readSample(inputBuffer)
+                    frameSamples[ch] = sample
+                    monoSum += sample
                 }
                 val mono = monoSum / channelCount
 
@@ -344,19 +361,21 @@ class HindiDubAudioProcessor : AudioProcessor {
         }
     }
 
-    override fun queueEndOfStream() {
+    override fun queueEndOfStream() = synchronized(audioLock) {
         inputEnded = true
     }
 
-    override fun getOutput(): ByteBuffer {
+    override fun getOutput(): ByteBuffer = synchronized(audioLock) {
         val out = outputBuffer
         outputBuffer = AudioProcessor.EMPTY_BUFFER
-        return out
+        out
     }
 
-    override fun isEnded(): Boolean = inputEnded && outputBuffer === AudioProcessor.EMPTY_BUFFER
+    override fun isEnded(): Boolean = synchronized(audioLock) {
+        inputEnded && outputBuffer === AudioProcessor.EMPTY_BUFFER
+    }
 
-    override fun flush() {
+    override fun flush() = synchronized(audioLock) {
         outputBuffer = AudioProcessor.EMPTY_BUFFER
         inputEnded = false
         duckEnvelope = 0f
@@ -365,8 +384,13 @@ class HindiDubAudioProcessor : AudioProcessor {
         resetFilterState()
     }
 
-    override fun reset() {
-        flush()
+    override fun reset() = synchronized(audioLock) {
+        outputBuffer = AudioProcessor.EMPTY_BUFFER
+        inputEnded = false
+        duckEnvelope = 0f
+        captureFill = 0
+        resamplePhase = 0.0
+        resetFilterState()
         scratchBuffer = AudioProcessor.EMPTY_BUFFER
         inputFormat = AudioProcessor.AudioFormat.NOT_SET
         supported = false

@@ -1663,7 +1663,7 @@ private fun LazyListScope.tvMusicPlaylistsAndAlbumsItems(
     if (playlistItems.isNotEmpty()) {
         item(key = "tv_playlists_row") {
             TvMusicSquareShelf(
-                title = "Playlists",
+                title = "Çalma Listeleri",
                 items = playlistItems,
                 downloadedIds = downloadedVideoIds,
                 onFocusedCard = onFocusedCard,
@@ -1675,7 +1675,7 @@ private fun LazyListScope.tvMusicPlaylistsAndAlbumsItems(
     if (albumItems.isNotEmpty()) {
         item(key = "tv_albums_row") {
             TvMusicSquareShelf(
-                title = "Albums",
+                title = "Albümler",
                 items = albumItems,
                 downloadedIds = downloadedVideoIds,
                 onFocusedCard = onFocusedCard,
@@ -2244,7 +2244,7 @@ private fun LazyListScope.tvMusicSearchItems(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                        Text("Play", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                        Text("Oynat", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                     }
 
                                     var secFocused by remember { mutableStateOf(false) }

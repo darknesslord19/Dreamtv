@@ -45,6 +45,7 @@ import com.kestrel.pluginhost.suwatte.SuwattePaperbackAidokuEngine
 import com.kestrel.pluginhost.anymex.AnymeXAndLegadoRuntimeBridge
 import com.kestrel.pluginhost.anymex.AnymeXMangaNovelAdapter
 import com.kestrel.pluginhost.legado.LegadoNovelProvider
+import com.kestrel.pluginhost.mirutime.MiruTimeYamlRepoParser
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -294,8 +295,14 @@ class MangaRepositoryImpl @Inject constructor(
 
     private suspend fun addRepositoryInternal(rawInput: String): MangaRepoConfig {
         val trimmed = rawInput.trim()
+        val isMiruTimeYaml = trimmed.endsWith(".yaml", ignoreCase = true) ||
+            trimmed.endsWith(".yml", ignoreCase = true) ||
+            trimmed in DefaultMangaRepositories.MIRUTIME_MIRRORS ||
+            trimmed.contains("HnDK0/external-sources", ignoreCase = true)
         val isKotatsu = trimmed.contains("kotatsu", ignoreCase = true)
-        val parsed = if (isKotatsu) {
+        val parsed = if (isMiruTimeYaml) {
+            parseMiruTimeYamlRepo(trimmed)
+        } else if (isKotatsu) {
             val bundledSources = lnKotatsuRuntime.listBundledKotatsuSources()
             if (bundledSources.isNotEmpty()) {
                 repoParser.buildBundledKotatsuRepo(trimmed, trimmed, bundledSources)
@@ -377,6 +384,63 @@ class MangaRepositoryImpl @Inject constructor(
         return parsed.repo
     }
 
+    private suspend fun parseMiruTimeYamlRepo(rawUrl: String): ParsedAniyomiRepo {
+        val parser = MiruTimeYamlRepoParser(okHttpClient)
+        val urls = (listOf(rawUrl) + DefaultMangaRepositories.MIRUTIME_MIRRORS).distinct()
+        val manifest = parser.fetchRootManifest(urls).getOrThrow()
+        val repoId = "mirutime_" + MessageDigest.getInstance("SHA-256")
+            .digest(rawUrl.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+            .take(12)
+        val now = System.currentTimeMillis()
+        val langSemaphore = Semaphore(6)
+        val plugins = coroutineScope {
+            manifest.languages.map { langIdx ->
+                async {
+                    langSemaphore.withPermit {
+                        parser.fetchLanguagePlugins(langIdx).getOrDefault(emptyList())
+                    }
+                }
+            }.awaitAll().flatten()
+        }
+        val extensions = plugins.distinctBy { it.id }.map { p ->
+            MangaExtensionMetadata(
+                id = "${repoId}_${p.id}",
+                repoId = repoId,
+                name = p.name,
+                packageName = "mirutime.${p.id}",
+                apkUrl = p.url,
+                iconUrl = p.iconUrl,
+                versionName = p.version,
+                lang = p.language,
+                sources = listOf(
+                    MangaSourceDescriptor(
+                        id = p.id,
+                        name = p.name,
+                        lang = p.language,
+                        baseUrl = p.url,
+                        isVideo = p.contentType.equals("bangumi", ignoreCase = true) ||
+                            p.contentType.equals("video", ignoreCase = true)
+                    )
+                )
+            )
+        }
+        return ParsedAniyomiRepo(
+            repo = MangaRepoConfig(
+                id = repoId,
+                url = rawUrl,
+                resolvedUrl = rawUrl,
+                name = "MiruTime v2 Lua Index",
+                description = "Official HnDK0 MiruTime v2 repository (${extensions.size} sources across ${manifest.languages.size} languages)",
+                badgeLabel = "MIRU",
+                addedAtEpochMs = now,
+                lastCheckedEpochMs = now,
+                isHealthy = true
+            ),
+            extensions = extensions
+        )
+    }
+
     override suspend fun refreshRepository(repoId: String): Result<MangaRepoConfig> =
         withContext(ioDispatcher) {
             val existing = mangaRepoDao.getById(repoId)?.toDomain()
@@ -433,6 +497,11 @@ class MangaRepositoryImpl @Inject constructor(
             // PERF: Skip redundant intermediate INSTALLING DB write — ViewModel busyIds already shows
             // the spinner immediately without triggering a double 2,000-row Room invalidation.
             runCatching {
+                val isMiruTimeLua = current.packageName.startsWith("mirutime.", ignoreCase = true) ||
+                    current.apkUrl.substringBefore('?').substringBefore('#').endsWith(".lua", ignoreCase = true)
+                if (isMiruTimeLua) {
+                    return@runCatching installMiruTimeLua(current)
+                }
                 when (current.pluginKind) {
                     MangaPluginKind.LNREADER -> installLnReaderPlugin(current)
                     MangaPluginKind.KOTATSU -> installKotatsuParser(current)
@@ -463,6 +532,26 @@ class MangaRepositoryImpl @Inject constructor(
                 )
             }
         }
+
+    /**
+     * Downloads and stores MiruTime `.lua` source plugins locally instead of mistakenly
+     * sending them through `installAniyomiApk()` (which rejects non-APK scripts).
+     */
+    private suspend fun installMiruTimeLua(current: MangaExtensionMetadata): MangaExtensionMetadata {
+        val parser = MiruTimeYamlRepoParser(okHttpClient)
+        val luaCode = parser.downloadLuaScript(current.apkUrl).getOrThrow()
+        val dir = File(context.filesDir, "mirutime_plugins/${current.repoId}").apply { mkdirs() }
+        val outFile = File(dir, "${safeHash(current.packageName)}.lua")
+        outFile.writeText(luaCode, Charsets.UTF_8)
+        val installed = current.copy(
+            localApkPath = outFile.absolutePath,
+            isEnabled = true,
+            installState = MangaExtensionInstallState.INSTALLED,
+            lastError = null
+        )
+        mangaExtensionDao.upsert(installed.toEntity(json))
+        return installed
+    }
 
     private fun buildDownloadUrlCandidates(rawUrl: String): List<String> {
         val clean = urlResolver.rewriteGitHostUrl(rawUrl.trim()).replace(" ", "%20")
@@ -1338,7 +1427,26 @@ class MangaRepositoryImpl @Inject constructor(
             }
             if (target != null) {
                 return when (target) {
-                    is NovelTarget.Ln -> target.source.getPopular(page).onSuccess { p -> cacheSummaries(p.items) }
+                    is NovelTarget.Ln -> {
+                        val pop = target.source.getPopular(page)
+                        if (pop.isFailure) return pop
+                        val popItems = pop.getOrNull()?.items.orEmpty()
+                        if (popItems.isNotEmpty()) {
+                            pop.onSuccess { p -> cacheSummaries(p.items) }
+                        } else {
+                            val latest = target.source.getLatest(page)
+                            val latestItems = latest.getOrNull()?.items.orEmpty()
+                            if (latestItems.isNotEmpty()) {
+                                latest.onSuccess { p -> cacheSummaries(p.items) }
+                            } else {
+                                Result.failure(
+                                    IllegalStateException(
+                                        "${target.source.name} returned no titles for Popular. The site may be blocking automated requests or changed its layout."
+                                    )
+                                )
+                            }
+                        }
+                    }
                     is NovelTarget.Script -> {
                         val pop = target.provider.getPopular(page)
                         if (pop.isFailure) return pop
@@ -1534,9 +1642,19 @@ class MangaRepositoryImpl @Inject constructor(
                         }
                     }
                     MangaPluginKind.TSUNDOKU -> {
-                        val loaded = extensionLoader.loadExtension(matchingExt).getOrNull()
-                        if (loaded == null) {
-                            installAniyomiApk(matchingExt)
+                        val isMiruTimeLua = matchingExt.packageName.startsWith("mirutime.", ignoreCase = true) ||
+                            matchingExt.apkUrl.substringBefore('?').substringBefore('#').endsWith(".lua", ignoreCase = true) ||
+                            matchingExt.localApkPath?.endsWith(".lua", ignoreCase = true) == true
+                        if (isMiruTimeLua) {
+                            val localLua = matchingExt.localApkPath?.let(::File)?.takeIf { it.exists() && it.length() > 8L }
+                            if (localLua == null) {
+                                installMiruTimeLua(matchingExt)
+                            }
+                        } else {
+                            val loaded = extensionLoader.loadExtension(matchingExt).getOrNull()
+                            if (loaded == null) {
+                                installAniyomiApk(matchingExt)
+                            }
                         }
                     }
                     MangaPluginKind.ANYMEX_NOVEL,
@@ -1822,6 +1940,18 @@ class MangaRepositoryImpl @Inject constructor(
                     }
                     MangaPluginKind.ANIYOMI,
                     MangaPluginKind.TSUNDOKU -> {
+                        val isMiruTimeLua = ext.packageName.startsWith("mirutime.", ignoreCase = true) ||
+                            ext.apkUrl.substringBefore('?').substringBefore('#').endsWith(".lua", ignoreCase = true) ||
+                            ext.localApkPath?.endsWith(".lua", ignoreCase = true) == true
+                        if (isMiruTimeLua) {
+                            // Never pass a .lua script to the APK loader, and never set lastError here:
+                            // an unrelated MiruTime script must not break working sources such as Atsumaru.
+                            val localLua = ext.localApkPath?.let(::File)?.takeIf { it.exists() && it.length() > 8L }
+                            if (localLua == null) {
+                                runCatching { installMiruTimeLua(ext) }
+                            }
+                            continue
+                        }
                         if (!extensionLoader.isExtensionLoaded(ext.id)) {
                             extensionLoader.loadExtension(ext)
                                 .onSuccess { loaded ->
@@ -1932,3 +2062,4 @@ class MangaRepositoryImpl @Inject constructor(
         const val MAX_ITEMS_PER_MANGA_ROW = 36
     }
 }
+

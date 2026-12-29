@@ -139,7 +139,7 @@ fun KizakuRepoScreen(
                     }
                     if (plugin.isInstalled) {
                         OutlinedButton(onClick = { onUninstallClick(plugin) }, shape = CircleShape) {
-                            Text("Remove", color = errorColor, fontSize = 12.sp)
+                            Text("Kaldır", color = errorColor, fontSize = 12.sp)
                         }
                     } else {
                         Button(

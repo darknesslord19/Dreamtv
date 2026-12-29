@@ -29,8 +29,10 @@ import com.kestrel.domain.repository.SettingsRepository
 import com.kestrel.pluginhost.stremio.StremioAdapter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -122,15 +124,13 @@ class PlayerViewModel @Inject constructor(
                     lastEpisodeKey = epKey
                     failedSourceIds.clear()
                     failedSourceUrls.clear()
-                    userManuallySelectedSource = false
-                    // Only run initial auto-selection on the very first session emission for this
-                    // episode if multiple streams are already present. Never yank an already-playing
-                    // stream to a different server 3-5s later when background search results arrive.
+                    // Respect explicit user server choice from Details / Source picker — NEVER override it!
+                    userManuallySelectedSource = s?.isManuallySelected == true
                     lastAutoSelectedEpisodeKey = if (s != null) epKey else null
                     _uiState.update { it.copy(session = s, skipSegments = emptyList()) }
                     if (s != null) {
                         loadSkipSegments(s)
-                        if (s.links.streams.size > 1) {
+                        if (!userManuallySelectedSource && s.selectedSource.url.isBlank() && s.links.streams.size > 1) {
                             maybeAutoSelectPreferredSource(s, epKey)
                         }
                     }
@@ -281,10 +281,13 @@ class PlayerViewModel @Inject constructor(
         playbackSessionManager.updateSession { current ->
             current.copy(
                 selectedSource = source,
-                resumePositionMs = currentPositionMs.coerceAtLeast(0L)
+                resumePositionMs = currentPositionMs.coerceAtLeast(0L),
+                isManuallySelected = true
             )
         }
     }
+
+    fun isUserLockedSource(): Boolean = userManuallySelectedSource || (_uiState.value.session?.isManuallySelected == true)
 
     private fun loadSkipSegments(session: PlaybackSession) {
         skipSegmentsJob?.cancel()
@@ -320,7 +323,12 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    fun tryNextStreamSource(currentPositionMs: Long): StreamSource? {
+    fun tryNextStreamSource(currentPositionMs: Long, fromAutoFailover: Boolean = false): StreamSource? {
+        if (fromAutoFailover) {
+            // Never auto-switch away from the user's selected server (e.g. AniSnatch -> MovieBox,
+            // or AnimeDekho HLS -> MultiHLS). Users pick servers explicitly from Sources.
+            return null
+        }
         val session = _uiState.value.session ?: return null
         failedSourceIds.add(session.selectedSource.id)
         failedSourceUrls.add(session.selectedSource.url)
@@ -328,12 +336,14 @@ class PlayerViewModel @Inject constructor(
             candidate.id !in failedSourceIds &&
                 candidate.url !in failedSourceUrls &&
                 candidate.url.isNotBlank() &&
+                !candidate.url.trim().startsWith("magnet:", ignoreCase = true) &&
                 !(candidate.isTorrent && !candidate.url.startsWith("http", ignoreCase = true))
         } ?: return null
         playbackSessionManager.updateSession { current ->
             current.copy(
                 selectedSource = next,
-                resumePositionMs = currentPositionMs.coerceAtLeast(0L)
+                resumePositionMs = currentPositionMs.coerceAtLeast(0L),
+                isManuallySelected = false
             )
         }
         return next
@@ -363,8 +373,13 @@ class PlayerViewModel @Inject constructor(
 
     fun tryNextHealthyStreamSourceForTv(
         currentPositionMs: Long,
-        markCurrentFailed: Boolean = true
+        markCurrentFailed: Boolean = true,
+        fromAutoFailover: Boolean = false
     ): StreamSource? {
+        if (fromAutoFailover) {
+            // Never silently hijack the user's selected server on TV either.
+            return null
+        }
         val session = _uiState.value.session ?: return null
         if (markCurrentFailed) {
             failedSourceIds.add(session.selectedSource.id)
@@ -377,7 +392,8 @@ class PlayerViewModel @Inject constructor(
         playbackSessionManager.updateSession { current ->
             current.copy(
                 selectedSource = next,
-                resumePositionMs = currentPositionMs.coerceAtLeast(0L)
+                resumePositionMs = currentPositionMs.coerceAtLeast(0L),
+                isManuallySelected = false
             )
         }
         return next
@@ -407,7 +423,7 @@ class PlayerViewModel @Inject constructor(
 
     fun saveProgress(positionMs: Long, durationMs: Long) {
         val session = _uiState.value.session ?: return
-        if (positionMs <= 0L) return
+        if (positionMs <= 1_000L) return
         val details = session.details
         val ep = session.selectedEpisode
         val epLabel = ep?.let {
@@ -423,7 +439,8 @@ class PlayerViewModel @Inject constructor(
         } else {
             positionMs
         }
-        viewModelScope.launch {
+        // Use a process-lived IO scope so pressing Back / closing PlayerScreen never cancels the DB write!
+        progressSaveScope.launch {
             libraryRepository.saveProgress(
                 LibraryEntry(
                     mediaId = details.id,
@@ -440,6 +457,10 @@ class PlayerViewModel @Inject constructor(
                 )
             )
         }
+    }
+
+    companion object {
+        private val progressSaveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 
     fun playEpisode(episode: Episode) {
@@ -545,3 +566,4 @@ class PlayerViewModel @Inject constructor(
         super.onCleared()
     }
 }
+

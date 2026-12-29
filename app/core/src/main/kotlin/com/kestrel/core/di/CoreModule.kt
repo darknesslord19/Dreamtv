@@ -2,7 +2,6 @@
 package com.kestrel.core.di
 
 import android.os.Process
-import com.kestrel.core.network.DisguisedHlsMediaInterceptor
 import com.kestrel.core.network.KestrelCookieJar
 import com.kestrel.core.network.KestrelDohDns
 import com.kestrel.core.network.KestrelGlobalInterceptors
@@ -50,6 +49,9 @@ object CoreModule {
         coerceInputValues = true
     }
 
+    // Keep global scraper/API OkHttpClient clean (no DisguisedHlsMediaInterceptor).
+    // Player streaming clients (KestrelFastPlaybackHelper, TvServerManager, SkyLocalProxyService)
+    // install DisguisedHlsMediaInterceptor explicitly for playback only.
     @Provides
     @Singleton
     fun provideOkHttpClient(): OkHttpClient = KestrelNetShieldRuntime.applyNetShield(
@@ -65,7 +67,6 @@ object CoreModule {
             .dns(KestrelDohDns)
             .cookieJar(KestrelCookieJar)
             .addInterceptor(KestrelGlobalInterceptors.acceptEncodingSanitizer)
-            .addInterceptor(DisguisedHlsMediaInterceptor)
             .addInterceptor(KestrelGlobalInterceptors.cloudflareBypass)
             .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(35, TimeUnit.SECONDS)

@@ -15,6 +15,7 @@ import com.kestrel.core.preferences.AppUiStylePrefsStore
 import com.kestrel.core.preferences.KizakuDetailPageStyle
 import com.kestrel.domain.model.AnisuUiRedesignSettings
 import com.kestrel.domain.model.Episode
+import com.kestrel.domain.model.LibraryEntry
 import com.kestrel.domain.model.MediaCommentItem
 import com.kestrel.domain.model.MediaDetails
 import com.kestrel.domain.model.MediaSummary
@@ -54,7 +55,8 @@ fun KizakuDetailsStyleRouter(
     onOpenCastPerson: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     dynamicBackgroundEnabled: Boolean = true,
-    lastEpisodeId: String? = null
+    lastEpisodeId: String? = null,
+    libraryEntry: LibraryEntry? = null
 ) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
@@ -86,6 +88,7 @@ fun KizakuDetailsStyleRouter(
                     onOpenRecommendation = onOpenRecommendation,
                     modifier = modifier,
                     lastEpisodeId = lastEpisodeId,
+                    libraryEntry = libraryEntry,
                     onOpenCastPerson = onOpenCastPerson
                 )
             }
@@ -113,6 +116,7 @@ fun KizakuDetailsStyleRouter(
                     onOpenRecommendation = onOpenRecommendation,
                     modifier = modifier,
                     lastEpisodeId = lastEpisodeId,
+                    libraryEntry = libraryEntry,
                     onOpenCastPerson = onOpenCastPerson
                 )
             }
@@ -142,7 +146,8 @@ fun KizakuDetailsStyleRouter(
                 onOpenRecommendation = onOpenRecommendation,
                 onOpenCastPerson = onOpenCastPerson,
                 modifier = modifier,
-                dynamicBackgroundEnabled = dynamicBackgroundEnabled
+                dynamicBackgroundEnabled = dynamicBackgroundEnabled,
+                libraryEntry = libraryEntry
             )
         }
     }
@@ -161,5 +166,36 @@ private fun KizakuFitScale(content: @Composable () -> Unit) {
             LocalDensity provides Density(density.density * factor, density.fontScale.coerceAtMost(1f)),
             content = content
         )
+    }
+}
+
+internal fun matchDetailsEpisodeIndexByLabel(episodes: List<Episode>, rawLabel: String?): Int {
+    val label = rawLabel?.trim().orEmpty()
+    if (label.isEmpty() || episodes.isEmpty()) return -1
+    val seMatch = Regex("""S(\d+)\s*E(\d+)""", RegexOption.IGNORE_CASE).find(label)
+    if (seMatch != null) {
+        val s = seMatch.groupValues[1].toIntOrNull()
+        val e = seMatch.groupValues[2].toIntOrNull()
+        val exact = episodes.indexOfFirst { (it.season ?: 1) == s && it.episodeNumber == e }
+        if (exact >= 0) return exact
+    }
+    val epMatch = Regex("""(?:Episode|Ep\.?|E)\s*(\d+)""", RegexOption.IGNORE_CASE).find(label)
+    if (epMatch != null) {
+        val e = epMatch.groupValues[1].toIntOrNull()
+        val byEp = episodes.indexOfFirst { it.episodeNumber == e }
+        if (byEp >= 0) return byEp
+    }
+    return -1
+}
+
+internal fun formatDetailsResumeClock(ms: Long): String {
+    val totalSec = (ms.coerceAtLeast(0L) / 1_000L)
+    val h = totalSec / 3_600L
+    val m = (totalSec % 3_600L) / 60L
+    val s = totalSec % 60L
+    return if (h > 0L) {
+        String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s)
+    } else {
+        String.format(java.util.Locale.US, "%d:%02d", m, s)
     }
 }

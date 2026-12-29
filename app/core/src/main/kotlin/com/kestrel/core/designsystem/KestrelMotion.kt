@@ -212,11 +212,14 @@ fun kestrelScreenExitTransition(): ExitTransition =
 @Composable
 fun rememberKestrelFling(velocityBoost: Float = 1.24f): FlingBehavior {
     val base = ScrollableDefaults.flingBehavior()
-    return remember(base, velocityBoost) {
+    val safeBoost = velocityBoost.coerceIn(0.8f, 1.35f)
+    return remember(base, safeBoost) {
         object : FlingBehavior {
             override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
-                val left = with(base) { performFling(initialVelocity * velocityBoost) }
-                return left / velocityBoost
+                if (!initialVelocity.isFinite() || kotlin.math.abs(initialVelocity) < 1f) return 0f
+                val boosted = (initialVelocity * safeBoost).coerceIn(-18_000f, 18_000f)
+                val left = with(base) { performFling(boosted) }
+                return if (left.isFinite()) left / safeBoost else 0f
             }
         }
     }

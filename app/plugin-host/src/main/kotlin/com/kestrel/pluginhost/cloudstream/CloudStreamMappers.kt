@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.pluginhost.cloudstream
 
+import com.kestrel.core.network.KestrelHeaderSanitizer
 import com.kestrel.domain.model.ActorCredit
 import com.kestrel.domain.model.CatalogRow
 import com.kestrel.domain.model.Episode
@@ -135,9 +136,11 @@ internal object CloudStreamMappers {
                     ?: resolveUrl(response.posterUrl, baseUrl)
             )
         }
-        val trailers = response.trailers.mapIndexed { idx, t ->
+        val trailers = response.trailers.mapIndexedNotNull { idx, t ->
+            val tUrl = t.extractorUrl.trim()
+            if (tUrl.isBlank()) return@mapIndexedNotNull null
             TrailerInfo(
-                url = t.extractorUrl,
+                url = tUrl,
                 title = if (response.trailers.size > 1) "Trailer ${idx + 1}" else "Trailer",
                 thumbnailUrl = resolveUrl(response.backgroundPosterUrl ?: response.posterUrl, baseUrl)
             )
@@ -204,39 +207,63 @@ internal object CloudStreamMappers {
         providerId: String,
         providerName: String
     ): StreamSource {
-        val resolvedUrl = when {
+        val rawUrl = when {
             link.url.startsWith("//") -> "https:${link.url}"
             else -> link.url
         }
-        val format = when (link.type) {
-            ExtractorLinkType.M3U8 -> StreamFormat.HLS
-            ExtractorLinkType.DASH -> StreamFormat.DASH
-            ExtractorLinkType.VIDEO -> StreamFormat.MP4
-            else -> inferFormatFromUrl(resolvedUrl)
+        val extractorName = link.name.ifBlank { link.source }
+        val patched = com.kestrel.core.network.KizakuLiveProviderPatcher.applyToStream(
+            rawUrl = rawUrl,
+            providerName = providerName,
+            extractorName = extractorName,
+            rawHeaders = link.headers,
+            rawReferer = link.referer
+        )
+        // Check URL hints even when link.type == ExtractorLinkType.VIDEO (the default in
+        // CloudStream's newExtractorLink), and keep ambiguous/extension-less links as OTHER
+        // so ExoPlayer + DisguisedHlsMediaInterceptor auto-sniff HLS/DASH/MP4/MKV/TS cleanly.
+        val inferred = inferFormatFromUrl(patched.url)
+        val format = when {
+            patched.forceMime == "hls" -> StreamFormat.HLS
+            patched.forceMime == "dash" -> StreamFormat.DASH
+            patched.forceMime == "mp4" -> StreamFormat.MP4
+            // Keep MKV/WebM as OTHER so ExoPlayer auto-sniffs Matroska instead of forcing MP4.
+            patched.forceMime == "mkv" -> StreamFormat.OTHER
+            link.type == ExtractorLinkType.M3U8 -> StreamFormat.HLS
+            link.type == ExtractorLinkType.DASH -> StreamFormat.DASH
+            inferred != StreamFormat.OTHER -> inferred
+            link.type == ExtractorLinkType.VIDEO -> StreamFormat.OTHER
+            else -> StreamFormat.OTHER
         }
         val qualityLabel = Qualities.entries.firstOrNull { it.value == link.quality }?.let {
             if (it == Qualities.Unknown) "Auto" else "${it.value}p"
         } ?: if (link.quality > 0) "${link.quality}p" else "Auto"
+        val safeHeaders = KestrelHeaderSanitizer.sanitizeMap(patched.headers)
         return StreamSource(
-            id = stableId("$providerId:$resolvedUrl:${link.name}"),
+            id = stableId("$providerId:${patched.url}:$extractorName"),
             providerId = providerId,
             providerName = providerName,
-            extractorName = link.name.ifBlank { link.source },
-            url = resolvedUrl,
+            extractorName = extractorName,
+            url = patched.url,
             qualityLabel = qualityLabel,
             qualityScore = link.quality,
             format = format,
-            headers = link.headers,
-            referer = link.referer.takeIf { it.isNotBlank() }
+            headers = safeHeaders,
+            referer = patched.referer?.let(KestrelHeaderSanitizer::sanitizeValue)?.takeIf { it.isNotBlank() }
         )
     }
 
-    fun mapSubtitleFile(sub: SubtitleFile): SubtitleTrack = SubtitleTrack(
-        url = sub.url,
-        language = sub.langTag ?: sub.lang,
-        label = sub.lang,
-        headers = sub.headers.orEmpty()
-    )
+    fun mapSubtitleFile(sub: SubtitleFile): SubtitleTrack {
+        val normalizedUrl = sub.url.trim().let { u ->
+            if (u.startsWith("//")) "https:$u" else u
+        }
+        return SubtitleTrack(
+            url = normalizedUrl,
+            language = sub.langTag ?: sub.lang,
+            label = sub.lang,
+            headers = KestrelHeaderSanitizer.sanitizeMap(sub.headers.orEmpty())
+        )
+    }
 
     private fun resolveItemUrl(raw: String?, baseUrl: String): String? {
         val trimmed = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
@@ -267,11 +294,25 @@ internal object CloudStreamMappers {
 
     private fun inferFormatFromUrl(url: String): StreamFormat {
         val lower = url.lowercase()
+        val pathOnly = lower.substringBefore('?').substringBefore('#')
+        val queryOnly = lower.substringAfter('?', "").substringBefore('#')
+        val isHlsQuery = "format=hls" in queryOnly ||
+            "type=hls" in queryOnly ||
+            "mime=hls" in queryOnly ||
+            "format=m3u8" in queryOnly ||
+            "type=m3u8" in queryOnly ||
+            "mpegurl" in queryOnly
+        val isDashQuery = "format=dash" in queryOnly ||
+            "type=dash" in queryOnly ||
+            "dash+xml" in queryOnly
         return when {
-            ".m3u8" in lower || ".m3u" in lower || "/hls/" in lower || "m3u8" in lower ||
-                "master.txt" in lower || "playlist.txt" in lower -> StreamFormat.HLS
-            ".mpd" in lower || "/dash/" in lower -> StreamFormat.DASH
-            ".mp4" in lower || ".mkv" in lower || ".webm" in lower -> StreamFormat.MP4
+            pathOnly.endsWith(".m3u8") || pathOnly.endsWith(".m3u") ||
+                "/hls/" in pathOnly || "master.txt" in pathOnly || "playlist.txt" in pathOnly ||
+                "/hls_variant/" in pathOnly || "/hls_playlist/" in pathOnly ||
+                isHlsQuery -> StreamFormat.HLS
+            pathOnly.endsWith(".mpd") || "/dash/" in pathOnly || isDashQuery -> StreamFormat.DASH
+            pathOnly.endsWith(".mp4") || pathOnly.endsWith(".m4v") -> StreamFormat.MP4
+            // Leave .mkv / .webm / extension-less URLs as OTHER so container sniffing stays accurate.
             else -> StreamFormat.OTHER
         }
     }

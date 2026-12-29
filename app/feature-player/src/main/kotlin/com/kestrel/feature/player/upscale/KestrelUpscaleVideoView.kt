@@ -286,12 +286,12 @@ fun KestrelGlPlayerVideoSurface(
         }
     }
 
-    // Black-screen watchdog: if ExoPlayer plays audio and advances position for >3.5s on GL
+    // Black-screen watchdog: if ExoPlayer plays audio and advances position for >5s on GL
     // without delivering a single rendered video frame, fall back to native SurfaceView.
     LaunchedEffect(exoPlayer, firstFrameRendered, isPlaying) {
         if (firstFrameRendered || !isPlaying) return@LaunchedEffect
         val startPos = runCatching { exoPlayer.currentPosition }.getOrDefault(0L)
-        delay(3_500L)
+        delay(5_000L)
         if (!surfaceActive.get() || firstFrameRendered) return@LaunchedEffect
         val advanced = runCatching { exoPlayer.currentPosition - startPos }.getOrDefault(0L)
         val hasVideoTrack = runCatching {
@@ -300,7 +300,7 @@ fun KestrelGlPlayerVideoSurface(
         val readyAndPlaying = runCatching {
             exoPlayer.playbackState == Player.STATE_READY && exoPlayer.isPlaying
         }.getOrDefault(false)
-        if (!firstFrameRendered && readyAndPlaying && (advanced > 900L && hasVideoTrack)) {
+        if (!firstFrameRendered && readyAndPlaying && (advanced > 2_000L && hasVideoTrack)) {
             onGlError("GL_BLACK_FRAME_WATCHDOG")
         }
     }
@@ -386,13 +386,18 @@ private fun applyGlSubtitleStyle(
         sv.setApplyEmbeddedFontSizes(false)
         val fgColor = subtitlePrefs?.textColorHex?.toInt() ?: customize.tvSubtitleTextColorHex.toInt()
         val bgColor = if (subtitlePrefs != null) {
-            val baseBg = subtitlePrefs.backgroundColorHex.toInt()
-            AndroidColor.argb(
-                (subtitlePrefs.backgroundOpacity.coerceIn(0f, 1f) * 255f).toInt(),
-                AndroidColor.red(baseBg),
-                AndroidColor.green(baseBg),
-                AndroidColor.blue(baseBg)
-            )
+            val opacity = subtitlePrefs.backgroundOpacity.coerceIn(0f, 1f)
+            if (opacity <= 0.005f) {
+                AndroidColor.TRANSPARENT
+            } else {
+                val baseBg = subtitlePrefs.backgroundColorHex.toInt()
+                AndroidColor.argb(
+                    (opacity * 255f).toInt(),
+                    AndroidColor.red(baseBg),
+                    AndroidColor.green(baseBg),
+                    AndroidColor.blue(baseBg)
+                )
+            }
         } else {
             customize.tvSubtitleBgColorHex.toInt()
         }
@@ -423,7 +428,10 @@ private fun applyGlSubtitleStyle(
             (customize.tvSubtitleSizePercent.coerceIn(60, 200)) / 100f
         }
         sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * sizeFactor)
-        val bottomFraction = (customize.tvSubtitleVerticalOffsetPercent.coerceIn(0, 35)) / 100f
+        val bottomFraction = (
+            subtitlePrefs?.verticalOffsetPercent
+                ?: customize.tvSubtitleVerticalOffsetPercent
+            ).coerceIn(0, 45) / 100f
         sv.setBottomPaddingFraction(bottomFraction)
     }
 }

@@ -613,7 +613,7 @@ fun NovelReaderScreen(
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "Back",
+                            text = "Geri",
                             color = textColor,
                             modifier = Modifier
                                 .clip(CircleShape)

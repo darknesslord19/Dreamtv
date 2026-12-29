@@ -100,6 +100,7 @@ import com.kestrel.core.preferences.FrameCompositorEngine
 import com.kestrel.core.preferences.GestureMeterSkin
 import com.kestrel.core.preferences.GpuPerformanceTier
 import com.kestrel.core.preferences.HardwareDecodeMode
+import com.kestrel.core.preferences.KestrelExternalApps
 import com.kestrel.core.preferences.KestrelStudioConfigStore
 import com.kestrel.core.preferences.SuperScalePipelineMode
 import com.kestrel.core.preferences.TimelineRailStyle
@@ -113,6 +114,7 @@ private enum class CinemaPickerDialog {
     SCREEN_LOCK,
     BASE_TEMPO,
     FRAME_FIT,
+    PREFERRED_PLAYER,
     OVERLAY_SKIN,
     BLUEPRINT_VAULT,
     GESTURE_METER,
@@ -211,6 +213,18 @@ fun KestrelCinemaConsolePage(
                         checked = config.handoffExternalApp,
                         accent = accent,
                         onCheckedChange = { v -> store.updateCinema { it.copy(handoffExternalApp = v) } }
+                    )
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
+                    StudioNavTile(
+                        icon = Icons.Outlined.OpenInNew,
+                        title = "Tercih Edilen Harici Oynatıcı",
+                        subtitle = if (config.preferredExternalPlayerLabel.isNotBlank()) {
+                            config.preferredExternalPlayerLabel
+                        } else {
+                            "Ask every time"
+                        },
+                        accent = accent,
+                        onClick = { activeDialog = CinemaPickerDialog.PREFERRED_PLAYER }
                     )
                 }
             }
@@ -800,6 +814,32 @@ fun KestrelCinemaConsolePage(
             },
             onDismiss = { activeDialog = CinemaPickerDialog.NONE }
         )
+        CinemaPickerDialog.PREFERRED_PLAYER -> {
+            val installed = remember(context) { KestrelExternalApps.queryInstalledVideoPlayers(context) }
+            val options = remember(installed) {
+                listOf("" to "Ask every time") + installed.map { it.packageName to it.label }
+            }
+            StudioRadioPickerDialog(
+                title = "Tercih Edilen Harici Oynatıcı",
+                options = options,
+                selected = options.firstOrNull { it.first == config.preferredExternalPlayerPackage }
+                    ?: options.first(),
+                labelOf = { it.second },
+                accent = accent,
+                onAccent = onAccent,
+                onSelect = { (pkg, label) ->
+                    store.updateCinema {
+                        it.copy(
+                            preferredExternalPlayerPackage = pkg,
+                            preferredExternalPlayerLabel = if (pkg.isBlank()) "" else label,
+                            handoffExternalApp = if (pkg.isNotBlank()) true else it.handoffExternalApp
+                        )
+                    }
+                    activeDialog = CinemaPickerDialog.NONE
+                },
+                onDismiss = { activeDialog = CinemaPickerDialog.NONE }
+            )
+        }
         CinemaPickerDialog.OVERLAY_SKIN -> StudioRadioPickerDialog(
             title = "Overlay Aesthetic",
             options = CinemaOverlaySkin.entries,
@@ -1108,12 +1148,12 @@ private fun TouchZonePartitionDialog(
                     colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.16f))
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel", color = Color.White.copy(alpha = 0.7f)) }
+                    TextButton(onClick = onDismiss) { Text("İptal", color = Color.White.copy(alpha = 0.7f)) }
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = { onApply(leftPct.roundToInt(), centerPct, rightPct.roundToInt()) },
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
-                    ) { Text("Save") }
+                    ) { Text("Kaydet") }
                 }
             }
         }
@@ -1236,12 +1276,12 @@ private fun LabDirectivesDialog(
                     )
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel", color = Color.White.copy(alpha = 0.7f)) }
+                    TextButton(onClick = onDismiss) { Text("İptal", color = Color.White.copy(alpha = 0.7f)) }
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = { onSave(text) },
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
-                    ) { Text("Save") }
+                    ) { Text("Kaydet") }
                 }
             }
         }

@@ -93,6 +93,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import com.kestrel.core.designsystem.rememberKestrelImageRequest
 import com.kestrel.domain.model.Episode
+import com.kestrel.domain.model.LibraryEntry
 import com.kestrel.domain.model.MediaCommentItem
 import com.kestrel.domain.model.MediaDetails
 import com.kestrel.domain.model.MediaSummary
@@ -132,6 +133,7 @@ fun KizakuCrystalGlassDetailsScreen(
     onOpenRecommendation: (MediaSummary) -> Unit,
     modifier: Modifier = Modifier,
     lastEpisodeId: String? = null,
+    libraryEntry: LibraryEntry? = null,
     onOpenCastPerson: (String) -> Unit = {}
 ) {
     KizakuBoxedDetails(
@@ -144,6 +146,7 @@ fun KizakuCrystalGlassDetailsScreen(
         comments = comments,
         verticalEpisodeList = verticalEpisodeList,
         lastEpisodeId = lastEpisodeId,
+        libraryEntry = libraryEntry,
         onBack = onBack,
         onPlayEpisode = onPlayEpisode,
         onDownload = onDownload,
@@ -172,6 +175,7 @@ internal fun KizakuBoxedDetails(
     comments: List<MediaCommentItem>,
     verticalEpisodeList: Boolean,
     lastEpisodeId: String?,
+    libraryEntry: LibraryEntry? = null,
     onBack: () -> Unit,
     onPlayEpisode: (Episode?) -> Unit,
     onDownload: (Episode?) -> Unit,
@@ -193,7 +197,11 @@ internal fun KizakuBoxedDetails(
     var draft by remember { mutableStateOf("") }
 
     val seasons = remember(details.episodes) { details.episodes.map { it.season ?: 1 }.distinct().sorted() }
-    val lastIndex = remember(details.episodes, lastEpisodeId) { details.episodes.indexOfFirst { it.id == lastEpisodeId } }
+    val effectiveLastEpisodeId = libraryEntry?.lastEpisodeId ?: lastEpisodeId
+    val lastIndex = remember(details.episodes, effectiveLastEpisodeId, libraryEntry?.lastEpisodeLabel) {
+        val byId = effectiveLastEpisodeId?.let { id -> details.episodes.indexOfFirst { it.id == id } } ?: -1
+        if (byId >= 0) byId else matchDetailsEpisodeIndexByLabel(details.episodes, libraryEntry?.lastEpisodeLabel)
+    }
     val lastEpisode = details.episodes.getOrNull(lastIndex)
     var season by rememberSaveable(details.id, seasons) {
         mutableIntStateOf(lastEpisode?.season ?: seasons.firstOrNull() ?: 1)
@@ -202,6 +210,18 @@ internal fun KizakuBoxedDetails(
         details.episodes.filter { (it.season ?: 1) == season }
     }
     val playTarget = lastEpisode ?: seasonEpisodes.firstOrNull() ?: details.episodes.firstOrNull()
+    val resumePosMs = libraryEntry?.lastPositionMs ?: 0L
+    val resumeDurMs = libraryEntry?.durationMs ?: 0L
+    val hasActiveResume = resumePosMs >= 10_000L &&
+        (resumeDurMs <= 0L || (resumePosMs * 100L / resumeDurMs) < 92L)
+    val resumeTimeLabel = remember(resumePosMs) { formatDetailsResumeClock(resumePosMs) }
+    val resumeFraction = if (hasActiveResume && resumeDurMs > 0L) {
+        (resumePosMs.toFloat() / resumeDurMs.toFloat()).coerceIn(0.04f, 1f)
+    } else if (hasActiveResume) {
+        0.15f
+    } else {
+        0f
+    }
 
     val tint by rememberDynamicBackdropColor(
         imageUrl = details.backdropUrl ?: details.posterUrl,
@@ -230,24 +250,53 @@ internal fun KizakuBoxedDetails(
             item(key = "actions") {
                 Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(
+                        Box(
                             modifier = Modifier.weight(1f).height(44.dp).clip(CircleShape).background(colors.accent)
-                                .clickable { onPlayEpisode(playTarget) },
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                                .clickable { onPlayEpisode(playTarget) }
                         ) {
-                            Icon(Icons.Rounded.PlayArrow, null, tint = colors.onAccent, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = playTarget?.let { "Watch E${it.episodeNumber ?: 1}" } ?: "Watch Now",
-                                color = colors.onAccent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                modifier = Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, null, tint = colors.onAccent, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = when {
+                                        hasActiveResume && playTarget != null -> "Resume E${playTarget.episodeNumber ?: 1} · $resumeTimeLabel"
+                                        hasActiveResume -> "Resume · $resumeTimeLabel"
+                                        playTarget != null -> "Watch E${playTarget.episodeNumber ?: 1}"
+                                        else -> "Watch Now"
+                                    },
+                                    color = colors.onAccent,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (resumeFraction > 0f) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .fillMaxWidth()
+                                        .height(3.dp)
+                                        .background(colors.onAccent.copy(alpha = 0.22f))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(resumeFraction)
+                                            .height(3.dp)
+                                            .background(colors.onAccent.copy(alpha = 0.85f))
+                                    )
+                                }
+                            }
                         }
                         RoundAction(if (isFavorite) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder, "Save to list") {
                             if (!isFavorite) bucketMenu = !bucketMenu
                             onToggleFavorite()
                         }
-                        RoundAction(Icons.Outlined.Download, "Download") { onDownload(playTarget) }
+                        RoundAction(Icons.Outlined.Download, "İndirme") { onDownload(playTarget) }
                     }
                     if (bucketMenu) {
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -290,22 +339,42 @@ internal fun KizakuBoxedDetails(
 
             when (tab) {
                 BoxedDetailTab.INFO -> {
-                    if (details.episodes.isNotEmpty()) {
+                    if (details.episodes.isNotEmpty() || hasActiveResume) {
                         item(key = "progress") {
                             InfoBox {
+                                val isMovieProgress = details.episodes.isEmpty()
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("İzleme ilerlemesi", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${lastIndex + 1} / ${details.episodes.size}", color = colors.accent, fontSize = 12.sp)
+                                    Text(
+                                        text = if (isMovieProgress) {
+                                            if (resumeDurMs > 0L) "$resumeTimeLabel / ${formatDetailsResumeClock(resumeDurMs)}" else resumeTimeLabel
+                                        } else {
+                                            "${(lastIndex + 1).coerceAtLeast(0)} / ${details.episodes.size}"
+                                        },
+                                        color = colors.accent,
+                                        fontSize = 12.sp
+                                    )
                                 }
                                 WavyProgressBar(
-                                    progress = (lastIndex + 1).toFloat() / details.episodes.size,
+                                    progress = if (isMovieProgress) {
+                                        resumeFraction
+                                    } else if (hasActiveResume && resumeDurMs > 0L) {
+                                        resumeFraction
+                                    } else {
+                                        (lastIndex + 1).coerceAtLeast(0).toFloat() / details.episodes.size.coerceAtLeast(1)
+                                    },
                                     activeColor = colors.accent,
                                     trackColor = Color.White.copy(alpha = 0.14f),
                                     modifier = Modifier.fillMaxWidth().height(12.dp)
                                 )
                                 Text(
-                                    text = lastEpisode?.let { "Continue: episode ${it.episodeNumber ?: (lastIndex + 1)}" }
-                                        ?: "Start watching: episode 1",
+                                    text = when {
+                                        hasActiveResume && lastEpisode != null ->
+                                            "Resume episode ${lastEpisode.episodeNumber ?: (lastIndex + 1)} at $resumeTimeLabel"
+                                        hasActiveResume -> "Resume at $resumeTimeLabel"
+                                        lastEpisode != null -> "Continue: episode ${lastEpisode.episodeNumber ?: (lastIndex + 1)}"
+                                        else -> "Start watching: episode 1"
+                                    },
                                     color = colors.textSecondary, fontSize = 12.sp
                                 )
                             }

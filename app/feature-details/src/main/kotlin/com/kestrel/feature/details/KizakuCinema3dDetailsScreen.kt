@@ -4,6 +4,7 @@ package com.kestrel.feature.details
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.kestrel.domain.model.Episode
+import com.kestrel.domain.model.LibraryEntry
 import com.kestrel.domain.model.MediaCommentItem
 import com.kestrel.domain.model.MediaDetails
 import com.kestrel.domain.model.MediaSummary
@@ -33,6 +34,7 @@ fun KizakuCinema3dDetailsScreen(
     onOpenRecommendation: (MediaSummary) -> Unit,
     modifier: Modifier = Modifier,
     lastEpisodeId: String? = null,
+    libraryEntry: LibraryEntry? = null,
     onOpenCastPerson: (String) -> Unit = {}
 ) {
     KizakuBoxedDetails(
@@ -45,6 +47,7 @@ fun KizakuCinema3dDetailsScreen(
         comments = comments,
         verticalEpisodeList = verticalEpisodeList,
         lastEpisodeId = lastEpisodeId,
+        libraryEntry = libraryEntry,
         onBack = onBack,
         onPlayEpisode = onPlayEpisode,
         onDownload = onDownload,

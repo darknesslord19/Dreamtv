@@ -726,7 +726,7 @@ fun AnisuSearchScreen(
                     // 3. Discovery Home (Recent Searches, For You Tags, 2-Col Genre Discovery Cards)
                     uiState.query.isBlank() -> {
                         val genreRows = remember(uiState.genreCategories) {
-                            uiState.genreCategories.chunked(3)
+                            uiState.genreCategories.chunked(2)
                         }
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
@@ -808,12 +808,12 @@ fun AnisuSearchScreen(
                             }
 
                             items(genreRows.size, key = { idx -> "aura_genre_row_$idx" }) { rowIndex ->
-                                val trio = genreRows[rowIndex]
+                                val pair = genreRows[rowIndex]
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    trio.forEach { genre ->
+                                    pair.forEach { genre ->
                                         AuraGenreDiscoveryCard(
                                             genre = genre,
                                             artworkUrl = uiState.genreArtwork[genre.id],
@@ -821,7 +821,7 @@ fun AnisuSearchScreen(
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
-                                    repeat((3 - trio.size).coerceAtLeast(0)) {
+                                    if (pair.size == 1) {
                                         Spacer(Modifier.weight(1f))
                                     }
                                 }
@@ -1179,41 +1179,31 @@ private fun AuraGenreDiscoveryCard(
     val tint = Color(genre.tintHex)
     Box(
         modifier = modifier
-            .height(92.dp)
+            .height(98.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        tint.copy(alpha = 0.85f),
-                        tint.copy(alpha = 0.45f)
+                        tint.copy(alpha = 0.92f),
+                        tint.copy(alpha = 0.58f)
                     )
                 )
             )
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
     ) {
-        Text(
-            text = genre.name,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = KestrelTheme.colors.textPrimary,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 14.dp, top = 12.dp)
-        )
-
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = 8.dp, y = 10.dp)
-                .width(74.dp)
-                .aspectRatio(0.78f)
+                .width(66.dp)
+                .aspectRatio(0.76f)
                 .rotate(9f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.Black.copy(alpha = 0.35f))
+                .background(Color.Black.copy(alpha = 0.32f))
                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
         ) {
-            val req = rememberKestrelImageRequest(artworkUrl, emptyMap(), 148, 190)
+            val req = rememberKestrelImageRequest(artworkUrl, emptyMap(), 132, 174)
             if (req != null) {
                 AsyncImage(
                     model = req,
@@ -1223,6 +1213,21 @@ private fun AuraGenreDiscoveryCard(
                 )
             }
         }
+
+        // Render text on top with reserved end clearance so labels never clip under the poster
+        Text(
+            text = genre.name,
+            fontSize = 15.5.sp,
+            lineHeight = 19.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(start = 14.dp, top = 12.dp, end = 64.dp)
+        )
     }
 }
 

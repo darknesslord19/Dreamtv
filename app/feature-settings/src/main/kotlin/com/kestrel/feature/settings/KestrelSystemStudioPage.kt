@@ -1136,7 +1136,7 @@ private fun TunnelProxyConfigDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text("İptal", color = colors.textSecondary)
             }
         },
         confirmButton = {
@@ -1957,7 +1957,7 @@ private fun LaunchEmblemAnimatorDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Done", fontWeight = FontWeight.SemiBold)
+                Text("Tamam", fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -2956,7 +2956,7 @@ private fun DockTabOrderDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text("İptal", color = colors.textSecondary)
             }
         },
         confirmButton = {

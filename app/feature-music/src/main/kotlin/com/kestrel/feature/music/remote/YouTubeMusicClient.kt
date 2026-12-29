@@ -1913,19 +1913,19 @@ class YouTubeMusicClient @Inject constructor(
                 val artists = fresh.filter { it.type == MusicItemType.ARTIST }
                 val playlists = fresh.filter { it.type == MusicItemType.PLAYLIST }
                 if (songs.isNotEmpty()) {
-                    shelves.add(MusicShelf(id = "search_grp_songs", title = "Songs", items = songs))
+                    shelves.add(MusicShelf(id = "search_grp_songs", title = "Şarkılar", items = songs))
                 }
                 if (videos.isNotEmpty()) {
                     shelves.add(MusicShelf(id = "search_grp_videos", title = "Videos", items = videos))
                 }
                 if (albums.isNotEmpty()) {
-                    shelves.add(MusicShelf(id = "search_grp_albums", title = "Albums", items = albums))
+                    shelves.add(MusicShelf(id = "search_grp_albums", title = "Albümler", items = albums))
                 }
                 if (artists.isNotEmpty()) {
-                    shelves.add(MusicShelf(id = "search_grp_artists", title = "Artists", items = artists))
+                    shelves.add(MusicShelf(id = "search_grp_artists", title = "Sanatçılar", items = artists))
                 }
                 if (playlists.isNotEmpty()) {
-                    shelves.add(MusicShelf(id = "search_grp_playlists", title = "Playlists", items = playlists))
+                    shelves.add(MusicShelf(id = "search_grp_playlists", title = "Çalma Listeleri", items = playlists))
                 }
             } else if (fresh.isNotEmpty()) {
                 shelves.add(MusicShelf(id = "search_grp_${filter.name}", title = filter.label, items = fresh))

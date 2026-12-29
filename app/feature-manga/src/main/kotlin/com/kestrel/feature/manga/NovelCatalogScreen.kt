@@ -698,7 +698,7 @@ private fun NovelWebViewSolverDialog(
                     )
                 }
                 Text(
-                    text = "Done",
+                    text = "Tamam",
                     color = NovelOnAccent,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -800,7 +800,7 @@ fun NovelDetailsScreen(
                                 .clickable(onClick = onBack)
                                 .padding(horizontal = 18.dp, vertical = 10.dp)
                         ) {
-                            Text("Back", color = colors.textPrimary, fontSize = 13.sp)
+                            Text("Geri", color = colors.textPrimary, fontSize = 13.sp)
                         }
                         Box(
                             modifier = Modifier

@@ -29,6 +29,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.hikari.app.HikariApp
 import com.kestrel.core.di.IoDispatcher
+import com.kestrel.core.diag.KestrelCrashAndLogcatManager
 import com.kestrel.domain.model.PluginMetadata
 import com.kestrel.domain.model.ProviderSettingsUiTarget
 import com.kestrel.domain.model.RepoType
@@ -107,11 +108,6 @@ class Cs3PluginLoader @Inject constructor(
     private val _homeReloadRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val homeReloadRequests: Flow<Unit> = _homeReloadRequests.asSharedFlow()
 
-    /**
-     * PERF: CloudStreamApp.init() reflectively loads MainAPIKt, nicehttp Requests, Jackson
-     * ObjectMapper, and SSL/OkHttp shims. Running it inside Hilt constructor init {} blocked
-     * the Main Thread for seconds on cold start! Initialize lazily on ioDispatcher instead.
-     */
     private fun ensureCloudStreamInitialized() {
         if (cloudStreamInitialized.compareAndSet(false, true)) {
             CloudStreamApp.init(context)
@@ -179,27 +175,49 @@ class Cs3PluginLoader @Inject constructor(
                     val instance = pluginClass.getDeclaredConstructor().newInstance()
                     instance.filename = file.absolutePath
 
-                    // Attach plugin APK resources whenever requested or bundled in the zip,
-                    // even if manifest.json omitted requiresResources=true.
+                    // Attach plugin APK resources only when requested or bundled in the zip.
                     if (instance is Plugin && (manifest.requiresResources || hasZipResources(file))) {
                         attachPluginResources(file, instance)
                     }
 
                     val beforeApis = APIHolder.allProviders.toSet()
-                    val activeActivity = liveActivity()
-                    val loadContext: Context = activeActivity ?: context
-                    if (instance is Plugin) {
-                        instance.load(loadContext)
-                    } else {
-                        instance.load()
-                    }
+                    // Match CloudStream PluginManager lifecycle: register plugin entry BEFORE load()
+                    // so plugins inspecting PluginManager.plugins during load() see themselves.
+                    PluginManager.plugins[file.absolutePath] = instance
+                    // Pass applicationContext during background load() so plugins cannot retain
+                    // the Activity before UI is mounted; CfWebViewDialog still uses live CommonActivity.activity.
+                    val appContext: Context = context.applicationContext ?: context
+                    val loadErr = runCatching {
+                        if (instance is Plugin) {
+                            instance.load(appContext)
+                        } else {
+                            instance.load()
+                        }
+                    }.exceptionOrNull()
 
                     val bySourcePlugin = APIHolder.allProviders.filter { it.sourcePlugin == file.absolutePath }
                     val newlyAdded = APIHolder.allProviders.filter { it !in beforeApis }
                     val matchingApis = (bySourcePlugin + newlyAdded).distinct()
 
-                    if (activeActivity != null) {
-                        injectActivityIntoApis(matchingApis, activeActivity)
+                    if (loadErr != null) {
+                        val isUiWindowErr = loadErr is android.view.WindowManager.BadTokenException ||
+                            loadErr.message?.contains("Unable to add window", ignoreCase = true) == true ||
+                            loadErr.message?.contains("token", ignoreCase = true) == true ||
+                            loadErr.message?.contains("dialog", ignoreCase = true) == true ||
+                            loadErr.message?.contains("Activity", ignoreCase = true) == true
+                        if (matchingApis.isEmpty() && !isUiWindowErr) {
+                            PluginManager.plugins.remove(file.absolutePath)
+                            throw loadErr
+                        }
+                        Log.w(TAG, "Ignored non-fatal plugin load() warning for ${plugin.displayName}: ${loadErr.message}")
+                        KestrelCrashAndLogcatManager.logDiagnostic(
+                            component = "CS3Loader",
+                            provider = plugin.displayName,
+                            operation = "plugin.load",
+                            status = "NON_FATAL_WARNING",
+                            details = "providers=${matchingApis.size} warning=${loadErr.message.orEmpty()}",
+                            error = loadErr
+                        )
                     }
 
                     val adapters = matchingApis.mapIndexed { idx, api ->
@@ -216,7 +234,6 @@ class Cs3PluginLoader @Inject constructor(
                     }
 
                     adapters.forEach { adapterRegistry.register(it) }
-                    PluginManager.plugins[file.absolutePath] = instance
                     loadedByPluginId[plugin.id] = LoadedPluginRecord(
                         pluginId = plugin.id,
                         filePath = file.absolutePath,
@@ -233,9 +250,24 @@ class Cs3PluginLoader @Inject constructor(
 
                     sandbox.markHealthy(plugin.id)
                     Log.i(TAG, "Loaded ${plugin.displayName} (${adapters.size} MainAPI provider(s), hasSettings=$hasSettings)")
+                    KestrelCrashAndLogcatManager.logDiagnostic(
+                        component = "CS3Loader",
+                        provider = plugin.displayName,
+                        operation = "loadPlugin",
+                        status = if (adapters.isNotEmpty()) "OK" else "NO_MAIN_API",
+                        details = "providers=${adapters.size} hasSettings=$hasSettings"
+                    )
                     adapters
                 }.onFailure { err ->
                     Log.e(TAG, "Failed to load ${plugin.displayName}", err)
+                    KestrelCrashAndLogcatManager.logDiagnostic(
+                        component = "CS3Loader",
+                        provider = plugin.displayName,
+                        operation = "loadPlugin",
+                        status = "FAILED",
+                        details = err.message.orEmpty(),
+                        error = err
+                    )
                     sandbox.markError(plugin.id, err.message ?: "Load failed")
                     unloadInternal(plugin.id)
                 }
@@ -277,7 +309,6 @@ class Cs3PluginLoader @Inject constructor(
             ?: return Result.failure(IllegalStateException("No active screen available for settings"))
         val hostActivity = rawActivity.findFragmentActivity() ?: rawActivity
 
-        // Defensive: attach bundled plugin resources if the plugin didn't declare requiresResources
         if (csPlugin.resources == null) {
             val archive = File(record.filePath)
             if (archive.exists() && hasZipResources(archive)) {
@@ -285,7 +316,6 @@ class Cs3PluginLoader @Inject constructor(
             }
         }
 
-        // Ensure PluginManager registries are synced before opening settings (some plugins inspect onlinePluginsList)
         PluginManager.plugins[record.filePath] = record.instance
         syncOnlinePluginsList()
 
@@ -304,7 +334,6 @@ class Cs3PluginLoader @Inject constructor(
                 )
 
                 if (hostActivity is FragmentActivity) {
-                    // Wait until lifecycle & FragmentManager are ready to accept BottomSheetDialogFragment.show()
                     var waitedMs = 0L
                     while (
                         (hostActivity.supportFragmentManager.isStateSaved ||
@@ -340,13 +369,6 @@ class Cs3PluginLoader @Inject constructor(
         customHeaders: Map<String, String>
     ): Result<Unit> = Result.success(Unit)
 
-
-    /**
-     * Adapts dynamically loaded CloudStream `.cs3` plugin `BottomSheetDialogFragment` / `DialogFragment`
-     * settings sheets so they render cleanly on Android TV (centered, expanded, generously sized,
-     * dark-themed rounded modal with visible D-pad focus highlight and automatic initial focus)
-     * instead of collapsing into a tiny clipped strip at the bottom-left of a 16:9 TV screen.
-     */
     private fun attachTvSettingsDialogHostCallbacks(activity: FragmentActivity) {
         val fm = activity.supportFragmentManager
         val isTv = isTelevisionOrWideLandscape(activity)
@@ -366,6 +388,11 @@ class Cs3PluginLoader @Inject constructor(
             override fun onFragmentDestroyed(fm: FragmentManager, f: Fragment) {
                 if (f is DialogFragment) {
                     runCatching { fm.unregisterFragmentLifecycleCallbacks(this) }
+                    // Keep CommonActivity.activity bound while the Activity is alive so
+                    // CfWebViewDialog works for AnimeDekho, HDMovie2, and HiAnime.
+                    if ((activity.isFinishing || activity.isDestroyed) && CommonActivity.activity === activity) {
+                        CommonActivity.setActivityInstance(null)
+                    }
                 }
             }
         }
@@ -432,14 +459,11 @@ class Cs3PluginLoader @Inject constructor(
                 }
             }
 
-            // Ensure every interactive control inside the plugin settings XML is D-pad focusable
-            // with a clear highlight border and immediately receives initial focus on TV.
             rootView.post {
                 val focusTarget = enhanceTvDpadFocus(bottomSheet ?: rootView, density)
                 focusTarget?.requestFocus()
             }
         } else {
-            // Phone: keep native bottom-sheet UX, simply ensure it expands cleanly so options aren't clipped
             if (bottomSheet != null) {
                 runCatching {
                     val behavior = BottomSheetBehavior.from(bottomSheet)
@@ -568,8 +592,8 @@ class Cs3PluginLoader @Inject constructor(
         if (record != null) {
             PluginManager.plugins.remove(record.filePath)
             runCatching { record.instance.beforeUnload() }
-            APIHolder.allProviders.removeAll { it.sourcePlugin == record.filePath }
-            extractorApis.removeAll { it.sourcePlugin == record.filePath }
+            runCatching { APIHolder.allProviders.removeAll { it.sourcePlugin == record.filePath } }
+            runCatching { extractorApis.removeAll { it.sourcePlugin == record.filePath } }
             syncOnlinePluginsList()
         }
     }
@@ -624,7 +648,6 @@ class Cs3PluginLoader @Inject constructor(
             )
         }.onFailure {
             Log.w(TAG, "Could not attach resources for ${file.name}: ${it.message}")
-            // Fallback to host resources so resource lookups don't throw NPE
             if (plugin.resources == null) {
                 plugin.resources = context.resources
             }

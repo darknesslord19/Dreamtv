@@ -115,6 +115,7 @@ import com.kestrel.domain.model.CastPersonFilmography
 import com.kestrel.domain.model.ActorCredit
 import com.kestrel.domain.model.AnisuUiRedesignSettings
 import com.kestrel.domain.model.Episode
+import com.kestrel.domain.model.LibraryEntry
 import com.kestrel.domain.model.MediaCommentItem
 import com.kestrel.domain.model.MediaDetails
 import com.kestrel.domain.model.MediaSummary
@@ -177,7 +178,8 @@ fun AnisuStreamingDetailsScreen(
     onOpenRecommendation: (MediaSummary) -> Unit,
     onOpenCastPerson: (String) -> Unit = {},
     modifier: Modifier = Modifier,
-    dynamicBackgroundEnabled: Boolean = settings.dynamicPosterBackground
+    dynamicBackgroundEnabled: Boolean = settings.dynamicPosterBackground,
+    libraryEntry: LibraryEntry? = null
 ) {
     val atelier by KestrelAtelierStore.state.collectAsStateWithLifecycle()
     val stage = atelier.titleStage
@@ -204,8 +206,13 @@ fun AnisuStreamingDetailsScreen(
     val seasons = remember(details.episodes) {
         details.episodes.map { it.season ?: 1 }.distinct().sorted()
     }
+    val resumeEpIndex = remember(details.episodes, libraryEntry?.lastEpisodeId, libraryEntry?.lastEpisodeLabel) {
+        val byId = libraryEntry?.lastEpisodeId?.let { id -> details.episodes.indexOfFirst { it.id == id } } ?: -1
+        if (byId >= 0) byId else matchDetailsEpisodeIndexByLabel(details.episodes, libraryEntry?.lastEpisodeLabel)
+    }
+    val resumeEpisode = details.episodes.getOrNull(resumeEpIndex)
     var selectedSeason by rememberSaveable(details.id, seasons) {
-        mutableIntStateOf(seasons.firstOrNull() ?: 1)
+        mutableIntStateOf(resumeEpisode?.season ?: seasons.firstOrNull() ?: 1)
     }
     val seasonEpisodes = remember(details.episodes, selectedSeason) {
         details.episodes.filter { (it.season ?: 1) == selectedSeason }
@@ -237,13 +244,32 @@ fun AnisuStreamingDetailsScreen(
     var showRatingDialog by remember { mutableStateOf(false) }
     var userStars by remember { mutableIntStateOf(5) }
 
-    val primaryEpisode = details.episodes.firstOrNull()
-    val ctaLabel = if (primaryEpisode != null) {
-        val sNum = primaryEpisode.season ?: 1
-        val eNum = primaryEpisode.episodeNumber ?: 1
-        "Play S$sNum E$eNum"
+    val primaryEpisode = resumeEpisode ?: details.episodes.firstOrNull()
+    val resumePosMs = libraryEntry?.lastPositionMs ?: 0L
+    val resumeDurMs = libraryEntry?.durationMs ?: 0L
+    val hasActiveResume = resumePosMs >= 10_000L &&
+        (resumeDurMs <= 0L || (resumePosMs * 100L / resumeDurMs) < 92L)
+    val resumeTimeLabel = remember(resumePosMs) { formatDetailsResumeClock(resumePosMs) }
+    val resumeFraction = if (hasActiveResume && resumeDurMs > 0L) {
+        (resumePosMs.toFloat() / resumeDurMs.toFloat()).coerceIn(0.04f, 1f)
+    } else if (hasActiveResume) {
+        0.15f
     } else {
-        "Play Now"
+        0f
+    }
+    val ctaLabel = when {
+        hasActiveResume && primaryEpisode != null -> {
+            val sNum = primaryEpisode.season ?: 1
+            val eNum = primaryEpisode.episodeNumber ?: 1
+            "Resume S$sNum E$eNum · $resumeTimeLabel"
+        }
+        hasActiveResume -> "Resume · $resumeTimeLabel"
+        primaryEpisode != null -> {
+            val sNum = primaryEpisode.season ?: 1
+            val eNum = primaryEpisode.episodeNumber ?: 1
+            "Play S$sNum E$eNum"
+        }
+        else -> "Play Now"
     }
 
     val listState = rememberLazyListState()
@@ -481,7 +507,8 @@ fun AnisuStreamingDetailsScreen(
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.padding(horizontal = 14.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.PlayArrow,
@@ -492,9 +519,27 @@ fun AnisuStreamingDetailsScreen(
                                             Text(
                                                 text = ctaLabel,
                                                 color = onCtaColor,
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontSize = 14.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
+                                        }
+                                        if (resumeFraction > 0f) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomStart)
+                                                    .fillMaxWidth()
+                                                    .height(3.dp)
+                                                    .background(onCtaColor.copy(alpha = 0.2f))
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(resumeFraction)
+                                                        .height(3.dp)
+                                                        .background(themeAccent)
+                                                )
+                                            }
                                         }
                                     }
 

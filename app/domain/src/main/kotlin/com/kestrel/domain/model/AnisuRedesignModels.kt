@@ -127,6 +127,8 @@ val DefaultAnisuHomeRows: List<HomeRowConfig> = listOf(
     HomeRowConfig("continue_watching", "Continue Watching", true, source = "auto", mediaKind = "all"),
     HomeRowConfig("your_next_watch", "Your Next Watch", true, source = "auto", mediaKind = "all"),
     HomeRowConfig("trending_now", "Trending Now", true, query = "trending", source = "tmdb", mediaKind = "all"),
+    HomeRowConfig("recently_added_movies", "Recently Added Movies", true, query = "new_releases", source = "tmdb", mediaKind = "movie"),
+    HomeRowConfig("recently_added_series", "Recently Added Series", true, query = "new_releases", source = "tmdb", mediaKind = "series"),
     HomeRowConfig("currently_airing", "Currently Airing", true, query = "airing", source = "anilist", mediaKind = "anime"),
     HomeRowConfig("trending_movies", "Trending Movies", true, query = "trending", source = "tmdb", mediaKind = "movie"),
     HomeRowConfig("all_time_popular_anime", "All-Time Popular Anime", true, query = "popular", source = "anilist", mediaKind = "anime"),

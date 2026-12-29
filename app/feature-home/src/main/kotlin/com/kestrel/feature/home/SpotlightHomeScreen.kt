@@ -123,7 +123,7 @@ fun SpotlightHomeScreen(
     onOpenMedia: (MediaSummary) -> Unit,
     onRefresh: () -> Unit,
     continueWatching: List<LibraryEntry> = emptyList(),
-    activeProfileName: String = "Guest",
+    activeProfileName: String = "Misafir",
     onResumeMedia: ((MediaSummary) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -255,7 +255,7 @@ fun SpotlightHomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = customizeSettings.studio.customBrandTitle.ifBlank { "Kizaku" },
+                            text = customizeSettings.studio.customBrandTitle.ifBlank { "DreamTV" },
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (colors.isLightTheme) colors.textPrimary else Color.White,

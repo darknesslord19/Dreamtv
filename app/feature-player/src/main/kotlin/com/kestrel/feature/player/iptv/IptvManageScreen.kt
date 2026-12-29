@@ -30,13 +30,17 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -73,22 +77,26 @@ private enum class ManageModeTab {
     CHANNELS
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IptvManageScreen(
     viewModel: IptvViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenHomeLines: (() -> Unit)? = null
 ) {
     val colors = KestrelTheme.colors
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var activeTab by remember { mutableStateOf(ManageModeTab.GROUPS) }
     var renameTarget by remember { mutableStateOf<IptvGroupUi?>(null) }
     var renameDraft by remember { mutableStateOf("") }
+    var selectedGroupSheet by remember { mutableStateOf<IptvGroupUi?>(null) }
+    var sheetChannelSearch by remember { mutableStateOf("") }
     var channelFilter by remember { mutableStateOf("") }
 
     var draggingIndex by remember { mutableIntStateOf(-1) }
     var dragAccumulatedPx by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
-    val rowHeightPx = with(density) { 80.dp.toPx() }
+    val rowHeightPx = with(density) { 104.dp.toPx() }
 
     Column(
         modifier = Modifier
@@ -140,7 +148,7 @@ fun IptvManageScreen(
             }
         }
 
-        // Groups | Channels Pill Toggle
+        // Live TV | Movies | Series Category Bar + Groups/Channels Toggle
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -149,7 +157,7 @@ fun IptvManageScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             ManagePillTab(
-                label = "Groups",
+                label = "Live TV",
                 selected = activeTab == ManageModeTab.GROUPS,
                 onClick = { activeTab = ManageModeTab.GROUPS }
             )
@@ -158,11 +166,18 @@ fun IptvManageScreen(
                 selected = activeTab == ManageModeTab.CHANNELS,
                 onClick = { activeTab = ManageModeTab.CHANNELS }
             )
+            if (onOpenHomeLines != null) {
+                ManagePillTab(
+                    label = "Movies & Series",
+                    selected = false,
+                    onClick = onOpenHomeLines
+                )
+            }
         }
 
         Text(
             text = if (activeTab == ManageModeTab.GROUPS) {
-                "Drag the handle to reorder. The eye shows or hides. Tap a group to rename it."
+                "Tap ▲/▼ or drag handle to reorder. Tap a category to view/hide channels. Star pins to top."
             } else {
                 "Tap the eye to show or hide a channel, or the star to mark favorites."
             },
@@ -222,7 +237,7 @@ fun IptvManageScreen(
                         key = { _, g -> g.originalName }
                     ) { index, group ->
                         val isDragging = draggingIndex == index
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .zIndex(if (isDragging) 2f else 0f)
@@ -244,49 +259,39 @@ fun IptvManageScreen(
                                     shape = RoundedCornerShape(18.dp)
                                 )
                                 .clickable {
-                                    renameTarget = group
-                                    renameDraft = group.displayName
+                                    selectedGroupSheet = group
+                                    sheetChannelSearch = ""
                                 }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(
-                                    text = group.displayName,
-                                    fontSize = 16.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (group.isHidden) Color.White.copy(alpha = 0.42f) else Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${group.channelCount} channels",
-                                    fontSize = 13.5.sp,
-                                    color = Color.White.copy(alpha = 0.56f)
-                                )
-                            }
-
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                IconButton(
-                                    onClick = { viewModel.toggleGroupHidden(group.originalName) }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = if (group.isHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        contentDescription = if (group.isHidden) "Show group" else "Hide group",
-                                        tint = if (group.isHidden) Color.White.copy(alpha = 0.42f) else Color.White
+                                    Text(
+                                        text = group.displayName,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (group.isHidden) Color.White.copy(alpha = 0.42f) else Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${group.channelCount} kanal ›",
+                                        fontSize = 13.sp,
+                                        color = Color.White.copy(alpha = 0.56f)
                                     )
                                 }
 
                                 Box(
                                     modifier = Modifier
-                                        .size(40.dp)
+                                        .size(38.dp)
                                         .clip(CircleShape)
                                         .pointerInput(group.originalName, groups.size) {
                                             detectDragGesturesAfterLongPress(
@@ -330,6 +335,68 @@ fun IptvManageScreen(
                                         contentDescription = "Reorder group",
                                         tint = Color.White.copy(alpha = 0.72f),
                                         modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { if (index > 0) viewModel.moveGroup(index, index - 1) },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.KeyboardArrowUp,
+                                        contentDescription = "Move up",
+                                        tint = Color.White.copy(alpha = if (index > 0) 0.9f else 0.25f)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { if (index < groups.lastIndex) viewModel.moveGroup(index, index + 1) },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                                        contentDescription = "Move down",
+                                        tint = Color.White.copy(alpha = if (index < groups.lastIndex) 0.9f else 0.25f)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.weight(1f))
+                                IconButton(
+                                    onClick = { viewModel.toggleGroupFavorite(group.originalName) },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (group.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                        contentDescription = "Pin group",
+                                        tint = if (group.isFavorite) Color(0xFFFFC107) else Color.White.copy(alpha = 0.65f)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        renameTarget = group
+                                        renameDraft = group.displayName
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = "Rename group",
+                                        tint = Color.White.copy(alpha = 0.72f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { viewModel.toggleGroupHidden(group.originalName) },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (group.isHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                        contentDescription = if (group.isHidden) "Show group" else "Hide group",
+                                        tint = if (group.isHidden) Color.White.copy(alpha = 0.42f) else Color.White
                                     )
                                 }
                             }
@@ -405,13 +472,117 @@ fun IptvManageScreen(
         }
     }
 
+    val sheetGroup = selectedGroupSheet
+    if (sheetGroup != null) {
+        val groupChannels = remember(state.allChannelsForManage, sheetGroup.originalName, sheetChannelSearch) {
+            val allInGroup = state.allChannelsForManage.filter { it.groupTitle == sheetGroup.originalName }
+            val q = sheetChannelSearch.trim()
+            if (q.isEmpty()) allInGroup else allInGroup.filter { it.name.contains(q, ignoreCase = true) }
+        }
+        val totalInGroup = remember(state.allChannelsForManage, sheetGroup.originalName) {
+            state.allChannelsForManage.count { it.groupTitle == sheetGroup.originalName }
+        }
+        val hiddenInGroup = remember(state.allChannelsForManage, state.hiddenChannelIds, sheetGroup.originalName) {
+            state.allChannelsForManage.count { it.groupTitle == sheetGroup.originalName && it.id in state.hiddenChannelIds }
+        }
+        ModalBottomSheet(
+            onDismissRequest = { selectedGroupSheet = null },
+            containerColor = Color(0xFF101319)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(500.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = sheetGroup.displayName,
+                            color = Color.White,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "$hiddenInGroup gizli · toplam $totalInGroup",
+                            color = Color.White.copy(alpha = 0.58f),
+                            fontSize = 12.5.sp
+                        )
+                    }
+                    IconButton(onClick = { selectedGroupSheet = null }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Color.White)
+                    }
+                }
+                OutlinedTextField(
+                    value = sheetChannelSearch,
+                    onValueChange = { sheetChannelSearch = it },
+                    singleLine = true,
+                    placeholder = { Text("Bu kategoride ara", color = Color.White.copy(alpha = 0.45f)) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Color.White.copy(alpha = 0.6f)) },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.accent,
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.16f),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "Gizlemek veya göstermek için dokun.",
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 12.5.sp
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(items = groupChannels, key = { "sheet_${it.id}" }) { ch ->
+                        val isHidden = ch.id in state.hiddenChannelIds
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { viewModel.toggleChannelHidden(ch.id) }
+                                .padding(horizontal = 10.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = ch.name,
+                                color = if (isHidden) Color.White.copy(alpha = 0.42f) else Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = if (isHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = if (isHidden) "Show" else "Hide",
+                                tint = if (isHidden) Color.White.copy(alpha = 0.42f) else colors.accent
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     val groupBeingRenamed = renameTarget
     if (groupBeingRenamed != null) {
         AlertDialog(
             onDismissRequest = { renameTarget = null },
             containerColor = Color(0xFF1B1D22),
             title = {
-                Text("Rename group", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Grubu yeniden adlandır", color = Color.White, fontWeight = FontWeight.Bold)
             },
             text = {
                 OutlinedTextField(
@@ -435,12 +606,12 @@ fun IptvManageScreen(
                         renameTarget = null
                     }
                 ) {
-                    Text("Save", color = colors.accent, fontWeight = FontWeight.Bold)
+                    Text("Kaydet", color = colors.accent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { renameTarget = null }) {
-                    Text("Cancel", color = Color.White.copy(alpha = 0.72f))
+                    Text("İptal", color = Color.White.copy(alpha = 0.72f))
                 }
             }
         )

@@ -172,7 +172,7 @@ fun MusicArtistScreen(
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Play next") }, onClick = { controller.playNextInQueue(song); menu = false })
                             DropdownMenuItem(text = { Text("Add to queue") }, onClick = { controller.addToQueue(song); menu = false })
-                            DropdownMenuItem(text = { Text("Download") }, onClick = { controller.downloadTrack(song); menu = false })
+                            DropdownMenuItem(text = { Text("İndir") }, onClick = { controller.downloadTrack(song); menu = false })
                         }
                     }
                 }

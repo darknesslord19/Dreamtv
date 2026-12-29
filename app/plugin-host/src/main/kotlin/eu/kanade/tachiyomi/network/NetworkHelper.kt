@@ -22,11 +22,27 @@ class NetworkHelper(context: Context) {
 
     private val http1FallbackClient: OkHttpClient by lazy {
         val base = hostClient?.newBuilder() ?: OkHttpClient.Builder()
-            .cookieJar(KestrelCookieJar)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(2, TimeUnit.MINUTES)
+        // Strip host Cloudflare & compression interceptors so HTTP/1.1 EOF retries never
+        // double-run WebView solvers or receive raw br/zstd bytes.
+        val stripNames = setOf(
+            "CloudflareInterceptor",
+            "DelegatingCloudflareInterceptor",
+            "GlobalAcceptEncodingSanitizerInterceptor",
+            "AcceptEncodingSanitizerInterceptor",
+            "BrotliInterceptor",
+            "IgnoreGzipInterceptor",
+            "Http1EofRetryInterceptor",
+        )
+        base.interceptors().removeAll { it.javaClass.simpleName in stripNames }
+        base.networkInterceptors().removeAll {
+            it.javaClass.simpleName == "BrotliInterceptor" ||
+                it.javaClass.simpleName == "IgnoreGzipInterceptor"
+        }
         base.cookieJar(KestrelCookieJar)
+            .addInterceptor(AcceptEncodingSanitizerInterceptor())
             .protocols(listOf(Protocol.HTTP_1_1))
             .retryOnConnectionFailure(true)
             .followRedirects(true)

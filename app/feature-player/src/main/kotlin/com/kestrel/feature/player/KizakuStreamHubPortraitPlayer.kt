@@ -545,7 +545,7 @@ private fun ServerAccordionCard(
                                 Text("${src.qualityLabel} • ${src.format.name}", color = colors.textSecondary, fontSize = 11.sp)
                             }
                             if (active) {
-                                Text("Playing", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Oynatılıyor", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }

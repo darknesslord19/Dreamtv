@@ -2,6 +2,32 @@
 
 All notable changes to **Kestrel** are listed here. Newest version on top.
 
+## [0.9.0] - 2026-12-29
+
+### Added
+- **Mornye-Style Music Experience** — New mint music shell with Home, Library, Search, Radio and Mini Player tabs, a Mornye-style Settings hub with live search, and an illustrated Equalizer page.
+- **Real Music Sources & Audio FX** — Zero-key JioSaavn 320kbps search, featured mixes and artist playback; live Radio Browser stations with mirror failover; preconfigured Mornye extension registry with SHA-256 verified `.sflx` packages; and real Android AudioFX (`DynamicsProcessing` 10-band EQ, bass boost, loudness, reverb, 8D orbit, stereo widener) attached to the player audio session.
+- **Sage/Mint Settings & Design System** — New theme-aware mint/sage palette, illustrated hero banners, scalloped seal shapes, `KizakuNativeSettingsDashboard`, shared `KizakuSettingsSubPageKit` components, `KizakuModernSettingsUi`/compat layer, redesigned KizaKu Studio & Cloud page, Integrations & Auth page (including MangaBaka), and live searchable settings.
+- **New Home & Player Styles** — Added 3 new Home UI styles (Editorial Sage, Cinema Banner, Compact Split) via `KizakuSageHomeStyles`; expanded App UI Style folder with additional landscape player styles, detail/download styles, subtitle 24-color studio, subtitle effects and bilingual subtitle/audio-subtitle delay defaults; added `KizakuNewPlayerStyles` with Cinema Glass HUD, Classic Stream HUD, source/Audio/Subtitle tabs, upscaling/Anime4K controls and bilingual subtitle overlay.
+- **Live Provider Hotfix Engine** — Added JSON-based live provider rules (`KizakuLiveProviderPatcher`) and Settings hotfix dialog so host/header/MIME/rewrite fixes can be applied without reinstalling the APK; preserves plugin Referer/Origin/User-Agent by default and supports user-defined and remotely fetched rules.
+- **WWE Wrestling Studio & Built-in WWE Catalogue** — New WWE-only YouTube catalogue backed by live InnerTube data (filters out unrelated recommendations, non-WWE promotions and WWE 2K clips), with HLS/muxed/adaptive stream selection and Piped fallback.
+- **MiruTime v2 Lua Runtime** — Added sandboxed LuaJ 5.2 runtime for MiruTime `.lua` extensions with real `http`, `html`, `json`, `regex` and `url` APIs; `.lua` sources are now stored locally instead of being sent through the APK installer.
+- **Telegram Public Channel & Bot Search** — Reworked Telegram search dialog with public channel browsing and Bot API tabs, token validation, real channel/post parsing, quality filters, optional self-hosted Bot API base URL and Range stream proxy for files larger than Telegram's 20 MB limit.
+- **Debrid & Torrent Streaming Improvements** — Multi-provider Debrid support (Real-Debrid, AllDebrid, Premiumize, TorBox) with token redaction; Catalog stream resolution now prefers Debrid, then Seanime direct, then built-in libtorrent4j localhost HTTP 206 streaming, avoiding raw magnet URLs being passed to ExoPlayer; Stremio/Torrentio streams resolve through the local streaming engine.
+- **Diagnostics & Secret Redaction** — Added `KestrelHeaderSanitizer.redactSecrets` and `KestrelCrashAndLogcatManager.logDiagnostic`; Telegram tokens, bearer/authorization values, API keys and sensitive query parameters are redacted from logs and crash reports.
+- **Plugin Ecosystem Expansion** — Improved Aniyomi anime source adapter, Nuvio adapter (URL/query format sniffing and dedupe), SkyStream adapter/proxy, Hikari adapter (batched catalog loading, incremental rows, header sanitization), CloudStream mapper/extractor handling, and Stremio adapter.
+
+### Fixed
+- **Container Not Supported / Player Media Fixes** — `DisguisedHlsMediaInterceptor` now stays transparent for non-player requests, detects disguised HLS playlists/MP4 (ISO BMFF)/MKV-WebM (EBML)/MPEG-TS payloads, converts HTTP 200 HTML block/challenge pages into explicit HTTP 502 errors instead of `ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED`, handles 416 and 429 retries safely, avoids poisoning header strategy cache, and preserves range/streaming behavior.
+- **Cloudflare Bypass Stability** — Auto-bypass now runs off the main thread, serializes solves per host with a mutex, skips media/CDN/static/signed URLs and 429s, preserves multi-value headers, matches Cloudflare/DDoS-Guard challenge signals, and keeps WebView User-Agent/cookies consistent.
+- **Header & Redirect Handling** — Sanitized cross-origin redirect headers (drops stale Referer/Origin on R2/S3/GoogleVideo, aligns YouTube client User-Agents), forces `Accept-Encoding: identity` on media requests, normalizes MKV/WebM/extension-less links to container auto-sniffing, and added secret redaction.
+- **Playback Buffering & Adaptive Audio** — Reduced hardcoded rebuffer stall to 1.2s/2s with tuned forward/back buffers, enabled resilient plugin-aware client for audio, applied live hotfix rules immediately, fixed constant-bitrate seek issues on fragmented/adaptive tracks, disabled duration clipping so adaptive tracks do not mute/truncate, and paired SmartTube/YouTube video-only streams with companion audio before emitting.
+- **CloudStream Plugin Compatibility** — Sandboxed plugin calls with `ProviderCompatGuard`, catches `NotImplementedError` safely, preserves CloudStream plugin lifecycle registration, keeps `CommonActivity` available for challenge WebViews, guards promo dialogs, fixes missing JS helper polyfills (`Array.prototype.flatMap`, metadata helpers), and dedupes streams by `url|extractorName` while keeping headers sanitized.
+- **CloudStream Loader / Mappers / Shims** — Improved `.cs3` plugin loading, CloudStream shim compatibility, mapper container detection (MKV/WebM/extension-less), Nuvio/Tachiyomi network helper support, and CloudflareKiller compatibility with legacy plugins.
+- **Settings Theme Contrast** — Unified light/dark surface polarity across nested Settings cards, rows, dividers, banners and top bar buttons, fixing light text on pale cards in System Dark, AMOLED/Black, Purple and Light Mint themes; synced status bar icon polarity.
+- **Telegram, WWE & Search Fixes** — Fixed Telegram bot/public channel search edge cases and token storage; improved WWE search/section loading and playback readiness; fixed search screen UI and behavior.
+- **Wrestling / Trailer / Plugin Build Fixes** — Improved TV trailer stream resolution (VISIONOS/IOS_PRODUCER/ANDROID_VR client profiles), WWE catalogue parsing, plugin host Gradle configuration, ProGuard rules, and crash/log diagnostics.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

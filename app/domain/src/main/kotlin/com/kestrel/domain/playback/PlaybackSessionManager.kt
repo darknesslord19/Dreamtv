@@ -16,7 +16,8 @@ data class PlaybackSession(
     val selectedEpisode: Episode?,
     val selectedSource: StreamSource,
     val links: ResolvedLinks,
-    val resumePositionMs: Long = 0L
+    val resumePositionMs: Long = 0L,
+    val isManuallySelected: Boolean = false
 )
 
 /**

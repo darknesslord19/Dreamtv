@@ -420,7 +420,7 @@ internal fun LazyListScope.tvLayoutSettingsItems(
                 onToggle = viewModel::setTvShowFullReleaseDate
             )
             TvSettingToggleRow(
-                title = "Vertical Episode List",
+                title = "Dikey Bölüm Listesi",
                 subtitle = "Use compact vertical episode rows by default in Details",
                 checked = customize.verticalEpisodeList,
                 rowBg = colors.surfaceLow,
@@ -469,7 +469,7 @@ internal fun LazyListScope.tvLayoutSettingsItems(
     // 5. Continue Watching
     item(key = "layout_sec_cw") {
         TvExpandableSectionCard(
-            title = "Continue Watching",
+            title = "İzlemeye Devam Et",
             subtitle = "Settings for the Continue Watching section on TV Home",
             expanded = expandedSection == "continue_watching",
             rowBg = rowBg,
@@ -734,7 +734,7 @@ internal fun LazyListScope.tvPlaybackSettingsItems(
     // 1. General
     item(key = "play_sec_general") {
         TvExpandableSectionCard(
-            title = "General",
+            title = "Genel",
             subtitle = "Core playback behavior, overlays, OSD clock, and speed",
             expanded = expandedSection == "general",
             rowBg = rowBg,
@@ -2013,6 +2013,29 @@ internal fun TvPlayerUiStylePreviewBox(
                         }
                     }
                 }
+
+                TvPlayerUiStyle.CHAYY_ASH_GRAY -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xCC5A616B))
+                            .border(0.8.dp, Color(0xDDEEF1F4), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(5) {
+                            Box(
+                                modifier = Modifier
+                                    .width(18.dp)
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xE04E555E))
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -2179,7 +2202,7 @@ internal fun TvConfirmDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Cancel",
+                        text = "İptal",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.textPrimary

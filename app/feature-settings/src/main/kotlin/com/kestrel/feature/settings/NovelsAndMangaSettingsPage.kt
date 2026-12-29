@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.feature.settings
 
+import com.kestrel.core.designsystem.SourceAppIcon
+import com.kestrel.core.designsystem.SourceAppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -448,7 +450,7 @@ internal fun NovelsAndMangaInstallsPage(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "See All",
+                                text = "Tümünü Gör",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = accent
@@ -658,7 +660,7 @@ internal fun NovelsAndMangaInstallsPage(
             },
             dismissButton = {
                 TextButton(onClick = { showAddRepoDialog = false }) {
-                    Text("Cancel", color = style.textSecondary)
+                    Text("İptal", color = style.textSecondary)
                 }
             }
         )
@@ -1106,6 +1108,8 @@ private fun NovelsRepoRowCard(
             "EC" to "Echo Reader"
         repo.url.contains("kotatsu", ignoreCase = true) || repo.name.contains("Kotatsu", ignoreCase = true) ->
             "KT" to "Kotatsu Manga"
+        repo.url.contains("mihon", ignoreCase = true) || repo.name.contains("Mihon", ignoreCase = true) ->
+            "MH" to "Mihon Manga"
         else ->
             "AN" to "Aniyomi Manga"
     }
@@ -1123,20 +1127,26 @@ private fun NovelsRepoRowCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(accent.copy(alpha = 0.14f))
-                    .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = badgeLabel,
-                    color = accent,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Black
-                )
+            // kindLabel starts with the app name, e.g. "LNReader Novels"
+            val appIcon = SourceAppIcons.forName(kindLabel.substringBefore(' '))
+            if (appIcon != null) {
+                SourceAppIcon(resId = appIcon, size = 46.dp)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = 0.14f))
+                        .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = badgeLabel,
+                        color = accent,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
             }
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1407,7 +1417,7 @@ private fun NovelsPluginDownloadCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Install",
+                            text = "Kur",
                             color = style.textPrimary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold

@@ -69,7 +69,7 @@ data class MusicBrowseUiState(
 
     companion object {
         fun defaultChips(): List<MusicMoodChip> = listOf(
-            MusicMoodChip(id = "home", title = "Home", browseId = "FEmusic_home"),
+            MusicMoodChip(id = "home", title = "Ana Sayfa", browseId = "FEmusic_home"),
             MusicMoodChip(id = "explore", title = "Explore", browseId = "FEmusic_explore"),
             MusicMoodChip(id = "charts", title = "Charts", browseId = "FEmusic_charts"),
             MusicMoodChip(id = "new_releases", title = "New releases", browseId = "FEmusic_new_releases"),
@@ -204,7 +204,7 @@ class MusicViewModel @Inject constructor(
         if (!onHomeFeed) _browseState.update { it.copy(selectedChipId = "home", offlineOnlyMode = false, shelves = emptyList()) }
         hasLoadedInitial = true
         loadHomeForChip(
-            chip = MusicMoodChip(id = "home", title = "Home", browseId = "FEmusic_home"),
+            chip = MusicMoodChip(id = "home", title = "Ana Sayfa", browseId = "FEmusic_home"),
             forceRefresh = force
         )
     }
@@ -232,7 +232,7 @@ class MusicViewModel @Inject constructor(
             submitSearch()
         } else {
             loadHomeForChip(
-                chip = MusicMoodChip(id = "home", title = "Home", browseId = "FEmusic_home"),
+                chip = MusicMoodChip(id = "home", title = "Ana Sayfa", browseId = "FEmusic_home"),
                 forceRefresh = true
             )
         }
@@ -264,7 +264,7 @@ class MusicViewModel @Inject constructor(
             )
         }
         if (!next && _browseState.value.shelves.isEmpty()) {
-            loadHomeForChip(MusicMoodChip(id = "home", title = "Home", browseId = "FEmusic_home"))
+            loadHomeForChip(MusicMoodChip(id = "home", title = "Ana Sayfa", browseId = "FEmusic_home"))
         }
     }
 
@@ -301,7 +301,7 @@ class MusicViewModel @Inject constructor(
                 homeContinuationToken = home.continuationToken
                 val uniqueShelves = filterUniqueShelves(home.shelves)
                 val mergedChips = buildList {
-                    add(MusicMoodChip(id = "home", title = "Home", browseId = "FEmusic_home"))
+                    add(MusicMoodChip(id = "home", title = "Ana Sayfa", browseId = "FEmusic_home"))
                     add(MusicMoodChip(id = "explore", title = "Explore", browseId = "FEmusic_explore"))
                     home.chips.forEach { remoteChip ->
                         if (none { it.title.equals(remoteChip.title, ignoreCase = true) }) {

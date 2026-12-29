@@ -42,6 +42,10 @@
 -keep class uy.kohesive.injekt.** { *; }
 -keep interface uy.kohesive.injekt.** { *; }
 -keep class rx.** { *; }
+-keep class org.schabi.newpipe.** { *; }
+-keep interface org.schabi.newpipe.** { *; }
+-keep enum org.schabi.newpipe.** { *; }
+-keep class com.grack.nanojson.** { *; }
 -keep class org.mozilla.javascript.** { *; }
 -keep class com.dokar.quickjs.** { *; }
 -keep class app.cash.quickjs.** { *; }
@@ -118,6 +122,8 @@
 -dontwarn com.hikari.**
 -dontwarn eu.kanade.**
 -dontwarn tachiyomi.**
+-dontwarn org.schabi.newpipe.**
+-dontwarn com.grack.nanojson.**
 -dontwarn ireader.**
 -dontwarn kotlinx.datetime.**
 -dontwarn uy.kohesive.injekt.**
@@ -191,3 +197,9 @@
 -keep class org.brotli.** { *; }
 -keep class okhttp3.brotli.** { *; }
 -keep class okhttp3.zstd.** { *; }
+
+# LuaJ (MiruTime .lua runtime)
+-keep class org.luaj.** { *; }
+-dontwarn org.luaj.**
+-dontwarn javax.script.**
+-dontwarn org.apache.bcel.**

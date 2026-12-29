@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.feature.settings
 
+import com.kestrel.core.designsystem.SourceAppIcon
+import com.kestrel.core.designsystem.SourceAppIcons
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -646,7 +648,7 @@ private fun SourceEcosystemsHubContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    AuraCircleIconBadge(icon = spec.icon, accent = accent, size = 40.dp)
+                                    EcosystemBadge(spec = spec, accent = accent, size = 40.dp)
                                     Column(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -934,7 +936,7 @@ private fun EcosystemRepositoriesContent(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            AuraCircleIconBadge(icon = spec.icon, accent = accent, size = 48.dp)
+                            EcosystemBadge(spec = spec, accent = accent, size = 48.dp)
                             Text(
                                 text = "No ${spec.title} repositories yet",
                                 color = style.textPrimary,
@@ -2161,7 +2163,7 @@ internal fun AuraPluginInfoOverlay(
                     )
                     AuraPluginCapabilityCard(
                         icon = Icons.Outlined.Search,
-                        title = "Search",
+                        title = "Ara",
                         subtitle = "Find titles by name",
                         accent = accent,
                         blurSettings = blur
@@ -2526,6 +2528,16 @@ internal fun RepoAvatarBadge(
 }
 
 @Composable
+private fun EcosystemBadge(spec: SourceEcosystemSpec, accent: Color, size: Dp) {
+    val appIcon = SourceAppIcons.forName(spec.type.name)
+    if (appIcon != null) {
+        SourceAppIcon(resId = appIcon, size = size)
+    } else {
+        AuraCircleIconBadge(icon = spec.icon, accent = accent, size = size)
+    }
+}
+
+@Composable
 internal fun AuraCircleIconBadge(
     icon: ImageVector,
     accent: Color,
@@ -2708,7 +2720,7 @@ private fun AddRepositoryModal(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = style.textSecondary)
+                Text("İptal", color = style.textSecondary)
             }
         },
         confirmButton = {

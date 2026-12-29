@@ -428,6 +428,8 @@ data class CinemaConsoleConfig(
     val baseTempo: Float = 1.0f,
     val frameFitStyle: CinemaFrameFit = CinemaFrameFit.LETTERBOX_FIT,
     val handoffExternalApp: Boolean = false,
+    val preferredExternalPlayerPackage: String = "",
+    val preferredExternalPlayerLabel: String = "",
 
     // Controls & Gestures -> Skins & Overlay
     val overlaySkin: CinemaOverlaySkin = CinemaOverlaySkin.KESTREL_CORE,
@@ -490,7 +492,7 @@ data class CinemaConsoleConfig(
     val captureExitFrame: Boolean = false,
     val headsetMediaSession: Boolean = false,
     val labTuningUnlocked: Boolean = false,
-    val customPipelineDirectives: String = "joining-time-ms=5000\nasync-queueing=true\nfloat-audio=false"
+    val customPipelineDirectives: String = "joining-time-ms=5000\nasync-queueing=false\nfloat-audio=false"
 ) {
     fun resolvedAccentHex(): Long {
         val bp = activeBlueprintId?.let { id -> importedBlueprints.firstOrNull { it.id == id } }

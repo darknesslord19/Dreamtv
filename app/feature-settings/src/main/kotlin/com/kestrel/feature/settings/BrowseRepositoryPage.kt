@@ -706,7 +706,7 @@ private fun RepoProvidersInspectView(
                                             } else {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Icon(Icons.Outlined.Download, null, tint = onAccent, modifier = Modifier.size(14.dp))
-                                                    Text("Install", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = onAccent)
+                                                    Text("Kur", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = onAccent)
                                                 }
                                             }
                                         }

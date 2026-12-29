@@ -388,7 +388,7 @@ fun HubTopBar(
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(
-                                            text = "Settings",
+                                            text = "Ayarlar",
                                             color = colors.textPrimary,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 14.sp
@@ -407,6 +407,37 @@ fun HubTopBar(
 /**
  * Reusable provider logo icon badge with SubcomposeAsyncImage (SVG + PNG/WebP) + branded letter fallback.
  */
+private val PROVIDER_BADGE_PALETTE = listOf(
+    Color(0xFF4F46E5),
+    Color(0xFF0EA5E9),
+    Color(0xFF10B981),
+    Color(0xFFF59E0B),
+    Color(0xFFEF4444),
+    Color(0xFFEC4899),
+    Color(0xFF8B5CF6),
+    Color(0xFF14B8A6),
+    Color(0xFFF97316),
+    Color(0xFF6366F1)
+)
+
+private val SHARED_HOST_AVATAR_REGEX = Regex(
+    "^https?://(github\\.com|gitlab\\.com|codeberg\\.org)/[^/]+\\.png(\\?.*)?$",
+    RegexOption.IGNORE_CASE
+)
+
+fun isGenericRepoOwnerAvatarUrl(url: String?): Boolean {
+    val clean = url?.trim().orEmpty()
+    if (clean.isEmpty()) return true
+    return SHARED_HOST_AVATAR_REGEX.matches(clean)
+}
+
+fun providerDeterministicAccent(key: String, fallback: Color): Color {
+    if (key.isBlank()) return fallback
+    val hash = key.lowercase().hashCode()
+    val idx = ((hash % PROVIDER_BADGE_PALETTE.size) + PROVIDER_BADGE_PALETTE.size) % PROVIDER_BADGE_PALETTE.size
+    return PROVIDER_BADGE_PALETTE[idx]
+}
+
 @Composable
 fun ProviderLogoBadge(
     name: String,
@@ -414,21 +445,44 @@ fun ProviderLogoBadge(
     accentColor: Color = KestrelTheme.colors.accent,
     size: Dp = 36.dp,
     cornerRadius: Dp = 10.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    providerId: String? = null
 ) {
-    val req = rememberKestrelImageRequest(
-        url = iconUrl,
+    val identityKey = providerId?.takeIf { it.isNotBlank() } ?: name
+    val badgeColor = if (!iconUrl.isNullOrBlank() && isGenericRepoOwnerAvatarUrl(iconUrl)) {
+        providerDeterministicAccent(identityKey, accentColor)
+    } else if (iconUrl.isNullOrBlank()) {
+        providerDeterministicAccent(identityKey, accentColor)
+    } else {
+        accentColor
+    }
+    val safeIconUrl = iconUrl?.takeUnless { isGenericRepoOwnerAvatarUrl(it) }
+    val baseReq = rememberKestrelImageRequest(
+        url = safeIconUrl,
         headers = emptyMap(),
         width = 128,
         height = 128
     )
-    val initial = name.trim().take(1).uppercase().ifEmpty { "P" }
+    val req = if (baseReq != null && safeIconUrl != null) {
+        baseReq.newBuilder()
+            .memoryCacheKey("provider_logo:${identityKey}:${safeIconUrl}")
+            .diskCacheKey("provider_logo:${identityKey}:${safeIconUrl}")
+            .build()
+    } else {
+        null
+    }
+    val words = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    val initial = when {
+        words.size >= 2 -> "${words[0].first()}${words[1].first()}".uppercase()
+        words.size == 1 -> words[0].take(2).uppercase()
+        else -> "P"
+    }
     val fallback: @Composable () -> Unit = {
         Text(
             text = initial,
             color = Color.White,
             fontWeight = FontWeight.Black,
-            fontSize = (size.value * 0.42f).sp
+            fontSize = (size.value * if (initial.length > 1) 0.34f else 0.42f).sp
         )
     }
     Box(
@@ -437,7 +491,7 @@ fun ProviderLogoBadge(
             .clip(RoundedCornerShape(cornerRadius))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(accentColor, accentColor.copy(alpha = 0.65f))
+                    colors = listOf(badgeColor, badgeColor.copy(alpha = 0.70f))
                 )
             )
             .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(cornerRadius)),
@@ -1106,3 +1160,4 @@ fun HubBottomDock(
         }
     }
 }
+

@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SportsMma
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Extension
@@ -71,6 +73,7 @@ fun AtelierNavTabId.iconVector(): ImageVector = when (this) {
     AtelierNavTabId.IPTV -> Icons.Rounded.LiveTv
     AtelierNavTabId.MUSIC -> Icons.Rounded.MusicNote
     AtelierNavTabId.NEWS -> Icons.Rounded.Newspaper
+    AtelierNavTabId.WWE -> Icons.Rounded.SportsMma
 }
 
 /**
@@ -150,10 +153,11 @@ fun AtelierConfigurableNavBar(
     }
 
     // Floating liquid glass pill (Aura Glass, Always Compact, Always Expanded, Adaptive, or Hikari)
-    val useFloatingLiquidGlass = navBarStyle == NavBarStyleMode.ALWAYS_COMPACT ||
+    val useFloatingLiquidGlass = (navBarStyle == NavBarStyleMode.ALWAYS_COMPACT ||
         navBarStyle == NavBarStyleMode.ALWAYS_EXPANDED ||
         navBarStyle == NavBarStyleMode.ADAPTIVE ||
-        dock.navBarPreset == AtelierNavBarPreset.AURA_GLASS
+        dock.navBarPreset == AtelierNavBarPreset.AURA_GLASS) &&
+        dock.navBarPreset != AtelierNavBarPreset.ZANGETSU
 
     if (useFloatingLiquidGlass &&
         dock.navBarPreset != AtelierNavBarPreset.DYNAMIC_CAPSULE &&
@@ -194,7 +198,9 @@ fun AtelierConfigurableNavBar(
     }
 
     val isHikari = navBarStyle == NavBarStyleMode.HIKARI || dock.navBarPreset == AtelierNavBarPreset.HIKARI
-    val isEdgeDock = !isHikari && dock.navBarPreset == AtelierNavBarPreset.EDGE_DOCK
+    val isZangetsu = dock.navBarPreset == AtelierNavBarPreset.ZANGETSU
+    val isEdgeDock = !isHikari && !isZangetsu && dock.navBarPreset == AtelierNavBarPreset.EDGE_DOCK
+    val zangetsuRed = Color(0xFFEF4444)
     val cornerDp = if (isEdgeDock) {
         0.dp
     } else {
@@ -232,6 +238,10 @@ fun AtelierConfigurableNavBar(
                 RoundedCornerShape(cornerDp)
             }
             val barGradientColors = when {
+                isZangetsu -> listOf(
+                    Color(0xE814161D),
+                    Color(0xF20B0D12)
+                )
                 isHikari -> listOf(
                     Color(0xFF151924).copy(alpha = (barAlpha + 0.08f).coerceAtMost(0.96f)),
                     Color(0xFF0B0E15).copy(alpha = (barAlpha + 0.12f).coerceAtMost(0.98f))
@@ -278,6 +288,8 @@ fun AtelierConfigurableNavBar(
                             .clip(CircleShape)
                             .background(
                                 when {
+                                    isZangetsu && isSelected -> zangetsuRed.copy(alpha = 0.14f)
+                                    isZangetsu -> Color.Transparent
                                     isHikari && isSelected -> Color.White.copy(alpha = 0.10f)
                                     isSelected -> accent
                                     else -> Color.Transparent
@@ -292,7 +304,26 @@ fun AtelierConfigurableNavBar(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Row(
+                        if (isZangetsu) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = tab.iconVector(),
+                                    contentDescription = tab.displayLabel,
+                                    tint = if (isSelected) zangetsuRed else Color.White.copy(alpha = 0.72f),
+                                    modifier = Modifier.size((19f * barScale).dp)
+                                )
+                                Text(
+                                    text = tab.displayLabel,
+                                    color = if (isSelected) zangetsuRed else Color.White.copy(alpha = 0.68f),
+                                    fontSize = (9.5f * barScale.coerceIn(0.85f, 1.15f)).sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        } else Row(
                             modifier = Modifier
                                 .animateContentSize(
                                     animationSpec = spring(

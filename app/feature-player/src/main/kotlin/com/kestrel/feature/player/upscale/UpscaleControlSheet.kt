@@ -358,7 +358,7 @@ fun UpscaleControlSheetContent(
                             color = inkSecondary
                         )
                         Text(
-                            text = "Reset",
+                            text = "Sıfırla",
                             style = MaterialTheme.typography.labelMedium,
                             color = accent,
                             modifier = Modifier
@@ -860,7 +860,7 @@ private fun UpscaleLabeledSlider(
                     color = colors.textPrimary
                 )
                 Text(
-                    text = "Reset",
+                    text = "Sıfırla",
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.accent,
                     modifier = Modifier

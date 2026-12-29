@@ -14,6 +14,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.hikari.app.HikariApp
 import com.kestrel.core.network.KestrelCookieJar
+import com.kestrel.core.network.KestrelHeaderSanitizer
 import com.lagradost.cloudstream3.CommonActivity
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
@@ -70,8 +71,12 @@ class CloudflareInterceptor(
         val urlString = request.url.toString()
         val host = request.url.host.lowercase()
 
-        // Never run Cloudflare WebView interception on infrastructure/DoH/metadata hosts or recursive retries.
-        if (host in SKIP_HOSTS) {
+        // Never run Cloudflare WebView interception on infrastructure/DoH/metadata/signed-video hosts or recursive retries.
+        if (host in SKIP_HOSTS ||
+            host.endsWith(".googlevideo.com") ||
+            host.endsWith(".r2.cloudflarestorage.com") ||
+            host.contains("pixeldrain.")
+        ) {
             return chain.proceed(request)
         }
         val active = inFlightUrls.get() ?: HashSet<String>().also { inFlightUrls.set(it) }
@@ -82,6 +87,8 @@ class CloudflareInterceptor(
 
         // Reuse existing solved host User-Agent so cf_clearance always matches its Chromium UA.
         val solvedUa = KestrelCookieJar.getUserAgentForHost(urlString)
+            ?.let { KestrelHeaderSanitizer.sanitizeValue(it) }
+            ?.takeIf { it.isNotBlank() }
         val reqBuilder = request.newBuilder()
         var modified = false
         if (!solvedUa.isNullOrBlank()) {
@@ -124,9 +131,8 @@ class CloudflareInterceptor(
 
         val now = System.currentTimeMillis()
         val failedUntil = failedHosts[host]
-        if (failedUntil != null && now < failedUntil) {
-            response.close()
-            throw IOException("Cloudflare protection recently blocked $host (HTTP ${response.code})")
+        if (failedUntil != null && now < failedUntil && !challengeInfo.explicitCfMitigated) {
+            return response
         }
 
         val isGet = request.method.equals("GET", ignoreCase = true)
@@ -350,7 +356,7 @@ class CloudflareInterceptor(
             return ChallengeInfo(false)
         }
 
-        if (code != 403 && code != 503 && code != 429) {
+        if (code != 403 && code != 503 && code != 429 && code != 520) {
             return ChallengeInfo(false)
         }
 
@@ -767,6 +773,9 @@ class CloudflareInterceptor(
 
     companion object {
         private val SKIP_HOSTS = setOf(
+            "127.0.0.1",
+            "localhost",
+            "::1",
             "dns.google",
             "1.1.1.1",
             "cloudflare-dns.com",
@@ -781,11 +790,11 @@ class CloudflareInterceptor(
             "api.aniskip.com",
             "api.introdb.app"
         )
-        private const val WEBVIEW_WAIT_SECONDS = 20L
-        private const val MAX_WEBVIEW_WAITERS = 12
-        private const val CHALLENGE_TIMEOUT_SECONDS = 18L
+        private const val WEBVIEW_WAIT_SECONDS = 12L
+        private const val MAX_WEBVIEW_WAITERS = 16
+        private const val CHALLENGE_TIMEOUT_SECONDS = 14L
         private const val COOKIE_POLL_MS = 450L
-        private const val FAILED_HOST_COOLDOWN_MS = 30_000L
+        private const val FAILED_HOST_COOLDOWN_MS = 10_000L
         private val CHALLENGE_MARKERS = listOf(
             "cf-browser-verification",
             "cf_chl_opt",

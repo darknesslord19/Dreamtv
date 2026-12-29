@@ -43,6 +43,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -201,9 +202,12 @@ fun TvSearchScreen(
     onSelectSingleProvider: (String) -> Unit,
     onOpenExtensions: () -> Unit,
     onOpenMedia: (MediaSummary) -> Unit,
+    onPlayDirect: () -> Unit = {},
     modifier: Modifier = Modifier,
     searchViewModel: SearchViewModel = hiltViewModel()
 ) {
+    var showTelegramSearch by remember { mutableStateOf(false) }
+
     if (tvSearchStyle == TvSearchStyle.CLASSIC) {
         TvClassicSearchScreen(
             state = state,
@@ -214,6 +218,7 @@ fun TvSearchScreen(
             onSelectSingleProvider = onSelectSingleProvider,
             onOpenExtensions = onOpenExtensions,
             onOpenMedia = onOpenMedia,
+            onOpenTelegramSearch = { showTelegramSearch = true },
             modifier = modifier
         )
     } else {
@@ -227,7 +232,18 @@ fun TvSearchScreen(
             onResetFilters = onResetFilters,
             onOpenExtensions = onOpenExtensions,
             onOpenMedia = onOpenMedia,
+            onOpenTelegramSearch = { showTelegramSearch = true },
             modifier = modifier
+        )
+    }
+
+    if (showTelegramSearch) {
+        TelegramBotSearchDialog(
+            initialQuery = state.query,
+            okHttpClient = searchViewModel.okHttpClient,
+            playbackSessionManager = searchViewModel.playbackSessionManager,
+            onPlayReady = onPlayDirect,
+            onDismiss = { showTelegramSearch = false }
         )
     }
 }
@@ -243,6 +259,7 @@ private fun TvModernSearchScreen(
     onResetFilters: () -> Unit,
     onOpenExtensions: () -> Unit,
     onOpenMedia: (MediaSummary) -> Unit,
+    onOpenTelegramSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = KestrelTheme.colors
@@ -449,14 +466,50 @@ private fun TvModernSearchScreen(
                         )
                     }
 
-                    if (state.providers.isNotEmpty()) {
-                        TvSearchProviderSelectorPill(
-                            selectedProviderName = if (state.singleProviderMode) state.selectedProviderName else null,
-                            providerCount = state.providers.size,
-                            isLoading = state.isSearching,
-                            focusRequester = providerButtonFocusRequester,
-                            onClick = { providerPickerOpen = true }
-                        )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        var tgFocused by remember { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier
+                                .onFocusChanged { tgFocused = it.isFocused || it.hasFocus }
+                                .tvFocusable(
+                                    shape = CircleShape,
+                                    focusedScale = 1.05f,
+                                    focusedBorderColor = Color.White,
+                                    unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+                                    focusedBackground = Color.Transparent,
+                                    unfocusedBackground = Color.Transparent,
+                                    onClick = onOpenTelegramSearch
+                                )
+                                .background(tvSearchGlassPillBrush(tgFocused, selected = false), CircleShape)
+                                .padding(horizontal = 13.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Send,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Telegram Bot",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                        }
+                        if (state.providers.isNotEmpty()) {
+                            TvSearchProviderSelectorPill(
+                                selectedProviderName = if (state.singleProviderMode) state.selectedProviderName else null,
+                                providerCount = state.providers.size,
+                                isLoading = state.isSearching,
+                                focusRequester = providerButtonFocusRequester,
+                                onClick = { providerPickerOpen = true }
+                            )
+                        }
                     }
                 }
 
@@ -1561,6 +1614,7 @@ private fun TvClassicSearchScreen(
     onSelectSingleProvider: (String) -> Unit,
     onOpenExtensions: () -> Unit,
     onOpenMedia: (MediaSummary) -> Unit,
+    onOpenTelegramSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = KestrelTheme.colors
@@ -1722,6 +1776,39 @@ private fun TvClassicSearchScreen(
                             )
                         }
                     }
+                }
+
+                var tgClassicFocused by remember { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier
+                        .height(50.dp)
+                        .onFocusChanged { tgClassicFocused = it.isFocused || it.hasFocus }
+                        .tvFocusable(
+                            shape = CircleShape,
+                            focusedScale = 1.05f,
+                            focusedBorderColor = Color.White,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.24f),
+                            focusedBackground = Color.Transparent,
+                            unfocusedBackground = Color.Transparent,
+                            onClick = onOpenTelegramSearch
+                        )
+                        .background(tvSearchGlassPillBrush(tgClassicFocused, selected = false), CircleShape)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Send,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Telegram",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
 
                 var searchBtnFocused by remember { mutableStateOf(false) }

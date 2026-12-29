@@ -142,7 +142,8 @@ data class StreamSource(
     val infoHash: String? = null,
     val torrentDownloadUrl: String? = null,
     val rawTorrentJson: String? = null,
-    val isTorrent: Boolean = false
+    val isTorrent: Boolean = false,
+    val companionAudioUrl: String? = null
 )
 
 @Serializable

@@ -424,7 +424,7 @@ fun KestrelAnimatedTopBar(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Text(
-                                                text = "Settings",
+                                                text = "Ayarlar",
                                                 color = colors.textPrimary,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 14.sp

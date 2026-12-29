@@ -281,7 +281,12 @@ data class SubtitleStudioPrefs(
     val effect: SubtitleVisualEffect = SubtitleVisualEffect.OUTLINE,
     val outlineWidthDp: Float = 2.0f,
     val shadowBlurDp: Float = 6.0f,
-    val verticalOffsetDp: Int = 28
+    val verticalOffsetDp: Int = 28,
+    val verticalOffsetPercent: Int = 6,
+    val bilingualEnabled: Boolean = false,
+    val secondaryTranslationLang: String = "en",
+    val subtitleDelayMs: Long = 0L,
+    val audioDelayMs: Long = 0L
 )
 
 object SubtitlePrefsStore {
@@ -326,6 +331,29 @@ object SubtitlePrefsStore {
 }
 
 /**
+ * 3 New Sage/Mint Home UI Styles selectable inside Settings -> Appearance -> App UI Style.
+ */
+@Serializable
+enum class KizakuHomeStyle(val displayName: String, val subtitle: String) {
+    CLASSIC_KIZAKU(
+        displayName = "Classic KizaKu",
+        subtitle = "Existing DreamTV Home experience"
+    ),
+    EDITORIAL_SAGE(
+        displayName = "Editorial Sage",
+        subtitle = "Top category pills, side-art hero, AI Curator + Watchlist duo & 3-col picks"
+    ),
+    CINEMA_BANNER(
+        displayName = "Cinema Banner",
+        subtitle = "Centered provider pill, full-bleed hero poster, dots & landscape recent cards"
+    ),
+    COMPACT_SPLIT(
+        displayName = "Compact Split",
+        subtitle = "Top search bar, full-width AI Curator, split tall-left + stacked-right picks"
+    )
+}
+
+/**
  * Detail Page Styles available inside Settings -> Appearance -> App UI Style.
  */
 @Serializable
@@ -349,6 +377,14 @@ enum class KizakuDetailPageStyle(val displayName: String, val subtitle: String) 
  */
 @Serializable
 enum class KizakuLandscapePlayerStyle(val displayName: String, val subtitle: String) {
+    CINEMA_GLASS_PRO(
+        displayName = "Cinema Glass Inspector",
+        subtitle = "Minimal top icons, Info/InSight/Up Next & frosted right panel (Servers/Settings/Audio/Subs)"
+    ),
+    CLASSIC_STREAM_DUAL(
+        displayName = "Classic Stream + Bilingual",
+        subtitle = "Tap-to-Lock, TV/Help/Setting, bottom Fit/Language/1x/720P & dual Audio/Bilingual drawer"
+    ),
     CAPSULE_DOCK_PRO(
         displayName = "Capsule Dock Pro",
         subtitle = "Chapter seekbar, +85 skip pill & separate Audio/Subtitles/Episodes/Sources/Anime4K drawers"
@@ -395,9 +431,10 @@ enum class KizakuDownloadSheetStyle(val displayName: String, val subtitle: Strin
 
 @Serializable
 data class AppUiStylePrefs(
+    val homeStyle: KizakuHomeStyle = KizakuHomeStyle.EDITORIAL_SAGE,
     val detailPageStyle: KizakuDetailPageStyle = KizakuDetailPageStyle.CRYSTAL_GLASS_CARDS,
     val verticalEpisodeList: Boolean = true,
-    val landscapePlayerStyle: KizakuLandscapePlayerStyle = KizakuLandscapePlayerStyle.CAPSULE_DOCK_PRO,
+    val landscapePlayerStyle: KizakuLandscapePlayerStyle = KizakuLandscapePlayerStyle.CINEMA_GLASS_PRO,
     val portraitPlayerStyle: KizakuPortraitPlayerStyle = KizakuPortraitPlayerStyle.STREAMHUB_PORTRAIT,
     val downloadSheetStyle: KizakuDownloadSheetStyle = KizakuDownloadSheetStyle.TURBO_TWO_STEP,
     val separateAudioAndSubtitleMenus: Boolean = true,

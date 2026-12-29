@@ -170,7 +170,7 @@ class DetailsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            val detailsResult = withTimeoutOrNull(26_000L) {
+            val detailsResult = withTimeoutOrNull(18_000L) {
                 catalogRepository.loadDetails(providerId, mediaUrl)
             } ?: Result.failure(IllegalStateException("Provider timed out loading details. Tap Retry to try again."))
             detailsResult
@@ -202,7 +202,7 @@ class DetailsViewModel @Inject constructor(
                             val entry = withTimeoutOrNull(2_500L) {
                                 _uiState.first { it.libraryEntry != null }.libraryEntry
                             }
-                            val resumeEpisode = details.episodes.firstOrNull { it.id == entry?.lastEpisodeId }
+                            val resumeEpisode = matchEpisodeForEntry(details.episodes, entry)
                                 ?: details.episodes.firstOrNull()
                             resolveForPlay(resumeEpisode)
                         }
@@ -618,9 +618,7 @@ class DetailsViewModel @Inject constructor(
                             fallbackAudio = playerCust.fallbackAudioLanguage
                         ) ?: orderedByPriority.first()
                         val stateNow = _uiState.value
-                        val resumeMs = if (targetEpisode == null || targetEpisode.id == stateNow.libraryEntry?.lastEpisodeId) {
-                            stateNow.libraryEntry?.lastPositionMs ?: 0L
-                        } else 0L
+                        val resumeMs = computeResumePositionMs(targetEpisode, stateNow.libraryEntry)
                         playbackSessionManager.startSession(
                             PlaybackSession(
                                 details = details,
@@ -691,16 +689,41 @@ class DetailsViewModel @Inject constructor(
         }
     }
 
+    private fun matchEpisodeForEntry(episodes: List<Episode>, entry: LibraryEntry?): Episode? {
+        if (entry == null || episodes.isEmpty()) return null
+        val byId = entry.lastEpisodeId?.let { id -> episodes.firstOrNull { it.id == id } }
+        if (byId != null) return byId
+        val label = entry.lastEpisodeLabel?.trim().orEmpty()
+        if (label.isEmpty()) return null
+        val seMatch = Regex("""S(\d+)\s*E(\d+)""", RegexOption.IGNORE_CASE).find(label)
+        if (seMatch != null) {
+            val s = seMatch.groupValues[1].toIntOrNull()
+            val e = seMatch.groupValues[2].toIntOrNull()
+            episodes.firstOrNull { (it.season ?: 1) == s && it.episodeNumber == e }?.let { return it }
+        }
+        val epMatch = Regex("""(?:Episode|Ep\.?|E)\s*(\d+)""", RegexOption.IGNORE_CASE).find(label)
+        if (epMatch != null) {
+            val e = epMatch.groupValues[1].toIntOrNull()
+            episodes.firstOrNull { it.episodeNumber == e }?.let { return it }
+        }
+        return null
+    }
+
+    private fun computeResumePositionMs(episode: Episode?, entry: LibraryEntry?): Long {
+        if (entry == null || entry.lastPositionMs < 5_000L) return 0L
+        if (entry.durationMs > 0L && (entry.lastPositionMs * 100L / entry.durationMs) >= 92L) return 0L
+        if (episode == null) return entry.lastPositionMs
+        if (episode.id == entry.lastEpisodeId) return entry.lastPositionMs
+        val matched = matchEpisodeForEntry(listOf(episode), entry)
+        return if (matched != null) entry.lastPositionMs else 0L
+    }
+
     fun startPlayback(source: StreamSource) {
         val state = _uiState.value
         val details = state.details ?: return
         val links = state.resolvedLinks ?: ResolvedLinks(streams = listOf(source))
         val episode = state.resolvingEpisode
-        val resumeMs = if (episode == null || episode.id == state.libraryEntry?.lastEpisodeId) {
-            state.libraryEntry?.lastPositionMs ?: 0L
-        } else {
-            0L
-        }
+        val resumeMs = computeResumePositionMs(episode, state.libraryEntry)
         autoPlayedInCurrentSearch = true
 
         playbackSessionManager.startSession(
@@ -709,7 +732,8 @@ class DetailsViewModel @Inject constructor(
                 selectedEpisode = episode,
                 selectedSource = source,
                 links = links,
-                resumePositionMs = resumeMs
+                resumePositionMs = resumeMs,
+                isManuallySelected = true
             )
         )
         _uiState.update { it.copy(isSourceSheetOpen = false, isResolvingSelectedPlay = false) }
@@ -799,17 +823,25 @@ class DetailsViewModel @Inject constructor(
     }
 
     fun startStreamWithLazyResolution(source: StreamSource, onPlayReady: () -> Unit) {
-        if (!source.isTorrent || source.url.startsWith("magnet:", ignoreCase = true) || source.rawTorrentJson.isNullOrBlank()) {
+        val needsResolution = source.isTorrent ||
+            source.url.trim().startsWith("magnet:", ignoreCase = true) ||
+            (!source.infoHash.isNullOrBlank() && !source.url.trim().startsWith("http", ignoreCase = true)) ||
+            !source.rawTorrentJson.isNullOrBlank()
+        if (!needsResolution) {
             startPlayback(source)
             onPlayReady()
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isResolvingSelectedPlay = true, serverToastMessage = null) }
-            val resolved = catalogRepository.resolvePlayableStream(source).getOrElse { source }
+            val result = catalogRepository.resolvePlayableStream(source)
             _uiState.update { it.copy(isResolvingSelectedPlay = false) }
-            if (resolved.url.isBlank()) {
-                _uiState.update { it.copy(serverToastMessage = "Could not resolve magnet link for this release") }
+            val resolved = result.getOrNull()
+            val playableUrl = resolved?.url?.trim().orEmpty()
+            if (resolved == null || playableUrl.isBlank() || playableUrl.startsWith("magnet:", ignoreCase = true)) {
+                val errMsg = result.exceptionOrNull()?.message
+                    ?: "Could not resolve torrent stream. Check Real-Debrid/Premiumize settings or try another source."
+                _uiState.update { it.copy(serverToastMessage = errMsg) }
                 return@launch
             }
             startPlayback(resolved)
@@ -826,7 +858,11 @@ class DetailsViewModel @Inject constructor(
 
     fun resolveAndCopyStreamUrl(source: StreamSource, onResolvedUrl: (String) -> Unit) {
         viewModelScope.launch {
-            val resolved = if (source.isTorrent && !source.url.startsWith("magnet:", true) && !source.rawTorrentJson.isNullOrBlank()) {
+            val needsResolution = source.isTorrent ||
+                source.url.trim().startsWith("magnet:", ignoreCase = true) ||
+                (!source.infoHash.isNullOrBlank() && !source.url.trim().startsWith("http", ignoreCase = true)) ||
+                !source.rawTorrentJson.isNullOrBlank()
+            val resolved = if (needsResolution) {
                 catalogRepository.resolvePlayableStream(source).getOrElse { source }
             } else {
                 source
@@ -1148,3 +1184,4 @@ class DetailsViewModel @Inject constructor(
     private fun decodeArg(raw: String?): String =
         if (raw.isNullOrBlank()) "" else runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
 }
+

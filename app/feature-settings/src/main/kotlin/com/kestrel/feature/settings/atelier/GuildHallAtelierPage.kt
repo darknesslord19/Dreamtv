@@ -947,7 +947,7 @@ fun GuildHallAtelierPage(
                                                     .height(44.dp),
                                                 shape = RoundedCornerShape(14.dp)
                                             ) {
-                                                Text("Remove", color = Color.White)
+                                                Text("Kaldır", color = Color.White)
                                             }
                                             Button(
                                                 onClick = {
@@ -2756,7 +2756,7 @@ private fun SubmitCirclePickDialog(
                         .height(44.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Cancel", color = Color.White)
+                    Text("İptal", color = Color.White)
                 }
                 Button(
                     onClick = {
@@ -2958,7 +2958,7 @@ private fun CircleFormattingGuideDialog(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) {
-                    Text("Done", color = accent, fontWeight = FontWeight.Bold)
+                    Text("Tamam", color = accent, fontWeight = FontWeight.Bold)
                 }
             }
         }

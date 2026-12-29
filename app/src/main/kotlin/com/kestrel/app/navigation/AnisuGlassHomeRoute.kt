@@ -1,18 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.app.navigation
 
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kestrel.core.designsystem.KestrelImageLoading
+import com.kestrel.core.designsystem.KestrelTheme
+import com.kestrel.core.designsystem.onPrimaryColor
+import com.kestrel.core.designsystem.primaryColor
+import com.kestrel.domain.model.AnisuColorSwatch
 import com.kestrel.domain.model.AnisuUiRedesignSettings
 import com.kestrel.domain.model.AppCustomizeSettings
 import com.kestrel.domain.model.LibraryEntry
@@ -25,12 +46,17 @@ import com.kestrel.feature.library.LibraryViewModel
 import com.kestrel.feature.search.AnisuSearchScreen
 import com.kestrel.feature.search.SearchUiState
 import com.kestrel.feature.search.SearchViewModel
+import com.kestrel.feature.search.TelegramBotSearchDialog
 import java.util.Locale
 
 /**
  * Default phone Home route for Aura Glass (`uiLayoutMode == UiLayoutMode.ANISU_GLASS`).
  * Connects Home / Library / AuraShell view models while deferring [SearchViewModel]
  * creation strictly until the user opens the Search tab so cold launch stays instant.
+ *
+ * Also wires the real [TelegramBotSearchDialog] directly into the active Search tab
+ * using [SearchViewModel.okHttpClient], [SearchViewModel.playbackSessionManager], and
+ * [onPlayDirect] (pass `onPlayDirect = { navController.navigate("player") }` from `KestrelAppShell.kt`).
  */
 @Composable
 fun AnisuGlassHomeRoute(
@@ -42,6 +68,7 @@ fun AnisuGlassHomeRoute(
     libraryViewModel: LibraryViewModel,
     onOpenDetails: (MediaSummary) -> Unit,
     onPlayMedia: (MediaSummary) -> Unit = onOpenDetails,
+    onPlayDirect: () -> Unit = {},
     onMusicOverlayVisibilityChanged: (Boolean) -> Unit = {},
     onOpenManga: (MangaSummary) -> Unit,
     onOpenNovel: (MangaSummary) -> Unit,
@@ -83,6 +110,7 @@ fun AnisuGlassHomeRoute(
             entry.durationMs > 0L && entry.lastPositionMs * 100L / entry.durationMs >= 90L
         }
     }
+
     val planning = remember(libraryState.favorites, libraryState.history) {
         val startedIds: Set<String> = libraryState.history.map(LibraryEntry::mediaId).toSet()
         libraryState.favorites.filter { it.mediaId !in startedIds }
@@ -91,6 +119,9 @@ fun AnisuGlassHomeRoute(
     var drawerDiscovery by remember { mutableStateOf<HomeDrawerDiscovery?>(null) }
 
     val dynamicBgEnabled = customize.dynamicBackground || customize.anisuRedesign.dynamicPosterBackground
+    val activeProviderIconUrl = remember(homeState.providers, homeState.selectedProviderId) {
+        homeState.providers.firstOrNull { it.providerId == homeState.selectedProviderId }?.iconUrl
+    }
 
     KestrelAnisuShellHost(
         settings = customize.anisuRedesign,
@@ -106,6 +137,7 @@ fun AnisuGlassHomeRoute(
         activeProfile = activeProfile,
         connectedProviderLabel = null,
         activeProviderName = activeProviderName,
+        activeProviderIconUrl = activeProviderIconUrl,
         favorites = libraryState.favorites,
         watching = libraryState.continueWatching,
         planning = planning,
@@ -168,6 +200,7 @@ fun AnisuGlassHomeRoute(
             LazyAnisuSearchTab(
                 settings = customize.anisuRedesign,
                 onOpenDetails = onOpenDetails,
+                onPlayDirect = onPlayDirect,
                 onOpenExtensions = onOpenExtensions,
                 discovery = drawerDiscovery,
                 onDiscoveryConsumed = { drawerDiscovery = null }
@@ -202,12 +235,27 @@ fun AnisuGlassHomeRoute(
 private fun LazyAnisuSearchTab(
     settings: AnisuUiRedesignSettings,
     onOpenDetails: (MediaSummary) -> Unit,
+    onPlayDirect: () -> Unit,
     onOpenExtensions: () -> Unit,
     discovery: HomeDrawerDiscovery?,
     onDiscoveryConsumed: () -> Unit,
     searchViewModel: SearchViewModel = hiltViewModel()
 ) {
     val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
+    var showTelegramSearch by remember { mutableStateOf(false) }
+
+    val isLight = KestrelTheme.colors.isLightTheme
+    val accent = if (isLight && settings.colorSwatch == AnisuColorSwatch.WHITE) {
+        Color(0xFF2D5B45)
+    } else {
+        settings.colorSwatch.primaryColor()
+    }
+    val onAccent = if (isLight && settings.colorSwatch == AnisuColorSwatch.WHITE) {
+        Color.White
+    } else {
+        settings.colorSwatch.onPrimaryColor()
+    }
+
     LaunchedEffect(Unit) {
         searchViewModel.configureScope(false, null)
     }
@@ -224,19 +272,57 @@ private fun LazyAnisuSearchTab(
         }
         onDiscoveryConsumed()
     }
-    AnisuSearchScreen(
-        uiState = searchState,
-        settings = settings,
-        onQueryChange = searchViewModel::onPhoneQueryChanged,
-        onSelectCategory = searchViewModel::selectCategory,
-        onSearchSubmit = { overrideQuery -> searchViewModel.submitPhoneSearch(overrideQuery) },
-        onOpenDetails = onOpenDetails,
-        onToggleProviderFilter = searchViewModel::toggleProviderFilterSelection,
-        onClearProviderFilters = searchViewModel::clearProviderFilterSelection,
-        onOpenGenre = searchViewModel::openGenre,
-        onCloseGenre = searchViewModel::closeGenre,
-        onClearRecentSearches = searchViewModel::clearRecentSearches,
-        onRemoveRecentSearch = searchViewModel::removeRecentSearch,
-        onOpenExtensions = onOpenExtensions
-    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AnisuSearchScreen(
+            uiState = searchState,
+            settings = settings,
+            onQueryChange = searchViewModel::onPhoneQueryChanged,
+            onSelectCategory = searchViewModel::selectCategory,
+            onSearchSubmit = { overrideQuery -> searchViewModel.submitPhoneSearch(overrideQuery) },
+            onOpenDetails = onOpenDetails,
+            onToggleProviderFilter = searchViewModel::toggleProviderFilterSelection,
+            onClearProviderFilters = searchViewModel::clearProviderFilterSelection,
+            onOpenGenre = searchViewModel::openGenre,
+            onCloseGenre = searchViewModel::closeGenre,
+            onClearRecentSearches = searchViewModel::clearRecentSearches,
+            onRemoveRecentSearch = searchViewModel::removeRecentSearch,
+            onOpenExtensions = onOpenExtensions
+        )
+
+        // Telegram Video Search launcher orb anchored cleanly above the floating bottom navigation bar
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 18.dp, bottom = 104.dp)
+                .size(54.dp)
+                .shadow(elevation = 10.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(accent)
+                .border(1.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                .clickable { showTelegramSearch = true },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.Send,
+                contentDescription = "Telegram video search",
+                tint = onAccent,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+
+    if (showTelegramSearch) {
+        TelegramBotSearchDialog(
+            initialQuery = searchState.query,
+            okHttpClient = searchViewModel.okHttpClient,
+            playbackSessionManager = searchViewModel.playbackSessionManager,
+            onPlayReady = {
+                showTelegramSearch = false
+                onPlayDirect()
+            },
+            onDismiss = { showTelegramSearch = false }
+        )
+    }
 }

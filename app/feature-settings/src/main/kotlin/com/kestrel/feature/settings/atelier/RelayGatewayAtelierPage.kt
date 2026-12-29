@@ -383,14 +383,14 @@ private fun UserAgentIdentityDialog(
             }
             Spacer(Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("Cancel", color = Color.White.copy(alpha = 0.7f)) }
+                TextButton(onClick = onDismiss) { Text("İptal", color = Color.White.copy(alpha = 0.7f)) }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = { onSave(selected, customDraft) },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
                 ) {
-                    Text("Save", fontWeight = FontWeight.Bold)
+                    Text("Kaydet", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -461,14 +461,14 @@ private fun DnsUpstreamPickerDialog(
             }
             Spacer(Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("Cancel", color = Color.White.copy(alpha = 0.7f)) }
+                TextButton(onClick = onDismiss) { Text("İptal", color = Color.White.copy(alpha = 0.7f)) }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = { onSave(selected, customDraft) },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
                 ) {
-                    Text("Save", fontWeight = FontWeight.Bold)
+                    Text("Kaydet", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -576,7 +576,7 @@ private fun TunnelProxyConfigDialog(
                     value = username,
                     onValueChange = { username = it },
                     leadingIcon = { Icon(Icons.Rounded.Person, null, tint = accent, modifier = Modifier.size(17.dp)) },
-                    placeholder = { Text("Username", fontSize = 12.sp) },
+                    placeholder = { Text("Kullanıcı adı", fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -590,7 +590,7 @@ private fun TunnelProxyConfigDialog(
                     value = password,
                     onValueChange = { password = it },
                     leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = accent, modifier = Modifier.size(17.dp)) },
-                    placeholder = { Text("Password", fontSize = 12.sp) },
+                    placeholder = { Text("Parola", fontSize = 12.sp) },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
@@ -687,7 +687,7 @@ private fun TunnelProxyConfigDialog(
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = Color.White.copy(alpha = 0.72f))
+                    Text("İptal", color = Color.White.copy(alpha = 0.72f))
                 }
                 Button(
                     onClick = {
@@ -696,7 +696,7 @@ private fun TunnelProxyConfigDialog(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
                 ) {
-                    Text("Save", fontWeight = FontWeight.Bold)
+                    Text("Kaydet", fontWeight = FontWeight.Bold)
                 }
             }
         }

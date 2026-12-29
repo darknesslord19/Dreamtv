@@ -709,7 +709,7 @@ internal fun AppCustomizePage(
                 )
                 HorizontalDivider(color = dividerLine)
                 CustomizeToggleRow(
-                    title = "Vertical Episode List",
+                    title = "Dikey Bölüm Listesi",
                     subtitle = "Show full-width episode rows in Details",
                     checked = settings.verticalEpisodeList,
                     onCheckedChange = onToggleVerticalEpisodes

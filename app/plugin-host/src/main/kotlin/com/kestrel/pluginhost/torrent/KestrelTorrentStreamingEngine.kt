@@ -10,10 +10,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.libtorrent4j.AlertListener
@@ -36,11 +36,11 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.net.ServerSocket
+import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -57,6 +57,7 @@ data class TorrentPlaybackSession(
 
 data class TorrentHealthSnapshot(
     val infoHash: String = "",
+    val stateLabel: String = "Idle",
     val peers: Int = 0,
     val seeds: Int = 0,
     val downloadRateBytesPerSec: Long = 0L,
@@ -66,8 +67,9 @@ data class TorrentHealthSnapshot(
 
 /**
  * Built-in libtorrent4j + NanoHTTPD sequential BitTorrent streaming engine.
- * Converts any magnet:? URI or infoHash (including Torrentio streams without Debrid)
- * into a seekable HTTP/1.1 206 Partial Content localhost URL for lag-free ExoPlayer playback.
+ * Converts any valid `magnet:?` URI or infoHash into a seekable HTTP/1.1
+ * `206 Partial Content` localhost URL for Media3 playback with sliding piece
+ * deadlines (eliminating freezes after the initial prebuffer window).
  */
 @Singleton
 class KestrelTorrentStreamingEngine @Inject constructor(
@@ -76,7 +78,8 @@ class KestrelTorrentStreamingEngine @Inject constructor(
     companion object {
         private const val TAG = "KestrelTorrentEngine"
         private const val PREBUFFER_PIECES = 4
-        private const val READ_WAIT_TIMEOUT_MS = 18_000L
+        private const val LOOKAHEAD_PIECES = 8
+        private const val READ_WAIT_TIMEOUT_MS = 20_000L
         private val VIDEO_EXTENSIONS = setOf(
             "mkv", "mp4", "m4v", "webm", "mov", "avi", "ts", "m2ts", "flv"
         )
@@ -92,13 +95,8 @@ class KestrelTorrentStreamingEngine @Inject constructor(
         )
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cacheRoot = File(context.cacheDir, "kestrel_torrent_cache").apply { mkdirs() }
-
-    private val sessionLock = Any()
     @Volatile private var sessionStarted = false
-    // PERF: SessionManager() loads the native libtorrent library. This singleton is created on the
-    // main thread during app start, so only load the library when a torrent is really used.
     private val sessionManager by lazy { SessionManager() }
 
     private val activeHandles = ConcurrentHashMap<String, TorrentHandle>()
@@ -148,19 +146,22 @@ class KestrelTorrentStreamingEngine @Inject constructor(
 
                     is MetadataReceivedAlert -> {
                         val handle = alert.handle()
-                        val hash = handle.infoHash().toHex().lowercase(Locale.US)
-                        val info = handle.torrentFile()
-                        if (info != null) {
-                            metadataWaiters[hash]?.complete(info)
+                        if (handle != null && handle.isValid) {
+                            val hash = handle.infoHash().toHex().lowercase(Locale.US)
+                            handle.torrentFile()?.let { info ->
+                                metadataWaiters[hash]?.complete(info)
+                            }
                         }
                     }
 
                     is PieceFinishedAlert -> {
                         val handle = alert.handle()
-                        val hash = handle.infoHash().toHex().lowercase(Locale.US)
-                        val piece = alert.pieceIndex()
-                        pieceWaiters[hash]?.remove(piece)?.complete(Unit)
-                        updateHealthSnapshot(handle, hash)
+                        if (handle != null && handle.isValid) {
+                            val hash = handle.infoHash().toHex().lowercase(Locale.US)
+                            val piece = alert.pieceIndex()
+                            pieceWaiters[hash]?.remove(piece)?.complete(Unit)
+                            updateHealthSnapshot(handle, hash)
+                        }
                     }
                 }
             }
@@ -176,10 +177,6 @@ class KestrelTorrentStreamingEngine @Inject constructor(
         Log.i(TAG, "libtorrent4j + NanoHTTPD sequential engine started on 127.0.0.1:$port")
     }
 
-    /**
-     * Resolves a magnet link or infoHash into a playable localhost HTTP URL (`http://127.0.0.1:port/stream/...`).
-     * Supports Torrentio `fileIdx` parameter inside magnet or explicit parameter.
-     */
     suspend fun prepareSequentialStream(
         magnetOrHash: String,
         requestedFileIdx: Int? = null,
@@ -201,7 +198,10 @@ class KestrelTorrentStreamingEngine @Inject constructor(
         } else {
             sessionManager.download(magnet, saveDir, torrent_flags_t())
             withTimeoutOrNull(metadataTimeoutMs) { waiter.await() }
-                ?: throw IOException("Timed out fetching torrent metadata for $infoHash (check peers/DHT)")
+                ?: run {
+                    metadataWaiters.remove(infoHash, waiter)
+                    throw IOException("Timed out fetching torrent metadata for $infoHash (check peers/DHT).")
+                }
         }
 
         val handle = activeHandles[infoHash]
@@ -220,19 +220,14 @@ class KestrelTorrentStreamingEngine @Inject constructor(
         val lastPiece = ((fileOffset + max(0L, fileSize - 1L)) / pieceLength).toInt()
             .coerceIn(firstPiece, max(0, totalPieces - 1))
 
-        // Silence unrelated files inside multi-file packs so bandwidth goes strictly to this video
         val filePriorities = Array(fileStorage.numFiles()) { idx ->
             if (idx == chosenFileIndex) Priority.TOP_PRIORITY else Priority.IGNORE
         }
         handle.prioritizeFiles(filePriorities)
         handle.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD)
 
-        // Prioritize container header (first 4 pieces) and trailing moov atom (last 2 pieces) for instant ExoPlayer seek
-        val headEnd = min(lastPiece, firstPiece + PREBUFFER_PIECES)
-        for (p in firstPiece..headEnd) {
-            handle.piecePriority(p, Priority.TOP_PRIORITY)
-            handle.setPieceDeadline(p, 100 + (p - firstPiece) * 50)
-        }
+        prioritizeSlidingWindow(handle, firstPiece, lastPiece, firstPiece)
+        // Also fetch trailing pieces for MP4/MKV moov/cue index atoms.
         val tailStart = max(firstPiece, lastPiece - 2)
         for (p in tailStart..lastPiece) {
             handle.piecePriority(p, Priority.TOP_PRIORITY)
@@ -240,8 +235,6 @@ class KestrelTorrentStreamingEngine @Inject constructor(
         }
 
         handle.resume()
-
-        // Wait briefly for the very first header piece so ExoPlayer opens cleanly without 504
         waitForPieceRange(handle, infoHash, firstPiece, min(lastPiece, firstPiece + 1), 15_000L)
         updateHealthSnapshot(handle, infoHash)
 
@@ -267,8 +260,8 @@ class KestrelTorrentStreamingEngine @Inject constructor(
                 sessionManager.remove(handle)
             }
         }
-        metadataWaiters.remove(norm)
-        pieceWaiters.remove(norm)
+        metadataWaiters.remove(norm)?.cancel()
+        pieceWaiters.remove(norm)?.values?.forEach { it.cancel() }
         if (removeData) {
             File(cacheRoot, norm).deleteRecursively()
         }
@@ -282,8 +275,24 @@ class KestrelTorrentStreamingEngine @Inject constructor(
             sessionStarted = false
         }
         activeHandles.clear()
+        metadataWaiters.values.forEach { it.cancel() }
         metadataWaiters.clear()
+        pieceWaiters.values.forEach { map -> map.values.forEach { it.cancel() } }
         pieceWaiters.clear()
+    }
+
+    private fun prioritizeSlidingWindow(
+        handle: TorrentHandle,
+        currentPiece: Int,
+        lastPiece: Int,
+        minFloorPiece: Int
+    ) {
+        val end = min(lastPiece, currentPiece + LOOKAHEAD_PIECES)
+        for (p in max(minFloorPiece, currentPiece)..end) {
+            val priority = if (p <= currentPiece + PREBUFFER_PIECES) Priority.TOP_PRIORITY else Priority.SIX
+            handle.piecePriority(p, priority)
+            handle.setPieceDeadline(p, 80 + (p - currentPiece) * 60)
+        }
     }
 
     private suspend fun waitForPieceRange(
@@ -304,241 +313,265 @@ class KestrelTorrentStreamingEngine @Inject constructor(
             handle.setPieceDeadline(piece, 50)
             val completed = withTimeoutOrNull(remaining) { deferred.await() }
             if (completed == null && !handle.havePiece(piece)) {
+                map.remove(piece, deferred)
                 return false
             }
         }
         return true
     }
 
-    private fun blockingWaitForPiece(handle: TorrentHandle, infoHash: String, piece: Int): Boolean {
+    private fun blockingWaitForPiece(handle: TorrentHandle, infoHash: String, piece: Int, lastFilePiece: Int): Boolean {
         if (!handle.isValid) return false
-        if (handle.havePiece(piece)) return true
-
-        // Prioritize the requested piece + immediate lookahead window
-        val info = handle.torrentFile() ?: return false
-        val maxPiece = (info.numPieces() - 1).coerceAtLeast(0)
-        val lookahead = min(maxPiece, piece + PREBUFFER_PIECES)
-        for (p in piece..lookahead) {
-            if (!handle.havePiece(p)) {
-                handle.piecePriority(p, Priority.TOP_PRIORITY)
-                handle.setPieceDeadline(p, 25 + (p - piece) * 40)
-            }
+        if (handle.havePiece(piece)) {
+            prioritizeSlidingWindow(handle, piece + 1, lastFilePiece, piece + 1)
+            return true
         }
-
-        val deadlineMs = System.currentTimeMillis() + READ_WAIT_TIMEOUT_MS
-        while (System.currentTimeMillis() < deadlineMs) {
-            if (!handle.isValid) return false
-            if (handle.havePiece(piece)) return true
-            Thread.sleep(60L)
+        prioritizeSlidingWindow(handle, piece, lastFilePiece, piece)
+        val map = pieceWaiters.getOrPut(infoHash) { ConcurrentHashMap() }
+        val deferred = map.getOrPut(piece) { CompletableDeferred() }
+        if (handle.havePiece(piece)) {
+            map.remove(piece, deferred)
+            return true
         }
-        return handle.havePiece(piece)
+        val ok = runBlocking {
+            withTimeoutOrNull(READ_WAIT_TIMEOUT_MS) { deferred.await() } != null
+        }
+        val hasIt = handle.isValid && handle.havePiece(piece)
+        if (!ok && !hasIt) {
+            map.remove(piece, deferred)
+        }
+        return hasIt
     }
 
-    private fun selectTargetFileIndex(info: TorrentInfo, requestedFileIdx: Int?): Int {
-        val storage = info.files()
-        val count = storage.numFiles()
-        if (requestedFileIdx != null && requestedFileIdx in 0 until count) {
-            return requestedFileIdx
+    private fun updateHealthSnapshot(handle: TorrentHandle, hash: String) {
+        if (!handle.isValid) return
+        val status = handle.status()
+        _health.value = TorrentHealthSnapshot(
+            infoHash = hash,
+            stateLabel = status.state().name,
+            peers = status.numPeers(),
+            seeds = status.numSeeds(),
+            downloadRateBytesPerSec = status.downloadPayloadRate().toLong(),
+            progressFraction = status.progress().coerceIn(0f, 1f),
+            isReadyForPlayback = status.progress() > 0.01f || status.numPeers() > 0
+        )
+    }
+
+    private fun selectTargetFileIndex(info: TorrentInfo, requestedIdx: Int?): Int {
+        val fs = info.files()
+        val count = fs.numFiles()
+        if (count <= 0) throw IOException("Torrent contains no files.")
+        if (requestedIdx != null && requestedIdx in 0 until count) {
+            return requestedIdx
         }
-        var bestVideoIdx = -1
-        var bestVideoSize = -1L
-        var largestIdx = 0
-        var largestSize = -1L
+        var bestIdx = 0
+        var bestSize = -1L
         for (i in 0 until count) {
-            val size = storage.fileSize(i)
-            val ext = storage.fileName(i).substringAfterLast('.', "").lowercase(Locale.US)
-            if (size > largestSize) {
-                largestSize = size
-                largestIdx = i
-            }
-            if (ext in VIDEO_EXTENSIONS && size > bestVideoSize) {
-                bestVideoSize = size
-                bestVideoIdx = i
+            val name = fs.fileName(i)
+            val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
+            val size = fs.fileSize(i)
+            if (ext in VIDEO_EXTENSIONS && size > bestSize) {
+                bestSize = size
+                bestIdx = i
             }
         }
-        return if (bestVideoIdx >= 0) bestVideoIdx else largestIdx
-    }
-
-    private fun normalizeMagnetUri(raw: String, requestedFileIdx: Int?, extraTrackers: List<String>): String {
-        val trimmed = raw.trim()
-        val baseMagnet = if (trimmed.startsWith("magnet:", ignoreCase = true)) {
-            trimmed
-        } else {
-            val cleanHash = trimmed.removePrefix("urn:btih:").lowercase(Locale.US)
-            "magnet:?xt=urn:btih:$cleanHash"
-        }
-        val sb = StringBuilder(baseMagnet)
-        val trackers = (PUBLIC_TRACKERS + extraTrackers).distinct()
-        trackers.forEach { tr ->
-            val clean = tr.removePrefix("tracker:").trim()
-            if (clean.startsWith("udp://") || clean.startsWith("http://") || clean.startsWith("https://")) {
-                if (!baseMagnet.contains(clean, ignoreCase = true)) {
-                    sb.append("&tr=").append(Uri.encode(clean))
+        if (bestSize <= 0L) {
+            for (i in 0 until count) {
+                val size = fs.fileSize(i)
+                if (size > bestSize) {
+                    bestSize = size
+                    bestIdx = i
                 }
             }
         }
-        if (requestedFileIdx != null && !baseMagnet.contains("so=")) {
-            sb.append("&so=").append(requestedFileIdx)
+        return bestIdx
+    }
+
+    private fun normalizeMagnetUri(
+        input: String,
+        fileIdx: Int?,
+        extraTrackers: List<String>
+    ): String {
+        val trimmed = input.trim()
+        val base = if (trimmed.startsWith("magnet:", ignoreCase = true)) {
+            trimmed
+        } else {
+            val cleanHash = trimmed.lowercase(Locale.US).replace(Regex("[^a-f0-9]"), "")
+            require(cleanHash.length == 40 || cleanHash.length == 32) {
+                "Invalid infoHash length (${cleanHash.length})."
+            }
+            "magnet:?xt=urn:btih:$cleanHash"
         }
+        val sb = StringBuilder(base)
+        val existingLower = base.lowercase(Locale.US)
+        if (fileIdx != null && "&so=" !in existingLower && "?so=" !in existingLower) {
+            sb.append("&so=").append(fileIdx)
+        }
+        (PUBLIC_TRACKERS + extraTrackers)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .forEach { tracker ->
+                val encoded = URLEncoder.encode(tracker, "UTF-8")
+                if (!existingLower.contains(tracker.lowercase(Locale.US)) &&
+                    !existingLower.contains(encoded.lowercase(Locale.US))
+                ) {
+                    sb.append("&tr=").append(encoded)
+                }
+            }
         return sb.toString()
     }
 
     private fun extractInfoHash(magnet: String): String? {
-        val match = Regex("urn:btih:([a-fA-F0-9]{40}|[A-Za-z2-7]{32})", RegexOption.IGNORE_CASE).find(magnet)
-            ?: return null
-        return match.groupValues[1].lowercase(Locale.US)
-    }
-
-    private fun updateHealthSnapshot(handle: TorrentHandle, infoHash: String) {
-        val status = runCatching { handle.status() }.getOrNull() ?: return
-        _health.value = TorrentHealthSnapshot(
-            infoHash = infoHash,
-            peers = status.numPeers(),
-            seeds = status.numSeeds(),
-            downloadRateBytesPerSec = status.downloadRate().toLong(),
-            progressFraction = status.progress(),
-            isReadyForPlayback = status.progress() > 0.005f || handle.havePiece(0)
-        )
+        val match = Regex("""urn:btih:([A-Za-z0-9]{32,40})""", RegexOption.IGNORE_CASE).find(magnet)
+        return match?.groupValues?.getOrNull(1)?.lowercase(Locale.US)
     }
 
     private fun findFreePort(): Int = ServerSocket(0).use { it.localPort }
+
+    private fun mimeForFileName(name: String): String = when (name.substringAfterLast('.', "").lowercase(Locale.US)) {
+        "mp4", "m4v" -> "video/mp4"
+        "mkv" -> "video/x-matroska"
+        "webm" -> "video/webm"
+        "mov" -> "video/quicktime"
+        "avi" -> "video/x-msvideo"
+        "ts", "m2ts" -> "video/mp2t"
+        else -> "application/octet-stream"
+    }
 
     private inner class LocalTorrentHttpServer(port: Int) : NanoHTTPD("127.0.0.1", port) {
         override fun serve(session: IHTTPSession): Response {
             val segments = session.uri.trim('/').split('/')
             if (segments.size < 3 || segments[0] != "stream") {
-                return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Not Found")
+                return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Not found")
             }
             val infoHash = segments[1].lowercase(Locale.US)
-            val fileIdx = segments[2].toIntOrNull()
-                ?: return newFixedLengthResponse(Response.Status.BAD_REQUEST, MIME_PLAINTEXT, "Bad file index")
-
+            val fileIndex = segments[2].toIntOrNull()
+                ?: return newFixedLengthResponse(Response.Status.BAD_REQUEST, MIME_PLAINTEXT, "Invalid file index")
             val handle = activeHandles[infoHash]
-                ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Torrent session expired")
+                ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Torrent inactive")
             val info = handle.torrentFile()
-                ?: return newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "Metadata loading")
-
-            val files = info.files()
-            if (fileIdx !in 0 until files.numFiles()) {
-                return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Invalid file index")
+                ?: return newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "Metadata unavailable")
+            val fs = info.files()
+            if (fileIndex !in 0 until fs.numFiles()) {
+                return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "File index out of range")
             }
 
-            val fileLength = files.fileSize(fileIdx)
-            val fileOffsetInTorrent = files.fileOffset(fileIdx)
-            val filePath = File(File(cacheRoot, infoHash), files.filePath(fileIdx))
-            val mimeType = guessVideoMime(files.fileName(fileIdx))
+            val fileSize = fs.fileSize(fileIndex)
+            val fileOffset = fs.fileOffset(fileIndex)
+            val pieceLength = info.pieceLength()
+            val lastFilePiece = ((fileOffset + max(0L, fileSize - 1L)) / pieceLength).toInt()
+                .coerceIn(0, max(0, info.numPieces() - 1))
+            val mime = mimeForFileName(fs.fileName(fileIndex))
+            val diskFile = File(File(cacheRoot, infoHash), fs.filePath(fileIndex))
+
+            if (session.method == Method.HEAD) {
+                return newFixedLengthResponse(Response.Status.OK, mime, "").apply {
+                    addHeader("Accept-Ranges", "bytes")
+                    addHeader("Content-Length", fileSize.toString())
+                }
+            }
 
             val rangeHeader = session.headers["range"] ?: session.headers["Range"]
             var start = 0L
-            var end = (fileLength - 1L).coerceAtLeast(0L)
+            var end = (fileSize - 1L).coerceAtLeast(0L)
             var isPartial = false
-
             if (!rangeHeader.isNullOrBlank() && rangeHeader.startsWith("bytes=")) {
+                isPartial = true
                 val spec = rangeHeader.removePrefix("bytes=").substringBefore(',').trim()
-                val dashIdx = spec.indexOf('-')
-                if (dashIdx >= 0) {
-                    val startStr = spec.substring(0, dashIdx).trim()
-                    val endStr = spec.substring(dashIdx + 1).trim()
-                    if (startStr.isNotEmpty()) {
-                        start = startStr.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
-                        end = endStr.toLongOrNull()?.coerceAtMost(fileLength - 1L) ?: (fileLength - 1L)
-                    } else if (endStr.isNotEmpty()) {
-                        val suffix = endStr.toLongOrNull() ?: 0L
-                        start = (fileLength - suffix).coerceAtLeast(0L)
-                        end = fileLength - 1L
+                val dash = spec.indexOf('-')
+                if (dash >= 0) {
+                    val sPart = spec.substring(0, dash).trim()
+                    val ePart = spec.substring(dash + 1).trim()
+                    if (sPart.isNotEmpty()) {
+                        start = sPart.toLongOrNull() ?: 0L
                     }
-                    isPartial = true
+                    if (ePart.isNotEmpty()) {
+                        end = ePart.toLongOrNull() ?: end
+                    } else if (sPart.isEmpty()) {
+                        val suffix = ePart.toLongOrNull() ?: 0L
+                        start = max(0L, fileSize - suffix)
+                    }
                 }
             }
-
-            if (start >= fileLength || start > end) {
-                val errResp = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, MIME_PLAINTEXT, "")
-                errResp.addHeader("Content-Range", "bytes */$fileLength")
-                return errResp
+            if (start >= fileSize || start < 0L || end < start) {
+                return newFixedLengthResponse(
+                    Response.Status.RANGE_NOT_SATISFIABLE,
+                    MIME_PLAINTEXT,
+                    "Requested range not satisfiable"
+                ).apply {
+                    addHeader("Content-Range", "bytes */$fileSize")
+                }
             }
+            end = min(end, fileSize - 1L)
+            val contentLength = end - start + 1L
 
-            val contentLength = (end - start) + 1L
             val stream = TorrentPieceInputStream(
                 handle = handle,
-                info = info,
                 infoHash = infoHash,
-                file = filePath,
-                fileOffsetInTorrent = fileOffsetInTorrent,
-                startOffsetInFile = start,
-                totalToRead = contentLength
+                file = diskFile,
+                fileOffsetInTorrent = fileOffset,
+                pieceLength = pieceLength,
+                lastFilePiece = lastFilePiece,
+                startOffset = start,
+                totalBytes = contentLength
             )
-
             val status = if (isPartial) Response.Status.PARTIAL_CONTENT else Response.Status.OK
-            return newFixedLengthResponse(status, mimeType, stream, contentLength).apply {
+            return newFixedLengthResponse(status, mime, stream, contentLength).apply {
                 addHeader("Accept-Ranges", "bytes")
                 addHeader("Content-Length", contentLength.toString())
                 if (isPartial) {
-                    addHeader("Content-Range", "bytes $start-$end/$fileLength")
+                    addHeader("Content-Range", "bytes $start-$end/$fileSize")
                 }
             }
-        }
-
-        private fun guessVideoMime(name: String): String = when (name.substringAfterLast('.', "").lowercase(Locale.US)) {
-            "mp4", "m4v" -> "video/mp4"
-            "webm" -> "video/webm"
-            "ts", "m2ts" -> "video/mp2t"
-            "mkv" -> "video/x-matroska"
-            else -> "video/mp4"
         }
     }
 
     private inner class TorrentPieceInputStream(
         private val handle: TorrentHandle,
-        private val info: TorrentInfo,
         private val infoHash: String,
         private val file: File,
         private val fileOffsetInTorrent: Long,
-        private val startOffsetInFile: Long,
-        private val totalToRead: Long
+        private val pieceLength: Int,
+        private val lastFilePiece: Int,
+        startOffset: Long,
+        private val totalBytes: Long
     ) : InputStream() {
-        private val pieceLength = info.pieceLength().toLong()
-        private var currentFilePos = startOffsetInFile
-        private var bytesRemaining = totalToRead
+        private var currentPos: Long = startOffset
+        private var remaining: Long = totalBytes
         private var raf: RandomAccessFile? = null
+        private var closed = false
 
         override fun read(): Int {
-            val buf = ByteArray(1)
-            val r = read(buf, 0, 1)
-            return if (r == -1) -1 else buf[0].toInt() and 0xFF
+            val single = ByteArray(1)
+            val n = read(single, 0, 1)
+            return if (n <= 0) -1 else single[0].toInt() and 0xFF
         }
 
         override fun read(b: ByteArray, off: Int, len: Int): Int {
-            if (bytesRemaining <= 0L) return -1
-            val toRead = min(len.toLong(), bytesRemaining).toInt()
-            val torrentBytePos = fileOffsetInTorrent + currentFilePos
-            val pieceIdx = (torrentBytePos / pieceLength).toInt()
-
-            if (!handle.havePiece(pieceIdx)) {
-                val ready = blockingWaitForPiece(handle, infoHash, pieceIdx)
-                if (!ready) return -1
+            if (closed || remaining <= 0L || len <= 0) return -1
+            val absOffset = fileOffsetInTorrent + currentPos
+            val pieceIndex = (absOffset / pieceLength).toInt()
+            if (!blockingWaitForPiece(handle, infoHash, pieceIndex, lastFilePiece)) {
+                throw IOException("Timed out waiting for torrent piece #$pieceIndex")
             }
-
-            val reader = ensureRandomAccessFile()
-            reader.seek(currentFilePos)
+            val reader = raf ?: run {
+                if (!file.exists()) {
+                    throw IOException("Torrent cache file missing for $infoHash")
+                }
+                RandomAccessFile(file, "r").also { raf = it }
+            }
+            val toRead = min(len.toLong(), remaining).toInt()
+            reader.seek(currentPos)
             val bytesRead = reader.read(b, off, toRead)
             if (bytesRead <= 0) return -1
-
-            currentFilePos += bytesRead
-            bytesRemaining -= bytesRead
+            currentPos += bytesRead
+            remaining -= bytesRead
             return bytesRead
         }
 
-        private fun ensureRandomAccessFile(): RandomAccessFile {
-            raf?.let { return it }
-            var waitAttempts = 0
-            while (!file.exists() && waitAttempts < 40) {
-                Thread.sleep(50L)
-                waitAttempts++
-            }
-            return RandomAccessFile(file, "r").also { raf = it }
-        }
-
         override fun close() {
+            closed = true
             runCatching { raf?.close() }
             raf = null
         }

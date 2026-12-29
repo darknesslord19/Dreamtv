@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.kestrel.pluginhost.nuvio
 
+import com.kestrel.pluginhost.compat.ProviderCompatGuard
 import com.kestrel.pluginhost.metaaddons.MetaAddonConfig
 
 import android.util.Base64
@@ -625,7 +626,7 @@ class NuvioJsEngine @Inject constructor(
 
                             // End every eval with `;undefined;` so QuickJS never attempts to JSON-stringify circular
                             // completion values such as `Object.assign(globalThis, PluginModule)` -> `globalThis`.
-                            evaluate<Unit>(NuvioPolyfill.build() + "\n;undefined;", "nuvio-polyfill.js")
+                            evaluate<Unit>(ProviderCompatGuard.QUICKJS_SAFE_POLYFILL + "\n" + NuvioPolyfill.build() + "\n;undefined;", "nuvio-polyfill.js")
                             evaluate<Unit>(settingsInjection + "\n;undefined;", "nuvio-settings.js")
                             if (setupScript.isNotBlank()) {
                                 val setupError = runCatching {

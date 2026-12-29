@@ -357,7 +357,7 @@ fun MangaReaderSettingsSheet(
                         }
                         item {
                             ReaderSegmentRow(
-                                title = "Layout",
+                                title = "Yerleşim",
                                 subtitle = if (settings.layout == MangaReadingLayout.CONTINUOUS) "Continuous" else "Paged",
                                 options = listOf("Continuous" to MangaReadingLayout.CONTINUOUS, "Paged" to MangaReadingLayout.PAGED),
                                 selected = settings.layout,
@@ -1083,7 +1083,7 @@ private fun ReaderAutoScrollAndZoomCard(
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
                     Text(
-                        text = "Reset",
+                        text = "Sıfırla",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (zoomScale == 1.0f) MutedText else Color.White

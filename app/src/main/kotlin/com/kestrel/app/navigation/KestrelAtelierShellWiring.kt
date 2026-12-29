@@ -106,6 +106,13 @@ fun KestrelAtelierShellHost(
                     AtelierNavTabId.IPTV -> existingProfileIptvTabContent()
                     AtelierNavTabId.MUSIC -> existingProfileMusicTabContent()
                     AtelierNavTabId.NEWS -> scheduleTabContent()
+                    AtelierNavTabId.WWE -> {
+                        val studio = com.kestrel.feature.settings.LocalKizakuStudioLauncher.current
+                        LaunchedEffect(Unit) {
+                            studio.openWrestling()
+                            selectedTab = AtelierNavTabId.HOME
+                        }
+                    }
                 }
             }
 

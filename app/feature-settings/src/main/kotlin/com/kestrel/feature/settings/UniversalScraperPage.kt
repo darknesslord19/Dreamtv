@@ -319,7 +319,7 @@ fun UniversalScraperPage(
                                             )
                                         }
                                         Text(
-                                            text = "Use",
+                                            text = "Kullan",
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = accent

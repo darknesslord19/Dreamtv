@@ -148,7 +148,7 @@ fun WatchPartySidePanel(
                     .clickable(onClick = onClose)
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
-                Text("Close", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                Text("Kapat", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Color.White)
             }
         }
 

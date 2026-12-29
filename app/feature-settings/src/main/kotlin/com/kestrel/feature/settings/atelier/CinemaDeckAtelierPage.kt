@@ -828,7 +828,7 @@ private fun CustomJsonPlayerThemeDialog(
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = Color.White.copy(alpha = 0.72f))
+                    Text("İptal", color = Color.White.copy(alpha = 0.72f))
                 }
                 Button(
                     onClick = {

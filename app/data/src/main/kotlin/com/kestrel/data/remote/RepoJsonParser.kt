@@ -827,7 +827,7 @@ class RepoJsonParser @Inject constructor(
                 ?: 1
             val iconUrl = explicitHikariIcon?.takeIf { it.isNotBlank() }?.let {
                 expandIconSize(rewriteGitUrl(resolveRelativeUrl(resolvedUrl, it)))
-            } ?: resolveRepoIconUrl(null, resolvedUrl, rawInputUrl)
+            }
             val tvTypes = obj.stringListField("tvTypes").ifEmpty { listOf("Anime") }
             val single = PluginMetadata(
                 id = stableId("$repoId:$internal"),
@@ -1257,3 +1257,4 @@ class RepoJsonParser @Inject constructor(
         return digest.take(12).joinToString("") { "%02x".format(it) }
     }
 }
+

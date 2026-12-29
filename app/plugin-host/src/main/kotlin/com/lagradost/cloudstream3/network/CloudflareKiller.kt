@@ -4,6 +4,7 @@ package com.lagradost.cloudstream3.network
 import android.util.Log
 import android.webkit.CookieManager
 import com.hikari.app.net.Http
+import com.kestrel.core.network.KestrelCloudflareAutoBypass
 import com.kestrel.core.network.KestrelCookieJar
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -11,25 +12,28 @@ import kotlinx.coroutines.sync.withLock
 import okhttp3.Headers
 import okhttp3.Headers.Companion.toHeaders
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * CloudStream `:app` CloudflareKiller interceptor matching upstream `recloudstream/cloudstream`
- * behavior: detects Cloudflare challenge responses (403/503/520), solves them once per host
- * via WebView (preserving existing logged-in session cookies rather than wiping CookieManager),
- * caches `cf_clearance` + matching WebView User-Agent, and retries on `app.baseClient` to avoid
- * OkHttp dispatcher deadlocks.
+ * behavior with full Cloudflare status code coverage (`403, 429, 503, 520, 521, 522, 524, 525, 530`).
+ * Plain API 429 rate limits without Cloudflare challenge HTML/headers are ignored so WebView is
+ * never spun up unnecessarily.
  */
 class CloudflareKiller : Interceptor {
     companion object {
         const val TAG = "CloudflareKiller"
-        private val ERROR_CODES = setOf(403, 503, 520)
+        private val ERROR_CODES = setOf(403, 429, 503, 520, 521, 522, 524, 525, 530)
         private val CLOUDFLARE_SERVERS = setOf("cloudflare-nginx", "cloudflare")
+        private const val HOST_FAIL_COOLDOWN_MS = 35_000L
         private val hostLocks = ConcurrentHashMap<String, Mutex>()
+        private val hostCooldownUntilMs = ConcurrentHashMap<String, Long>()
         private val activeUrls = ThreadLocal.withInitial { HashSet<String>() }
 
         fun parseCookieMap(cookie: String): Map<String, String> {
@@ -88,42 +92,58 @@ class CloudflareKiller : Interceptor {
                     if (!isCloudflareChallenge(response)) {
                         return@runBlocking response
                     }
-                    // Saved clearance expired — evict and re-solve once.
+                    val fallbackResp = snapshotErrorResponse(response)
                     response.close()
                     savedCookies.remove(host)
                     bypassCloudflare(chain, request, forceWebView = true)?.let {
                         Log.d(TAG, "Refreshed cloudflare clearance for ${request.url}")
                         return@runBlocking it
                     }
-                    return@runBlocking chain.proceed(request)
+                    return@runBlocking fallbackResp
                 }
 
                 val response = chain.proceed(request)
                 if (!isCloudflareChallenge(response)) {
                     return@runBlocking response
                 }
+                val fallbackResp = snapshotErrorResponse(response)
                 response.close()
                 bypassCloudflare(chain, request, forceWebView = false)?.let {
                     Log.d(TAG, "Succeeded bypassing cloudflare: ${request.url}")
                     return@runBlocking it
                 }
                 Log.d(TAG, "Failed cloudflare at: ${request.url}")
-                chain.proceed(request)
+                fallbackResp
             }
         } finally {
             inFlight.remove(urlKey)
         }
     }
 
+    private fun snapshotErrorResponse(response: Response): Response {
+        val ct = response.header("Content-Type")?.takeIf { it.isNotBlank() } ?: "text/plain; charset=utf-8"
+        val mediaType = runCatching { ct.toMediaType() }.getOrElse { "text/plain; charset=utf-8".toMediaType() }
+        val previewBytes = runCatching { response.peekBody(65_536L).bytes() }.getOrDefault(ByteArray(0))
+        return response.newBuilder()
+            .removeHeader("Content-Encoding")
+            .header("Content-Type", ct)
+            .header("Content-Length", previewBytes.size.toString())
+            .body(previewBytes.toResponseBody(mediaType))
+            .build()
+    }
+
     private fun isCloudflareChallenge(response: Response): Boolean {
         if (response.code !in ERROR_CODES) return false
-        val server = response.header("Server")?.lowercase().orEmpty()
         val cfMitigated = response.header("cf-mitigated")?.lowercase().orEmpty()
         if ("challenge" in cfMitigated) return true
-        val peek = runCatching { response.peekBody(12_288L).string() }.getOrDefault("")
-        if (server in CLOUDFLARE_SERVERS) {
-            return peek.isBlank() || KestrelCookieJar.isCloudflareOrWafHtml(peek)
+        // Only inspect HTML challenge interstitials; never launch WebView on empty-body
+        // origin/CDN errors (e.g. HTTP 403/521/522/524) or plain API rate limits.
+        val ct = response.header("Content-Type")?.lowercase().orEmpty()
+        if (ct.isNotBlank() && !ct.contains("text/html") && !ct.contains("application/xhtml")) {
+            return false
         }
+        val peek = runCatching { response.peekBody(12_288L).string() }.getOrDefault("")
+        if (peek.isBlank()) return false
         return KestrelCookieJar.isCloudflareOrWafHtml(peek)
     }
 
@@ -154,15 +174,19 @@ class CloudflareKiller : Interceptor {
             mergedCookies.putAll(parseCookieMap(existing))
         }
         val builder = request.newBuilder()
-        KestrelCookieJar.getUserAgentForHost(reqUrl)?.let { ua ->
-            builder.header("User-Agent", ua)
+        val hasClearance = mergedCookies.keys.any { it.equals("cf_clearance", ignoreCase = true) }
+        val explicitUa = request.header("User-Agent")?.takeIf { it.isNotBlank() }
+        val solvedUa = KestrelCookieJar.getUserAgentForHost(reqUrl)
+        if (solvedUa != null && (explicitUa == null || hasClearance)) {
+            builder.header("User-Agent", solvedUa)
         }
         if (mergedCookies.isNotEmpty()) {
             builder.header("Cookie", mergedCookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
         }
+        // Prevent recursive triple-solving inside KestrelCloudflareAutoBypass/CloudflareInterceptor
+        // once CloudflareKiller has already supplied clearance cookies.
+        builder.header(KestrelCloudflareAutoBypass.HEADER_SKIP_CF, "1")
         val rebuilt = builder.build()
-        // Prefer app.baseClient to match upstream CloudStream and avoid dispatcher deadlocks
-        // when multiple requests hit the same host simultaneously.
         val baseClient = resolveCloudStreamBaseClient()
         return if (baseClient != null && baseClient.interceptors.none { it === this }) {
             baseClient.newCall(rebuilt).execute()
@@ -186,11 +210,20 @@ class CloudflareKiller : Interceptor {
                     return@withLock savedCookies[host]
                 }
             }
+            val cooldownUntil = hostCooldownUntilMs[host] ?: 0L
+            if (!forceWebView && System.currentTimeMillis() < cooldownUntil) {
+                return@withLock null
+            }
+            val passthroughHeaders = buildMap<String, String> {
+                request.header("User-Agent")?.takeIf { it.isNotBlank() }?.let { put("User-Agent", it) }
+                request.header("Referer")?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+                request.header("Accept-Language")?.takeIf { it.isNotBlank() }?.let { put("Accept-Language", it) }
+            }
             Log.d(TAG, "Loading webview to solve cloudflare for $url")
             val rendered = runCatching {
                 Http.renderPageForWaf(
                     url = url,
-                    headers = emptyMap(),
+                    headers = passthroughHeaders,
                     timeoutMs = 20_000L
                 )
             }.getOrNull()
@@ -207,8 +240,13 @@ class CloudflareKiller : Interceptor {
                     val map = parseCookieMap(combinedCookie)
                     if (map.isNotEmpty()) {
                         savedCookies[host] = map
+                        hostCooldownUntilMs.remove(host)
                     }
+                } else {
+                    hostCooldownUntilMs[host] = System.currentTimeMillis() + HOST_FAIL_COOLDOWN_MS
                 }
+            } else {
+                hostCooldownUntilMs[host] = System.currentTimeMillis() + HOST_FAIL_COOLDOWN_MS
             }
             savedCookies[host]
         } ?: return null

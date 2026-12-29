@@ -33,7 +33,7 @@ data class ServerSearchSettings(
     val selectedSkyStreamIds: Set<String> = emptySet(),
     val selectedHikariIds: Set<String> = emptySet(),
     val sameSearchTimeForAll: Boolean = true,
-    val globalSearchTimeoutSec: Int = 25,
+    val globalSearchTimeoutSec: Int = 35,
     val perExtensionTimeoutsSec: Map<String, Int> = emptyMap(),
     val playbackStartMode: PlaybackStartMode = PlaybackStartMode.WAIT_FOR_MORE,
     val alwaysShowServerList: Boolean = true,

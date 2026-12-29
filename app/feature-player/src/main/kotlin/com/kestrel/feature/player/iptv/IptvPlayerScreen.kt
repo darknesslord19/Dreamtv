@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -199,6 +200,8 @@ fun IptvPlayerScreen(
     var durationMs by remember { mutableLongStateOf(0L) }
     var bufferedPosMs by remember { mutableLongStateOf(0L) }
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var videoZoomPercent by remember { mutableIntStateOf(100) }
+    var tvZoomAdjustMode by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
     var showTracksDialog by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
@@ -231,8 +234,12 @@ fun IptvPlayerScreen(
         }
     }
 
-    BackHandler(enabled = drawerVisible || isLocked) {
+    BackHandler(enabled = tvZoomAdjustMode || drawerVisible || isLocked) {
         when {
+            tvZoomAdjustMode -> {
+                tvZoomAdjustMode = false
+                controlsVisible = true
+            }
             isLocked -> controlsVisible = true
             drawerVisible -> drawerVisible = false
         }
@@ -378,6 +385,43 @@ fun IptvPlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { ev ->
+                if (tvZoomAdjustMode) {
+                    if (ev.type == KeyEventType.KeyDown) {
+                        when (ev.key) {
+                            Key.DirectionUp -> {
+                                videoZoomPercent = (videoZoomPercent + 5).coerceIn(100, 200)
+                                return@onPreviewKeyEvent true
+                            }
+                            Key.DirectionDown -> {
+                                videoZoomPercent = (videoZoomPercent - 5).coerceIn(100, 200)
+                                return@onPreviewKeyEvent true
+                            }
+                            Key.DirectionLeft -> {
+                                videoZoomPercent = 100
+                                return@onPreviewKeyEvent true
+                            }
+                            Key.DirectionRight -> return@onPreviewKeyEvent true
+                            Key.DirectionCenter, Key.Enter, Key.Back -> {
+                                tvZoomAdjustMode = false
+                                controlsVisible = true
+                                return@onPreviewKeyEvent true
+                            }
+                            else -> Unit
+                        }
+                    } else if (ev.type == KeyEventType.KeyUp &&
+                        ev.key in setOf(
+                            Key.DirectionUp,
+                            Key.DirectionDown,
+                            Key.DirectionLeft,
+                            Key.DirectionRight,
+                            Key.DirectionCenter,
+                            Key.Enter,
+                            Key.Back
+                        )
+                    ) {
+                        return@onPreviewKeyEvent true
+                    }
+                }
                 if (ev.type == KeyEventType.KeyDown) {
                     when (ev.key) {
                         Key.ChannelUp, Key.PageUp -> {
@@ -423,7 +467,7 @@ fun IptvPlayerScreen(
                 }
             }
     ) {
-        // Fullscreen ExoPlayer Video Surface
+        // Fullscreen ExoPlayer Video Surface (with percentage zoom 100%..200% support for TV & phone)
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -437,8 +481,49 @@ fun IptvPlayerScreen(
                 if (view.player !== exoPlayer) view.player = exoPlayer
                 if (view.resizeMode != resizeMode) view.resizeMode = resizeMode
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val zoomScale = videoZoomPercent / 100f
+                    if (zoomScale > 1.001f) {
+                        scaleX = zoomScale
+                        scaleY = zoomScale
+                    }
+                }
         )
+
+        if (tvZoomAdjustMode || (isTv && videoZoomPercent > 100 && controlsVisible)) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 24.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xE014171F))
+                    .border(
+                        width = if (tvZoomAdjustMode) 1.5.dp else 1.dp,
+                        color = if (tvZoomAdjustMode) Color.White else Color.White.copy(alpha = 0.25f),
+                        shape = RoundedCornerShape(50)
+                    )
+                    .padding(horizontal = 20.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Yakınlaştırma %$videoZoomPercent",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (tvZoomAdjustMode) {
+                    Text(
+                        text = "▲ +5%   ▼ −5%   ◄ Reset   OK Done",
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
 
         // Buffering Spinner
         if (isBuffering && playerError == null) {
@@ -509,7 +594,7 @@ fun IptvPlayerScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(Icons.Outlined.LockOpen, contentDescription = "Unlock", tint = Color.White, modifier = Modifier.size(18.dp))
-                Text("Unlock", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Kilidi aç", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -530,6 +615,11 @@ fun IptvPlayerScreen(
                 onChannelUp = zapNext,
                 onChannelDown = zapPrev,
                 onOpenTracks = { showTracksDialog = true },
+                onStartZoomAdjust = {
+                    controlsVisible = false
+                    drawerVisible = false
+                    tvZoomAdjustMode = true
+                },
                 onOpenDrawer = {
                     controlsVisible = true
                     drawerVisible = true
@@ -971,7 +1061,7 @@ fun IptvPlayerScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSpeedDialog = false }) {
-                    Text("Close", color = Color.White)
+                    Text("Kapat", color = Color.White)
                 }
             }
         )
@@ -1186,7 +1276,7 @@ private fun IptvTracksDialog(
         title = { Text("Audio & Subtitles", color = Color.White, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Audio Tracks", color = Color.White.copy(alpha = 0.72f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Text("Ses Parçaları", color = Color.White.copy(alpha = 0.72f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 if (audioGroups.isEmpty()) {
                     Text("Default Audio", color = Color.White, fontSize = 14.sp)
                 } else {
@@ -1259,7 +1349,7 @@ private fun IptvTracksDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done", color = Color.White)
+                Text("Tamam", color = Color.White)
             }
         }
     )
@@ -1289,6 +1379,7 @@ private fun TvIptvPlayerHudAndDrawer(
     onChannelUp: () -> Unit,
     onChannelDown: () -> Unit,
     onOpenTracks: () -> Unit,
+    onStartZoomAdjust: () -> Unit = {},
     onOpenDrawer: () -> Unit,
     onCloseDrawer: () -> Unit,
     onSelectChannel: (IptvChannel) -> Unit,
@@ -1325,8 +1416,10 @@ private fun TvIptvPlayerHudAndDrawer(
 
     LaunchedEffect(controlsVisible, drawerVisible) {
         if (controlsVisible && !drawerVisible) {
-            delay(50L)
-            runCatching { playPauseFocus.requestFocus() }
+            repeat(5) { attempt ->
+                delay(if (attempt == 0) 50L else 80L)
+                if (runCatching { playPauseFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+            }
         }
     }
 
@@ -1676,6 +1769,13 @@ private fun TvIptvPlayerHudAndDrawer(
                                     onClick = onOpenDrawer
                                 )
                             }
+                            TvIptvControlButton(
+                                icon = Icons.Outlined.AspectRatio,
+                                contentDescription = "Zoom (D-pad ▲▼)",
+                                solidWhite = false,
+                                onFocused = onUserInteraction,
+                                onClick = onStartZoomAdjust
+                            )
                             TvIptvControlButton(
                                 icon = Icons.Outlined.HighQuality,
                                 contentDescription = "Quality & Tracks",

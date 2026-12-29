@@ -1982,7 +1982,7 @@ internal fun TvShellAddUrlDialog(
                                 )
                                 .padding(horizontal = 18.dp, vertical = 10.dp)
                         ) {
-                            Text("Cancel", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("İptal", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                         Row(

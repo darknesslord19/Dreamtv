@@ -1671,7 +1671,7 @@ private fun ProviderPickerDialog(
                                     color = IndigoAccent
                                 )
                                 !provider.errorMessage.isNullOrBlank() && provider.streams.isEmpty() -> Text(
-                                    text = "Error",
+                                    text = "Hata",
                                     color = ErrorRed,
                                     fontSize = 11.5.sp
                                 )

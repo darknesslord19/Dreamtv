@@ -350,7 +350,7 @@ fun HomeServersPage(
                             OutlinedTextField(
                                 value = userInput,
                                 onValueChange = { userInput = it },
-                                label = { Text("Username") },
+                                label = { Text("Kullanıcı adı") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(14.dp),

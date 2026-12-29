@@ -248,7 +248,7 @@ fun AtelierCustomDetailsStage(
                             ) {
                                 Icon(Icons.Rounded.Theaters, null, tint = Color.White, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Trailer", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Fragman", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
 
@@ -340,7 +340,7 @@ fun AtelierCustomDetailsStage(
                             ) {
                                 Icon(
                                     Icons.Rounded.Download,
-                                    "Download",
+                                    "İndirme",
                                     tint = Color.White,
                                     modifier = Modifier.size(stage.actionIconSizeDp.coerceIn(16, 28).dp)
                                 )

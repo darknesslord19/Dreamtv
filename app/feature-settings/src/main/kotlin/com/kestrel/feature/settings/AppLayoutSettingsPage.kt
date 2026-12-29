@@ -1175,7 +1175,7 @@ private fun NavigationBarModalSheet(
                 )
             ) {
                 Text(
-                    text = "Done",
+                    text = "Tamam",
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold
                 )

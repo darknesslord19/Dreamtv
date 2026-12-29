@@ -690,7 +690,7 @@ fun ColorAndShadersSheet(
             },
             confirmButton = {
                 TextButton(onClick = { activePickerKind = null }) {
-                    Text("Close", color = colors.accent, fontWeight = FontWeight.Bold)
+                    Text("Kapat", color = colors.accent, fontWeight = FontWeight.Bold)
                 }
             }
         )

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SportsMma
+import androidx.compose.material.icons.outlined.SportsMma
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Explore
@@ -113,7 +115,11 @@ import com.kestrel.feature.player.iptv.IptvScreen
 import com.kestrel.feature.player.iptv.IptvViewModel
 import com.kestrel.feature.player.iptv.TvIptvScreen
 import com.kestrel.feature.search.SearchScreen
+import com.kestrel.feature.home.WweWrestlingStudioRoute
 import com.kestrel.feature.settings.InAppUpdateDialog
+import com.kestrel.feature.settings.KizakuExtrasStudioPage
+import com.kestrel.feature.settings.KizakuStudioLauncher
+import com.kestrel.feature.settings.LocalKizakuStudioLauncher
 import com.kestrel.feature.settings.NuvioSettingsDialog
 import com.kestrel.feature.settings.SettingsDestination
 import com.kestrel.feature.settings.SettingsScreen
@@ -238,6 +244,7 @@ sealed class KestrelRoute(
     data object Home : KestrelRoute("home", "Discover", Icons.Outlined.Explore, Icons.Filled.Explore)
     data object LiveTv : KestrelRoute("livetv", "Live TV", Icons.Outlined.LiveTv, Icons.Filled.LiveTv)
     data object Music : KestrelRoute("music", "Music", Icons.Outlined.MusicNote, Icons.Filled.MusicNote)
+    data object Wwe : KestrelRoute("wwe_studio", "WWE", Icons.Outlined.SportsMma, Icons.Filled.SportsMma)
     data object Search : KestrelRoute(
         "search?providerId={providerId}&singleProvider={singleProvider}&query={query}",
         "Search",
@@ -254,6 +261,7 @@ private val ClassicTopLevelRoutes = listOf(
     KestrelRoute.Home,
     KestrelRoute.LiveTv,
     KestrelRoute.Music,
+    KestrelRoute.Wwe,
     KestrelRoute.Search,
     KestrelRoute.Manga,
     KestrelRoute.Novels,
@@ -506,11 +514,14 @@ fun KestrelAppShell(
                             homeViewModel = homeViewModel,
                             libraryViewModel = libraryViewModel,
                             onOpenDetails = { media ->
-                                navController.navigate(detailsRoute(media.providerId, media.url))
+                                if (media.providerId.isNotBlank() && media.url.isNotBlank()) {
+                                    runCatching { navController.navigate(detailsRoute(media.providerId, media.url)) }
+                                }
                             },
                             onPlayMedia = { media ->
                                 navController.navigate(detailsRoute(media.providerId, media.url, resume = true))
                             },
+                            onPlayDirect = { navController.navigate("player") },
                             onOpenManga = { manga ->
                                 navController.navigate(mangaDetailsRoute(manga.extensionId, manga.sourceId, manga.url))
                             },
@@ -554,7 +565,11 @@ fun KestrelAppShell(
                         onOpenSettings = { openSettingsAt(SettingsDestination.HUB) },
                         onOpenProviders = { showProviderSheet = true },
                         onOpenExtensions = { openSettingsAt(SettingsDestination.REPO_INSTALLS) },
-                        onOpenMedia = { media -> navController.navigate(detailsRoute(media.providerId, media.url)) },
+                        onOpenMedia = { media ->
+                            if (media.providerId.isNotBlank() && media.url.isNotBlank()) {
+                                runCatching { navController.navigate(detailsRoute(media.providerId, media.url)) }
+                            }
+                        },
                         onResumeMedia = { media ->
                             navController.navigate(detailsRoute(media.providerId, media.url, resume = true))
                         },
@@ -581,6 +596,7 @@ fun KestrelAppShell(
                         tvPosterScale = customize.tvPosterScale,
                         tvSearchStyle = customize.tvSearchStyle,
                         onOpenExtensions = { openSettingsAt(SettingsDestination.REPO_INSTALLS) },
+                        onPlayDirect = { navController.navigate("player") },
                         onOpenMedia = { media -> navController.navigate(detailsRoute(media.providerId, media.url)) }
                     )
                 }
@@ -661,23 +677,29 @@ fun KestrelAppShell(
                 }
 
                 composable(KestrelRoute.Settings.route) {
-                    SettingsScreen(
-                        initialDestination = pendingSettingsDestination,
-                        navigationNonce = settingsNavNonce,
-                        initialRepoDetailId = pendingRepoDetailId,
-                        onExitSettings = { navigateToTopTab(KestrelRoute.Home.route) },
-                        activeProfile = activeProfile,
-                        onSwitchProfile = {
-                            if (isTvLayout) {
-                                showTvProfilePicker = true
-                            } else {
-                                showProfileDialog = true
-                            }
-                        },
-                        onOpenAppUpdateDialog = { showUpdateDialogManually = true },
-                        onOpenMediaDetails = { pId, mUrl -> navController.navigate(detailsRoute(pId, mUrl)) },
-                        onOpenSearchForPick = { query -> navigateToTopTab(searchRoute(query = query)) }
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        SettingsScreen(
+                            initialDestination = pendingSettingsDestination,
+                            navigationNonce = settingsNavNonce,
+                            initialRepoDetailId = pendingRepoDetailId,
+                            onExitSettings = { navigateToTopTab(KestrelRoute.Home.route) },
+                            activeProfile = activeProfile,
+                            onSwitchProfile = {
+                                if (isTvLayout) {
+                                    showTvProfilePicker = true
+                                } else {
+                                    showProfileDialog = true
+                                }
+                            },
+                            onOpenAppUpdateDialog = { showUpdateDialogManually = true },
+                            onOpenMediaDetails = { pId, mUrl -> navController.navigate(detailsRoute(pId, mUrl)) },
+                            onOpenSearchForPick = { query -> navigateToTopTab(searchRoute(query = query)) }
+                        )
+                        androidx.compose.material3.Button(
+                            onClick = { navController.navigate("kizaku_labs") },
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp)
+                        ) { androidx.compose.material3.Text("Yeni özellikler") }
+                    }
                 }
 
                 composable(
@@ -775,11 +797,34 @@ fun KestrelAppShell(
                     )
                 }
 
+                composable("kizaku_studio") {
+                    KizakuExtrasStudioPage(
+                        isTv = isTvLayout,
+                        onBack = { navController.popBackStack() },
+                        onOpenWrestling = { navController.navigate("kizaku_labs") }
+                    )
+                }
+
+                composable("wwe_studio") {
+                    WweWrestlingStudioRoute(
+                        onBack = { navController.popBackStack() },
+                        onPlayReady = { navController.navigate("player") }
+                    )
+                }
+
+                composable("kizaku_labs") {
+                    KizakuLabsScreen(
+                        onBack = { navController.popBackStack() },
+                        onPlayReady = { navController.navigate("player") }
+                    )
+                }
+
                 composable("iptv_manage") {
                     val iptvViewModel: IptvViewModel = hiltViewModel()
                     IptvManageScreen(
                         viewModel = iptvViewModel,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navController.popBackStack() },
+                        onOpenHomeLines = { openSettingsAt(SettingsDestination.APP_LAYOUT) }
                     )
                 }
 
@@ -830,7 +875,11 @@ fun KestrelAppShell(
                     navController.navigate(
                         mangaReaderRoute(entry.extensionId, entry.sourceId, entry.url, "resume")
                     )
-                }
+                },
+                LocalKizakuStudioLauncher provides KizakuStudioLauncher(
+                    openStudio = { navController.navigate("kizaku_studio") },
+                    openWrestling = { navController.navigate("wwe_studio") }
+                )
             ) {
                 navHostBase()
             }
@@ -990,8 +1039,8 @@ fun KestrelAppShell(
                 providers = sheetSelection.first,
                 selectedProviderId = sheetSelection.second,
                 onSelectProvider = { providerId ->
-                    homeViewModel.chooseProvider(providerId)
                     showProviderSheet = false
+                    homeViewModel.chooseProvider(providerId)
                 },
                 onOpenProviderSettings = { provider ->
                     showProviderSheet = false

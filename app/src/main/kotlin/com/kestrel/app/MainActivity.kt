@@ -51,6 +51,7 @@ import com.kestrel.core.designsystem.kestrelColorTokensFor
 import com.kestrel.core.designsystem.kestrelTypographyFor
 import com.kestrel.core.designsystem.liquidGlassTokensFor
 import com.kestrel.core.designsystem.rememberIsTvLayout
+import com.kestrel.core.diag.KestrelCrashAndLogcatManager
 import com.kestrel.core.network.KestrelNetShieldRuntime
 import com.kestrel.core.preferences.KestrelAtelierStore
 import com.kestrel.core.preferences.KestrelPlayerPipRuntime
@@ -67,6 +68,7 @@ import com.kestrel.domain.repository.ExtensionRepository
 import com.kestrel.domain.repository.IntegrationRepository
 import com.kestrel.domain.repository.MangaRepository
 import com.kestrel.domain.repository.SmartNotificationRepository
+import com.kestrel.pluginhost.cloudstream.PluginPromoDialogGuard
 import com.lagradost.cloudstream3.CommonActivity
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
@@ -98,8 +100,20 @@ class MainActivity : com.hikari.app.MainActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Publish live Activity (held as WeakReference inside CommonActivity) so CloudStream
+        // plugins such as AnimeDekho, HDMovie2, and HiAnime can display CfWebViewDialog to
+        // solve Cloudflare/Turnstile challenges just like in upstream CloudStream.
+        // PluginPromoDialogGuard remains installed to suppress spam/promo/donate sheets.
         CommonActivity.setActivityInstance(this)
         HikariApp.mainActivity = this
+        PluginPromoDialogGuard.install(this)
+        if (KestrelCrashAndLogcatManager.hasUnreadCrash(this)) {
+            Toast.makeText(
+                this,
+                "Previous crash log saved — open Settings → System to share logcat",
+                Toast.LENGTH_LONG
+            ).show()
+        }
 
         // Hydrate System & Surface Studio config immediately, sync NetShield runtime off the main thread.
         KestrelSystemDeckStore.initialize(applicationContext)
@@ -258,8 +272,6 @@ class MainActivity : com.hikari.app.MainActivity() {
                     KestrelLiveEffectsOverlay {
                         Box(modifier = Modifier.fillMaxSize()) {
                             val pendingTarget by deepLinkTargetState
-                            // Draw the skeleton at once on a cold start. The shell is mounted when its
-                            // dependencies are ready, so building them never blocks the first frame.
                             if (startupReady) {
                                 KestrelAppShell(
                                     initialCustomize = initialCustomize,

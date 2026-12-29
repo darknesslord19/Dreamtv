@@ -213,7 +213,7 @@ fun TitleStageStudioPage(
                             ) {
                                 Icon(Icons.Rounded.RestartAlt, null, tint = accent, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Reset", color = accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Sıfırla", color = accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     )

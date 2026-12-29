@@ -117,10 +117,20 @@ internal object TvTrailerStreamResolver {
     // Ordered by speed, reliability without PO-token/JS-deciphering, and Android TV hardware decode friendliness.
     private val innerTubeProfiles = listOf(
         InnerTubeClientProfile(
+            clientName = "VISIONOS",
+            clientVersion = "1.02",
+            clientIdHeader = "101",
+            userAgent = "com.google.visionos.youtube/1.02 (Apple Vision Pro; U; visionOS 2.3)",
+            osName = "visionOS",
+            osVersion = "2.3",
+            deviceMake = "Apple",
+            deviceModel = "RealityDevice14,1"
+        ),
+        InnerTubeClientProfile(
             clientName = "ANDROID_VR",
-            clientVersion = "1.60.19",
+            clientVersion = "1.65.10",
             clientIdHeader = "28",
-            userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
             osName = "Android",
             osVersion = "12L",
             deviceMake = "Oculus",
@@ -128,10 +138,10 @@ internal object TvTrailerStreamResolver {
             androidSdkVersion = 32
         ),
         InnerTubeClientProfile(
-            clientName = "IOS",
-            clientVersion = "20.10.4",
-            clientIdHeader = "5",
-            userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            clientName = "IOS_PRODUCER",
+            clientVersion = "0.147.945",
+            clientIdHeader = "92",
+            userAgent = "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)",
             osName = "iPhone",
             osVersion = "18.3.2.22D82",
             deviceMake = "Apple",
@@ -141,19 +151,20 @@ internal object TvTrailerStreamResolver {
             clientName = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
             clientVersion = "2.0",
             clientIdHeader = "85",
-            userAgent = "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.31 TV Safari/537.36",
+            userAgent = "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 TV Safari/537.36",
             osName = "Tizen",
             osVersion = "6.5",
             embedUrl = "https://www.youtube.com"
         ),
         InnerTubeClientProfile(
-            clientName = "ANDROID",
-            clientVersion = "20.10.38",
-            clientIdHeader = "3",
-            userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
-            osName = "Android",
-            osVersion = "14",
-            androidSdkVersion = 34
+            clientName = "IOS",
+            clientVersion = "21.26.4",
+            clientIdHeader = "5",
+            userAgent = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)",
+            osName = "iPhone",
+            osVersion = "18.3.2.22D82",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2"
         )
     )
 

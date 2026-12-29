@@ -12,8 +12,13 @@ import com.kestrel.core.designsystem.PosterColorExtractor
 import com.kestrel.core.download.HighSpeedDownloadManager
 import com.kestrel.core.designsystem.TvDisplayPerformanceController
 import com.kestrel.core.designsystem.isAndroidTvDevice
+import com.kestrel.core.diag.KestrelCrashAndLogcatManager
+import com.kestrel.core.network.KestrelCloudflareAutoBypass
+import com.kestrel.core.network.KestrelCookieJar
 import com.kestrel.core.network.KestrelGlobalInterceptors
 import com.kestrel.core.perf.BackgroundThreadPriority
+import com.kestrel.core.preferences.AppUiStylePrefsStore
+import com.kestrel.core.preferences.SubtitlePrefsStore
 import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import com.kestrel.data.repository.TmdbExtendedDetailsClient
 import com.kestrel.domain.playback.PlaybackSessionManager
@@ -107,8 +112,12 @@ class KestrelApplication : HikariApp() {
 
     override fun onCreate() {
         super.onCreate()
+        KestrelCrashAndLogcatManager.install(this)
         HikariApp.instance = this
         CloudStreamApp.bindContextOnly(this)
+        com.kestrel.core.network.KizakuLiveProviderPatcher.init(this)
+        SubtitlePrefsStore.initialize(this)
+        AppUiStylePrefsStore.initialize(this)
 
         // Defer OkHttpClient / SSLContext / TrustManagerFactory creation off the main thread
         // so cold startup reaches frame 0 instantaneously with zero main-thread freeze.
@@ -124,13 +133,34 @@ class KestrelApplication : HikariApp() {
         appScope.launch {
             runCatching {
                 val cfInterceptor = CloudflareInterceptor(this@KestrelApplication)
-                KestrelGlobalInterceptors.cloudflareDelegate = cfInterceptor
-                KestrelGlobalInterceptors.cloudflareResetDelegate = { cfInterceptor.clearFailedHosts() }
+                val autoBypass = KestrelCloudflareAutoBypass(
+                    this@KestrelApplication,
+                    KestrelCookieJar
+                )
+                // Single-pass Cloudflare delegate: avoid chaining a second WebView solver and
+                // duplicate HTTP request after KestrelCloudflareAutoBypass already attempted the
+                // challenge (prevents 12s+20s stalls and HTTP 429 cascades across all providers).
+                KestrelGlobalInterceptors.cloudflareDelegate = okhttp3.Interceptor { chain ->
+                    val req = chain.request()
+                    if (req.header(KestrelCloudflareAutoBypass.HEADER_MEDIA_STREAM) == "1" ||
+                        KestrelGlobalInterceptors.isMediaHeaderProbe.get() == true
+                    ) {
+                        return@Interceptor chain.proceed(req)
+                    }
+                    autoBypass.intercept(chain)
+                }
+                KestrelGlobalInterceptors.cloudflareResetDelegate = {
+                    autoBypass.clearHostCooldowns()
+                    cfInterceptor.clearFailedHosts()
+                }
             }
             val client = okHttpClient.get()
             runCatching { Http.init(this@KestrelApplication, client) }
+                .onFailure { KestrelCrashAndLogcatManager.log("Startup", "W", "Http.init failed", it) }
             runCatching { CloudStreamApp.init(this@KestrelApplication) }
+                .onFailure { KestrelCrashAndLogcatManager.log("Startup", "W", "CloudStreamApp.init failed", it) }
             runCatching { InjektRegistry.ensureInitialized(this@KestrelApplication, client) }
+                .onFailure { KestrelCrashAndLogcatManager.log("Startup", "W", "Injekt init failed", it) }
 
             if (!isTv) {
                 MangaTranslatePrefs.configure(this@KestrelApplication)

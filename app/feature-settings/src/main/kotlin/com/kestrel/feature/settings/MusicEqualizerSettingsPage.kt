@@ -20,21 +20,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SpatialAudio
-import androidx.compose.material.icons.outlined.SurroundSound
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,20 +49,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.kestrel.core.designsystem.AnisuFrostedCard
-import com.kestrel.core.designsystem.AnisuFrostedTopBar
-import com.kestrel.core.designsystem.AuraSectionLabel
-import com.kestrel.core.designsystem.KestrelAmbientWallpaper
-import com.kestrel.core.designsystem.KestrelThemeIconTile
-import com.kestrel.core.designsystem.KestrelThemeSwitch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kestrel.core.designsystem.KizakuIllustrationKind
 import com.kestrel.core.designsystem.WithoutPlatformOverscroll
 import com.kestrel.core.designsystem.kestrelNavClearance
-import com.kestrel.core.designsystem.kestrelThemeSliderColors
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kestrel.core.designsystem.rememberAuraResolvedStyle
 import com.kestrel.core.preferences.MusicEqualizerPrefsStore
 import com.kestrel.core.preferences.StudioEqualizerPrefs
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -133,371 +123,404 @@ fun MusicEqualizerSettingsPage(
     onStateChange: (MusicEqualizerState) -> Unit,
     onBack: () -> Unit
 ) {
-    val style = rememberAuraResolvedStyle()
-    val accent = style.accent
-    val onAccent = style.onAccent
-    val blur = style.blurSettings
+    val palette = rememberKizakuMintSurfaceColors()
     val navClearance = kestrelNavClearance()
     var showAutoEqModal by remember { mutableStateOf(false) }
 
     BackHandler { onBack() }
 
-    KestrelAmbientWallpaper {
-        Box(modifier = Modifier.fillMaxSize()) {
-            WithoutPlatformOverscroll {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 96.dp, start = 16.dp, end = 16.dp, bottom = navClearance + 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        AnisuFrostedCard(blurSettings = blur, modifier = Modifier.fillMaxWidth()) {
-                            Row(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.canvas)
+            .statusBarsPadding()
+    ) {
+        WithoutPlatformOverscroll {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = navClearance + 36.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    ModernSettingsTopBar(
+                        title = "Müzik Ekolayzeri",
+                        onBack = onBack,
+                        isLight = palette.isLight
+                    )
+                }
+
+                // Sage/Mint Illustrated Hero Card + Master EQ Switch
+                item {
+                    KizakuIllustratedHeroBanner(
+                        title = "Studio Audio DSP",
+                        subtitle = if (state.enabled) {
+                            "${state.activePreset} • 10-Band EQ & 8D Spatial active"
+                        } else {
+                            "Bypassed — toggle on for EQ & spatial effects"
+                        },
+                        kind = KizakuIllustrationKind.EQUALIZER_BARS,
+                        palette = palette,
+                        badgeText = if (state.enabled) "ACTIVE" else "BYPASS",
+                        trailing = {
+                            Switch(
+                                checked = state.enabled,
+                                onCheckedChange = { onStateChange(state.copy(enabled = it)) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = palette.onAccent,
+                                    checkedTrackColor = palette.accent,
+                                    uncheckedThumbColor = palette.inkSecondary,
+                                    uncheckedTrackColor = palette.cardStrong,
+                                    uncheckedBorderColor = palette.divider
+                                )
+                            )
+                        }
+                    )
+                }
+
+                // 2-Column Illustrated Quick Actions
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        KizakuIllustratedActionTile(
+                            title = "AutoEq Profiles",
+                            subtitle = state.autoEqProfile ?: "Match headphone curve",
+                            kind = KizakuIllustrationKind.PLAYER_ART,
+                            palette = palette,
+                            modifier = Modifier.weight(1f),
+                            onClick = { showAutoEqModal = true }
+                        )
+                        KizakuIllustratedActionTile(
+                            title = "Signal Path",
+                            subtitle = "32-bit float • 10-Band",
+                            kind = KizakuIllustrationKind.PLAYBACK_WAVEFORM,
+                            palette = palette,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val nextMode = if (state.mode == "simple") "advanced" else "simple"
+                                onStateChange(state.copy(mode = nextMode))
+                            }
+                        )
+                    }
+                }
+
+                // Simple / Advanced Segmented Control
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(palette.card)
+                            .border(1.dp, palette.divider, RoundedCornerShape(18.dp))
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf("simple" to "Simple Dial", "advanced" to "10-Band Faders").forEach { (id, label) ->
+                            val selected = state.mode == id
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    .weight(1f)
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (selected) palette.accent else Color.Transparent)
+                                    .clickable { onStateChange(state.copy(mode = id)) },
+                                contentAlignment = Alignment.Center
                             ) {
-                                KestrelThemeIconTile(icon = Icons.Outlined.GraphicEq)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Equalizer", fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                    Text(
-                                        "Toggle professional 10-band audio & 8D spatial processing",
-                                        fontSize = 12.sp,
-                                        color = style.textSecondary
-                                    )
-                                }
-                                KestrelThemeSwitch(
-                                    checked = state.enabled,
-                                    onCheckedChange = { onStateChange(state.copy(enabled = it)) }
+                                Text(
+                                    label,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) palette.onAccent else palette.inkPrimary
                                 )
                             }
                         }
                     }
+                }
 
+                // Interactive EQ Controls
+                if (state.mode == "simple") {
                     item {
-                        AnisuFrostedCard(
-                            blurSettings = blur,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showAutoEqModal = true }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                KestrelThemeIconTile(icon = Icons.Outlined.Search)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("AutoEq Profiles", fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                    Text(
-                                        state.autoEqProfile ?: "Find optimal EQ curve for your headphones",
-                                        fontSize = 12.sp,
-                                        color = if (state.autoEqProfile != null) accent else style.textSecondary
+                        PolarThreeAxisDialCard(
+                            mids = state.mids,
+                            treble = state.treble,
+                            bass = state.bass,
+                            palette = palette,
+                            onUpdate = { m, t, b ->
+                                val newBands = listOf(
+                                    b.toFloat(), b * 0.9f, b * 0.65f,
+                                    m * 0.6f, m.toFloat(), m * 0.85f, m * 0.55f,
+                                    t * 0.7f, t * 0.9f, t.toFloat()
+                                ).map { it.coerceIn(-12f, 12f) }
+                                onStateChange(
+                                    state.copy(
+                                        mids = m,
+                                        treble = t,
+                                        bass = b,
+                                        bandsDb = newBands,
+                                        activePreset = "Custom"
                                     )
-                                }
+                                )
                             }
-                        }
+                        )
                     }
-
-                    // Simple / Advanced Segmented Control
+                } else {
                     item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            listOf("simple" to "Simple", "advanced" to "Advanced").forEach { (id, label) ->
-                                val selected = state.mode == id
+                        KizakuMintGroupCard(palette = palette) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    itemsIndexed(state.bandsDb) { idx, gainDb ->
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.width(46.dp)
+                                        ) {
+                                            Text(
+                                                String.format("%.1f", gainDb),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = palette.accent
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            VerticalBandFader(
+                                                value = gainDb,
+                                                palette = palette,
+                                                onValueChange = { updatedDb ->
+                                                    val updated = state.bandsDb.toMutableList()
+                                                    updated[idx] = updatedDb
+                                                    onStateChange(state.copy(bandsDb = updated, activePreset = "Custom"))
+                                                }
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                BAND_LABELS.getOrElse(idx) { "" },
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = palette.inkSecondary
+                                            )
+                                        }
+                                    }
+                                }
+
                                 Box(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .height(40.dp)
+                                        .align(Alignment.CenterHorizontally)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(if (selected) accent else Color.Transparent)
-                                        .clickable { onStateChange(state.copy(mode = id)) },
-                                    contentAlignment = Alignment.Center
+                                        .background(palette.cardStrong)
+                                        .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            onStateChange(
+                                                state.copy(
+                                                    mids = 0,
+                                                    treble = 0,
+                                                    bass = 0,
+                                                    bandsDb = List(10) { 0f },
+                                                    activePreset = "Flat",
+                                                    autoEqProfile = null
+                                                )
+                                            )
+                                        }
+                                        .padding(horizontal = 18.dp, vertical = 9.dp)
                                 ) {
-                                    Text(
-                                        label,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selected) onAccent else Color.White
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (state.mode == "simple") {
-                        item {
-                            PolarThreeAxisDialCard(
-                                mids = state.mids,
-                                treble = state.treble,
-                                bass = state.bass,
-                                accent = accent,
-                                onUpdate = { m, t, b ->
-                                    val newBands = listOf(
-                                        b.toFloat(), b * 0.9f, b * 0.65f,
-                                        m * 0.6f, m.toFloat(), m * 0.85f, m * 0.55f,
-                                        t * 0.7f, t * 0.9f, t.toFloat()
-                                    ).map { it.coerceIn(-12f, 12f) }
-                                    onStateChange(
-                                        state.copy(
-                                            mids = m,
-                                            treble = t,
-                                            bass = b,
-                                            bandsDb = newBands,
-                                            activePreset = "Custom"
-                                        )
-                                    )
-                                }
-                            )
-                        }
-                    } else {
-                        item {
-                            AnisuFrostedCard(blurSettings = blur, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        itemsIndexed(state.bandsDb) { idx, gainDb ->
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                modifier = Modifier.width(46.dp)
-                                            ) {
-                                                Text(
-                                                    String.format("%.1f", gainDb),
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = accent
-                                                )
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                VerticalBandFader(
-                                                    value = gainDb,
-                                                    accent = accent,
-                                                    onValueChange = { updatedDb ->
-                                                        val updated = state.bandsDb.toMutableList()
-                                                        updated[idx] = updatedDb
-                                                        onStateChange(state.copy(bandsDb = updated, activePreset = "Custom"))
-                                                    }
-                                                )
-                                                Spacer(modifier = Modifier.height(6.dp))
-                                                Text(BAND_LABELS[idx], fontSize = 11.sp, color = style.textSecondary)
-                                            }
-                                        }
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.CenterHorizontally)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .clickable {
-                                                onStateChange(
-                                                    state.copy(
-                                                        mids = 0,
-                                                        treble = 0,
-                                                        bass = 0,
-                                                        bandsDb = List(10) { 0f },
-                                                        activePreset = "Flat",
-                                                        autoEqProfile = null
-                                                    )
-                                                )
-                                            }
-                                            .padding(horizontal = 18.dp, vertical = 9.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Icon(Icons.Outlined.RestartAlt, null, tint = accent, modifier = Modifier.size(16.dp))
-                                            Text("Reset", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                                        }
+                                        Icon(Icons.Outlined.RestartAlt, null, tint = palette.accent, modifier = Modifier.size(16.dp))
+                                        Text("Reset Flat", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.inkPrimary)
                                     }
                                 }
                             }
                         }
                     }
+                }
 
-                    // Echo Signature, Dolby Atmos, Dirac Audio Presets
-                    item { AuraSectionLabel("ECHO SIGNATURE") }
-                    item {
+                // Echo Signature Presets
+                item { KizakuMintSectionHeader("Echo Signature Presets", palette) }
+                item {
+                    KizakuMintGroupCard(palette = palette) {
                         FlowRow(
+                            modifier = Modifier.padding(14.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             ECHO_PRESETS.forEach { (presetName, curve) ->
-                                PresetButton(
+                                KizakuMintChoicePill(
                                     label = presetName,
                                     selected = state.activePreset == presetName,
-                                    accent = accent,
-                                    onAccent = onAccent,
+                                    palette = palette,
                                     onClick = { onStateChange(state.copy(activePreset = presetName, bandsDb = curve)) }
                                 )
                             }
                         }
                     }
+                }
 
-                    item { AuraSectionLabel("DOLBY ATMOS") }
-                    item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            DOLBY_PRESETS.forEach { (presetName, curve) ->
-                                PresetButton(
-                                    label = presetName,
-                                    selected = state.activePreset == presetName,
-                                    accent = accent,
-                                    onAccent = onAccent,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { onStateChange(state.copy(activePreset = presetName, bandsDb = curve)) }
-                                )
-                            }
-                        }
-                    }
-
-                    item { AuraSectionLabel("DIRAC AUDIO") }
-                    item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            DIRAC_PRESETS.forEach { (presetName, curve) ->
-                                PresetButton(
-                                    label = presetName,
-                                    selected = state.activePreset == presetName,
-                                    accent = accent,
-                                    onAccent = onAccent,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { onStateChange(state.copy(activePreset = presetName, bandsDb = curve)) }
-                                )
-                            }
-                        }
-                    }
-
-                    // Audio Signal Path + Progenitor Reverb + Spatial 8D + Stereo Widener
-                    item {
-                        AnisuFrostedCard(blurSettings = blur, modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                // Dolby Atmos & Dirac Audio Presets
+                item { KizakuMintSectionHeader("Dolby Atmos & Dirac Audio", palette) }
+                item {
+                    KizakuMintGroupCard(palette = palette) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("Dolby Atmos", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = palette.inkSecondary)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                KestrelThemeIconTile(icon = Icons.Outlined.Tune)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Audio Signal Path", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                    Text(
-                                        "View real-time DSP routing & 32-bit float sample chain",
-                                        fontSize = 12.sp,
-                                        color = style.textSecondary
-                                    )
-                                    Text(
-                                        "Active Chain: Media3 32-bit -> 10-Band EQ -> 8D Spatial Pan -> Stereo Widener -> DAC",
-                                        fontSize = 11.sp,
-                                        color = accent
+                                DOLBY_PRESETS.forEach { (presetName, curve) ->
+                                    KizakuMintChoicePill(
+                                        label = presetName,
+                                        selected = state.activePreset == presetName,
+                                        palette = palette,
+                                        onClick = { onStateChange(state.copy(activePreset = presetName, bandsDb = curve)) }
                                     )
                                 }
                             }
-                        }
-                    }
-
-                    item {
-                        AnisuFrostedCard(blurSettings = blur, modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    KestrelThemeIconTile(icon = Icons.Outlined.SurroundSound)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("Progenitor Studio Reverb", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                        Text("Realistic studio spatial acoustics & depth", fontSize = 12.sp, color = style.textSecondary)
-                                    }
-                                    KestrelThemeSwitch(
-                                        checked = state.progenitorReverbEnabled,
-                                        onCheckedChange = { onStateChange(state.copy(progenitorReverbEnabled = it)) }
-                                    )
-                                }
-                                if (state.progenitorReverbEnabled) {
-                                    Slider(
-                                        value = state.reverbMix,
-                                        onValueChange = { onStateChange(state.copy(reverbMix = it)) },
-                                        colors = kestrelThemeSliderColors()
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        AnisuFrostedCard(blurSettings = blur, modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    KestrelThemeIconTile(icon = Icons.Outlined.SpatialAudio)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("Spatial 8D Orbit", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                        Text("Continuous 360-degree binaural audio orbital pan", fontSize = 12.sp, color = style.textSecondary)
-                                    }
-                                    KestrelThemeSwitch(
-                                        checked = state.spatial8dEnabled,
-                                        onCheckedChange = { onStateChange(state.copy(spatial8dEnabled = it)) }
-                                    )
-                                }
-                                if (state.spatial8dEnabled) {
-                                    Text("Orbit Speed (${(state.spatial8dSpeed * 100).roundToInt()}%)", fontSize = 12.sp, color = style.textSecondary)
-                                    Slider(
-                                        value = state.spatial8dSpeed,
-                                        onValueChange = { onStateChange(state.copy(spatial8dSpeed = it)) },
-                                        colors = kestrelThemeSliderColors()
-                                    )
-                                    Text("Orbit Depth (${(state.spatial8dDepth * 100).roundToInt()}%)", fontSize = 12.sp, color = style.textSecondary)
-                                    Slider(
-                                        value = state.spatial8dDepth,
-                                        onValueChange = { onStateChange(state.copy(spatial8dDepth = it)) },
-                                        colors = kestrelThemeSliderColors()
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        AnisuFrostedCard(blurSettings = blur, modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    KestrelThemeIconTile(icon = Icons.Outlined.Headphones)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("Stereo Widener", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                        Text("Expand soundstage perception for headphones", fontSize = 12.sp, color = style.textSecondary)
-                                    }
-                                    KestrelThemeSwitch(
-                                        checked = state.stereoWidenerEnabled,
-                                        onCheckedChange = { onStateChange(state.copy(stereoWidenerEnabled = it)) }
-                                    )
-                                }
-                                if (state.stereoWidenerEnabled) {
-                                    Slider(
-                                        value = state.stereoWidenerAmount,
-                                        onValueChange = { onStateChange(state.copy(stereoWidenerAmount = it)) },
-                                        colors = kestrelThemeSliderColors()
+                            KizakuMintDivider(palette)
+                            Text("Dirac Audio", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = palette.inkSecondary)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                DIRAC_PRESETS.forEach { (presetName, curve) ->
+                                    KizakuMintChoicePill(
+                                        label = presetName,
+                                        selected = state.activePreset == presetName,
+                                        palette = palette,
+                                        onClick = { onStateChange(state.copy(activePreset = presetName, bandsDb = curve)) }
                                     )
                                 }
                             }
                         }
                     }
                 }
+
+                // Signal Path Summary Card
+                item { KizakuMintSectionHeader("DSP Routing & Spatial Effects", palette) }
+                item {
+                    KizakuMintGroupCard(palette = palette) {
+                        KizakuMintCardHeaderWithArt(
+                            title = "Audio Signal Path",
+                            subtitle = "Media3 32-bit float -> 10-Band EQ -> 8D Spatial Pan -> Stereo Widener -> DAC",
+                            kind = KizakuIllustrationKind.DEVICES_WIREFRAME,
+                            palette = palette
+                        )
+                        KizakuMintDivider(palette)
+
+                        // Progenitor Studio Reverb
+                        KizakuMintSwitchRow(
+                            title = "Progenitor Studio Reverb",
+                            subtitle = "Realistic studio spatial acoustics & depth",
+                            checked = state.progenitorReverbEnabled,
+                            illustrationKind = KizakuIllustrationKind.GLASS_MOTION,
+                            palette = palette,
+                            onCheckedChange = { onStateChange(state.copy(progenitorReverbEnabled = it)) }
+                        )
+                        if (state.progenitorReverbEnabled) {
+                            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                                KizakuMintSliderRow(
+                                    title = "Reverb Mix",
+                                    valueLabel = "${(state.reverbMix * 100).roundToInt()}%",
+                                    value = state.reverbMix,
+                                    palette = palette,
+                                    onValueChange = { onStateChange(state.copy(reverbMix = it)) }
+                                )
+                            }
+                        }
+                        KizakuMintDivider(palette)
+
+                        // Spatial 8D Orbit
+                        KizakuMintSwitchRow(
+                            title = "Spatial 8D Orbit",
+                            subtitle = "Continuous 360-degree binaural audio orbital pan",
+                            checked = state.spatial8dEnabled,
+                            illustrationKind = KizakuIllustrationKind.CHROMA_WAVE,
+                            palette = palette,
+                            onCheckedChange = { onStateChange(state.copy(spatial8dEnabled = it)) }
+                        )
+                        if (state.spatial8dEnabled) {
+                            Column(
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                KizakuMintSliderRow(
+                                    title = "Orbit Speed",
+                                    valueLabel = "${(state.spatial8dSpeed * 100).roundToInt()}%",
+                                    value = state.spatial8dSpeed,
+                                    palette = palette,
+                                    onValueChange = { onStateChange(state.copy(spatial8dSpeed = it)) }
+                                )
+                                KizakuMintSliderRow(
+                                    title = "Orbit Depth",
+                                    valueLabel = "${(state.spatial8dDepth * 100).roundToInt()}%",
+                                    value = state.spatial8dDepth,
+                                    palette = palette,
+                                    onValueChange = { onStateChange(state.copy(spatial8dDepth = it)) }
+                                )
+                            }
+                        }
+                        KizakuMintDivider(palette)
+
+                        // Stereo Widener
+                        KizakuMintSwitchRow(
+                            title = "Stereo Widener",
+                            subtitle = "Expand soundstage perception for headphones",
+                            checked = state.stereoWidenerEnabled,
+                            illustrationKind = KizakuIllustrationKind.LYRICS_LINES,
+                            palette = palette,
+                            onCheckedChange = { onStateChange(state.copy(stereoWidenerEnabled = it)) }
+                        )
+                        if (state.stereoWidenerEnabled) {
+                            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                                KizakuMintSliderRow(
+                                    title = "Width Amount",
+                                    valueLabel = "${(state.stereoWidenerAmount * 100).roundToInt()}%",
+                                    value = state.stereoWidenerAmount,
+                                    palette = palette,
+                                    onValueChange = { onStateChange(state.copy(stereoWidenerAmount = it)) }
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            AnisuFrostedTopBar(title = "Music Equalizer", onBack = onBack, blurSettings = blur)
         }
     }
 
     if (showAutoEqModal) {
         Dialog(onDismissRequest = { showAutoEqModal = false }) {
-            AnisuFrostedCard(blurSettings = blur, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("AutoEq Headphone Profiles", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            KizakuMintGroupCard(palette = palette) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "AutoEq Headphone Profiles",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        "Apply a target frequency curve tuned for your headphones.",
+                        fontSize = 12.sp,
+                        color = palette.inkSecondary
+                    )
                     AUTO_EQ_HEADPHONES.forEach { (hpName, curve) ->
                         val selected = state.autoEqProfile == hpName
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f))
-                                .border(1.dp, if (selected) accent else Color.Transparent, RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) palette.accent else palette.cardStrong)
+                                .border(
+                                    1.dp,
+                                    if (selected) palette.accent else palette.divider,
+                                    RoundedCornerShape(14.dp)
+                                )
                                 .clickable {
                                     onStateChange(
                                         state.copy(
@@ -508,9 +531,14 @@ fun MusicEqualizerSettingsPage(
                                     )
                                     showAutoEqModal = false
                                 }
-                                .padding(horizontal = 14.dp, vertical = 11.dp)
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
-                            Text(hpName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text(
+                                hpName,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (selected) palette.onAccent else palette.inkPrimary
+                            )
                         }
                     }
                 }
@@ -520,50 +548,29 @@ fun MusicEqualizerSettingsPage(
 }
 
 @Composable
-private fun PresetButton(
-    label: String,
-    selected: Boolean,
-    accent: Color,
-    onAccent: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) accent else Color.White.copy(alpha = 0.08f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            label,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) onAccent else Color.White
-        )
-    }
-}
-
-@Composable
 private fun PolarThreeAxisDialCard(
     mids: Int,
     treble: Int,
     bass: Int,
-    accent: Color,
+    palette: KizakuMintSurfaceColors,
     onUpdate: (Int, Int, Int) -> Unit
 ) {
-    val style = rememberAuraResolvedStyle()
-    AnisuFrostedCard(blurSettings = style.blurSettings, modifier = Modifier.fillMaxWidth()) {
+    KizakuMintGroupCard(palette = palette) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Text(
+                "Drag toward Mids, Treble, or Bass",
+                fontSize = 12.sp,
+                color = palette.inkSecondary
+            )
             Box(
                 modifier = Modifier
-                    .size(250.dp)
+                    .size(236.dp)
                     .pointerInput(mids, treble, bass) {
                         detectDragGestures { change, _ ->
                             val cx = size.width / 2f
@@ -574,7 +581,7 @@ private fun PolarThreeAxisDialCard(
                             val distRatio = (sqrt(dx * dx + dy * dy) / maxR).coerceIn(0f, 1f)
                             val value = ((distRatio * 24f) - 12f).roundToInt().coerceIn(-12, 12)
                             when {
-                                dy < -15f && kotlin.math.abs(dx) < maxR * 0.55f -> onUpdate(value, treble, bass)
+                                dy < -15f && abs(dx) < maxR * 0.55f -> onUpdate(value, treble, bass)
                                 dx < 0f && dy > -15f -> onUpdate(mids, value, bass)
                                 else -> onUpdate(mids, treble, value)
                             }
@@ -585,8 +592,8 @@ private fun PolarThreeAxisDialCard(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val radius = size.minDimension * 0.40f
-                    drawCircle(color = Color.White.copy(alpha = 0.14f), radius = radius, center = center, style = Stroke(2f))
-                    drawCircle(color = accent.copy(alpha = 0.25f), radius = radius * 0.55f, center = center, style = Stroke(1.5f))
+                    drawCircle(color = palette.divider, radius = radius, center = center, style = Stroke(2.5f))
+                    drawCircle(color = palette.accent.copy(alpha = 0.25f), radius = radius * 0.55f, center = center, style = Stroke(1.8f))
 
                     val angles = listOf(-PI / 2.0, 5.0 * PI / 6.0, PI / 6.0)
                     val values = listOf(mids, treble, bass)
@@ -597,25 +604,23 @@ private fun PolarThreeAxisDialCard(
                             y = center.y + (sin(ang) * radius * frac).toFloat()
                         )
                     }
-
                     val poly = Path().apply {
                         moveTo(points[0].x, points[0].y)
                         lineTo(points[1].x, points[1].y)
                         lineTo(points[2].x, points[2].y)
                         close()
                     }
-                    drawPath(poly, color = accent.copy(alpha = 0.22f))
-                    drawPath(poly, color = accent, style = Stroke(3f))
-
+                    drawPath(poly, color = palette.accent.copy(alpha = 0.20f))
+                    drawPath(poly, color = palette.accent, style = Stroke(3.5f))
                     points.forEach { pt ->
-                        drawCircle(color = accent, radius = 14f, center = pt)
+                        drawCircle(color = palette.accent, radius = 14f, center = pt)
                     }
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Text("Mids ${if (mids >= 0) "+$mids" else mids}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Treble ${if (treble >= 0) "+$treble" else treble}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Bass ${if (bass >= 0) "+$bass" else bass}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                KizakuMintChoicePill("Mids ${if (mids >= 0) "+$mids" else mids}", selected = false, palette = palette) {}
+                KizakuMintChoicePill("Treble ${if (treble >= 0) "+$treble" else treble}", selected = false, palette = palette) {}
+                KizakuMintChoicePill("Bass ${if (bass >= 0) "+$bass" else bass}", selected = false, palette = palette) {}
             }
         }
     }
@@ -624,7 +629,7 @@ private fun PolarThreeAxisDialCard(
 @Composable
 private fun VerticalBandFader(
     value: Float,
-    accent: Color,
+    palette: KizakuMintSurfaceColors,
     onValueChange: (Float) -> Unit
 ) {
     val fraction = ((value + 12f) / 24f).coerceIn(0f, 1f)
@@ -633,7 +638,8 @@ private fun VerticalBandFader(
             .width(34.dp)
             .height(170.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.08f))
+            .background(palette.cardStrong)
+            .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
             .pointerInput(Unit) {
                 detectDragGestures { change, _ ->
                     val nextFrac = (1f - (change.position.y / size.height)).coerceIn(0f, 1f)
@@ -647,11 +653,10 @@ private fun VerticalBandFader(
                 .fillMaxWidth()
                 .height((170f * fraction).dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(accent)
+                .background(palette.accent)
         )
     }
 }
-
 
 @Composable
 fun StudioEqualizerHostPage(

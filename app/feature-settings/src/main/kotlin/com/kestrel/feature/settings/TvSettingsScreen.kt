@@ -721,6 +721,16 @@ fun TvSettingsScreen(
                             }
 
                             TvSettingsCategory.CONTENT -> {
+                                item(key = "tv_kizaku_studio") {
+                                    val studio = LocalKizakuStudioLauncher.current
+                                    TvSettingActionRow(
+                                        title = "Debrid & DreamTV Cloud",
+                                        subtitle = "Real-Debrid and other accounts, Telegram bot, Jellyfin, QR transfer",
+                                        trailingText = "Open >",
+                                        rowBg = rowBg,
+                                        onClick = studio.openStudio
+                                    )
+                                }
                                 item(key = "tv_addons_summary") {
                                     TvSettingActionRow(
                                         title = "Add-ons",
@@ -1805,3 +1815,4 @@ private fun TvScaleSettingCard(
         }
     }
 }
+

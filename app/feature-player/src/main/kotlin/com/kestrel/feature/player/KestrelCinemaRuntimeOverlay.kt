@@ -9,11 +9,9 @@ import android.graphics.Bitmap
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.RenderEffect
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.TextureView
@@ -65,7 +63,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
-import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.translate.TranslateLanguage
@@ -113,7 +110,7 @@ fun KestrelStudioPlayerScreen(
     val scope = rememberCoroutineScope()
     val themeAccent = KestrelTheme.colors.accent
 
-    // 1. External Player Handoff
+    // 1. External Player Handoff (immediately launches preferred player with resume position & headers)
     var handedOffExternal by remember { mutableStateOf(false) }
     LaunchedEffect(config.handoffExternalApp, uiState.session?.selectedSource?.url) {
         val session = uiState.session ?: return@LaunchedEffect
@@ -121,11 +118,17 @@ fun KestrelStudioPlayerScreen(
             handedOffExternal = true
             val title = session.selectedEpisode?.let { "${session.details.title} - ${it.name}" }
                 ?: session.details.title
-            KestrelDecoderCompat.openExternalPlayer(context, session.selectedSource, title)
+            KestrelDecoderCompat.openExternalPlayer(
+                context = context,
+                source = session.selectedSource,
+                title = title,
+                preferredPackage = config.preferredExternalPlayerPackage,
+                resumePositionMs = session.resumePositionMs
+            )
             onBack()
         }
     }
-    if (handedOffExternal) return
+    if (handedOffExternal || (config.handoffExternalApp && uiState.session != null)) return
 
     // 2. Screen Orientation Lock
     DisposableEffect(activity, config.screenLockMode) {
@@ -150,22 +153,13 @@ fun KestrelStudioPlayerScreen(
         mutableSetOf<String>()
     }
 
-    // 3. Locate live ExoPlayer & PlayerView and apply Base Tempo, Tone Palette & Caption Styles
+    // 3. Locate live ExoPlayer & PlayerView and apply Base Tempo, Tone Palette & live-translate visibility ONLY.
+    // Subtitle styling/background opacity/vertical position are owned exclusively by PlayerScreen's
+    // SubtitlePrefsStore (never overwritten here with hardcoded 55% black background!).
     LaunchedEffect(
         rootView,
         uiState.session?.selectedSource?.url,
         config.tonePalette,
-        config.superScalePackInstalled,
-        config.captionTypeface,
-        config.captionSizeSp,
-        config.captionEdgeStyle,
-        config.captionEdgeWidth,
-        config.captionTextColorHex,
-        config.captionEdgeColorHex,
-        config.captionBackdropColorHex,
-        config.captionOpacity,
-        config.captionBottomOffsetDp,
-        config.enhancedStyledCaptions,
         config.liveCaptionTranslate
     ) {
         var applied = false
@@ -175,7 +169,7 @@ fun KestrelStudioPlayerScreen(
             if (pv != null && player != null) {
                 attachedPlayerView = pv
                 attachedPlayer = player
-                applyCaptionAppearance(pv, config)
+                pv.subtitleView?.visibility = if (config.liveCaptionTranslate) View.INVISIBLE else View.VISIBLE
                 applyTonePaletteRenderEffect(pv, config.tonePalette)
                 if (!applied && kotlin.math.abs(config.baseTempo - 1.0f) > 0.01f) {
                     player.setPlaybackSpeed(config.baseTempo)
@@ -400,46 +394,6 @@ private fun StyledTranslatedCaptionBox(text: String, config: CinemaConsoleConfig
 }
 
 @OptIn(UnstableApi::class)
-private fun applyCaptionAppearance(pv: PlayerView, config: CinemaConsoleConfig) {
-    val subView = pv.subtitleView ?: return
-    subView.visibility = if (config.liveCaptionTranslate) View.INVISIBLE else View.VISIBLE
-    subView.setApplyEmbeddedStyles(config.enhancedStyledCaptions)
-    subView.setApplyEmbeddedFontSizes(config.enhancedStyledCaptions)
-    subView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, config.captionSizeSp)
-    subView.setBottomPaddingFraction((config.captionBottomOffsetDp / 240f).coerceIn(0.02f, 0.30f))
-
-    val alphaByte = (config.captionOpacity * 255f).toInt().coerceIn(25, 255)
-    val fgColor = (alphaByte shl 24) or (config.captionTextColorHex.toInt() and 0x00FFFFFF)
-    val bgAlpha = (alphaByte * 0.55f).toInt().coerceIn(0, 255)
-    val bgColor = (bgAlpha shl 24) or (config.captionBackdropColorHex.toInt() and 0x00FFFFFF)
-    val edgeColor = (alphaByte shl 24) or (config.captionEdgeColorHex.toInt() and 0x00FFFFFF)
-    val edgeType = when (config.captionEdgeStyle) {
-        CaptionEdgeStyle.NONE -> CaptionStyleCompat.EDGE_TYPE_NONE
-        CaptionEdgeStyle.STROKE_OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
-        CaptionEdgeStyle.DROP_SHADOW -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
-        CaptionEdgeStyle.RAISED_BEVEL -> CaptionStyleCompat.EDGE_TYPE_RAISED
-        CaptionEdgeStyle.DEPRESSED_BEVEL -> CaptionStyleCompat.EDGE_TYPE_DEPRESSED
-    }
-    val typeface = when (config.captionTypeface) {
-        CaptionTypeface.ROUNDED_CLEAN -> Typeface.SANS_SERIF
-        CaptionTypeface.EDITORIAL_SANS -> Typeface.DEFAULT
-        CaptionTypeface.CINEMA_SERIF -> Typeface.SERIF
-        CaptionTypeface.MONO_TIMECODE -> Typeface.MONOSPACE
-        CaptionTypeface.BOLD_THEATER -> Typeface.DEFAULT_BOLD
-    }
-    subView.setStyle(
-        CaptionStyleCompat(
-            fgColor,
-            bgColor,
-            android.graphics.Color.TRANSPARENT,
-            edgeType,
-            edgeColor,
-            typeface
-        )
-    )
-}
-
-@OptIn(UnstableApi::class)
 private fun applyTonePaletteRenderEffect(pv: PlayerView, palette: CinemaTonePalette) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     val surface = pv.videoSurfaceView ?: return
@@ -447,6 +401,7 @@ private fun applyTonePaletteRenderEffect(pv: PlayerView, palette: CinemaTonePale
         surface.setRenderEffect(null)
         return
     }
+    if (surface !is TextureView) return
     val satMatrix = ColorMatrix().apply { setSaturation(palette.saturation) }
     val c = palette.contrast
     val b = palette.brightness.toFloat() * 1.4f

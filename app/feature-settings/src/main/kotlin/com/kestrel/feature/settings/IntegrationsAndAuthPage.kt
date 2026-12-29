@@ -66,6 +66,8 @@ import com.kestrel.core.designsystem.kestrelNavClearance
 import com.kestrel.core.designsystem.kestrelSettingsGlass
 import com.kestrel.core.designsystem.rememberKestrelFling
 import com.kestrel.core.designsystem.rememberKestrelImageRequest
+import com.kestrel.core.designsystem.tvFocusable
+import com.kestrel.core.preferences.KizakuExtrasStore
 import com.kestrel.domain.model.IntegrationAccount
 import com.kestrel.domain.model.IntegrationCatalogItem
 import com.kestrel.domain.model.IntegrationLibraryStatus
@@ -207,6 +209,10 @@ fun IntegrationsAndAuthPage(
                     }
                 )
             }
+
+            item(key = "svc_mangabaka") {
+                MangaBakaIntegrationCard()
+            }
         }
     }
 
@@ -248,6 +254,108 @@ fun IntegrationsAndAuthPage(
                 )
             }
         )
+    }
+}
+
+@Composable
+private fun MangaBakaIntegrationCard() {
+    val context = LocalContext.current
+    val colors = KestrelTheme.colors
+    val liquid = KestrelTheme.liquidGlass
+    val saved = remember(context) { KizakuExtrasStore.get(context) }
+    var expanded by remember { mutableStateOf(false) }
+    var mbUrl by remember(saved.mangaBakaBaseUrl) { mutableStateOf(saved.mangaBakaBaseUrl) }
+    var mbToken by remember(saved.mangaBakaToken) { mutableStateOf(saved.mangaBakaToken) }
+    var mbEnabled by remember(saved.mangaBakaEnabled) { mutableStateOf(saved.mangaBakaEnabled) }
+    var mbStatus by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .kestrelSettingsGlass(tokens = liquid, cornerRadius = 20.dp, elevated = true)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { expanded = !expanded }
+                .tvFocusable(shape = RoundedCornerShape(12.dp))
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFEC4899).copy(alpha = 0.18f))
+                    .border(1.dp, Color(0xFFEC4899).copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("MB", color = Color(0xFFF472B6), fontWeight = FontWeight.Black, fontSize = 13.sp)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text("MangaBaka", color = colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (mbEnabled && mbToken.isNotBlank()) "Connected · Auto-sync manga chapter reads"
+                    else "Sync manga chapter reads to MangaBaka",
+                    color = if (mbEnabled && mbToken.isNotBlank()) Color(0xFF4ADE80) else colors.textSecondary,
+                    fontSize = 11.5.sp
+                )
+            }
+            Switch(checked = mbEnabled, onCheckedChange = {
+                mbEnabled = it
+                KizakuExtrasStore.saveMangaBaka(context, mbUrl, mbToken, it)
+            })
+        }
+
+        if (expanded) {
+            OutlinedTextField(
+                value = mbUrl,
+                onValueChange = { mbUrl = it },
+                label = { Text("MangaBaka API Base URL") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = colors.accent,
+                    unfocusedBorderColor = colors.borderSubtle,
+                    focusedTextColor = colors.textPrimary,
+                    unfocusedTextColor = colors.textPrimary
+                )
+            )
+            OutlinedTextField(
+                value = mbToken,
+                onValueChange = { mbToken = it },
+                label = { Text("Erişim Anahtarı") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = colors.accent,
+                    unfocusedBorderColor = colors.borderSubtle,
+                    focusedTextColor = colors.textPrimary,
+                    unfocusedTextColor = colors.textPrimary
+                )
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                KestrelGlassPillButton(
+                    label = "Save MangaBaka",
+                    filled = true,
+                    onClick = {
+                        KizakuExtrasStore.saveMangaBaka(context, mbUrl.trim(), mbToken.trim(), mbEnabled)
+                        mbStatus = if (mbToken.isBlank()) "Saved (add an access token to enable sync)" else "Saved MangaBaka config"
+                    }
+                )
+                mbStatus?.let {
+                    Text(it, color = colors.textSecondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 }
 
@@ -665,9 +773,10 @@ private fun ConnectedIntegrationCatalogView(
             },
             dismissButton = {
                 TextButton(onClick = { ratingTarget = null }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text("İptal", color = colors.textSecondary)
                 }
             }
         )
     }
 }
+

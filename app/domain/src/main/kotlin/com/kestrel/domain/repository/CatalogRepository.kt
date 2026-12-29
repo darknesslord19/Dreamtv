@@ -17,6 +17,7 @@ import com.kestrel.domain.model.StreamingServiceFilter
 import com.kestrel.domain.model.TrailerInfo
 import com.kestrel.domain.provider.SourceProvider
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 data class ProviderCatalogResult(
     val providerId: String,
@@ -83,6 +84,15 @@ interface CatalogRepository {
         providerFilterId: String? = null,
         providerFilterIds: Set<String>? = null
     ): List<ProviderSearchResult>
+
+    fun searchAllStream(
+        query: String,
+        page: Int = 1,
+        providerFilterId: String? = null,
+        providerFilterIds: Set<String>? = null
+    ): Flow<ProviderSearchResult> = flow {
+        searchAll(query, page, providerFilterId, providerFilterIds).forEach { emit(it) }
+    }
 
     suspend fun loadDetails(providerId: String, url: String): Result<MediaDetails>
 

@@ -329,7 +329,7 @@ class VegaAdapter(
         getLinks(data = data, timeoutMs = 45_000L)
 
     override suspend fun getLinks(data: String, timeoutMs: Long): Result<ResolvedLinks> =
-        sandbox.execute(pluginId = pluginId, timeoutMs = timeoutMs.coerceAtLeast(8_000L)) {
+        sandbox.execute(pluginId = pluginId, timeoutMs = timeoutMs.coerceIn(18_000L, 45_000L)) {
             val bundle = loadBundle()
             val targets = parseTargets(data)
             val semaphore = Semaphore(2)
@@ -422,7 +422,7 @@ class VegaAdapter(
                         url = iframe.url,
                         capture = VIDEO_CAPTURE_REGEX,
                         additional = emptyList(),
-                        timeoutMs = 10_000L,
+                        timeoutMs = 14_000L,
                         script = null
                     )
                     captured.forEachIndexed { idx, hit ->

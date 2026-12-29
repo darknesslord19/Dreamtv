@@ -15,9 +15,21 @@ import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
 import com.kestrel.core.network.KestrelCookieJar
 import com.kestrel.core.network.KestrelDohDns
+import com.kestrel.core.network.KestrelGlobalInterceptors
+import com.kestrel.core.network.KestrelHeaderSanitizer
+import com.kestrel.core.network.KestrelNetShieldRuntime
 import com.lagradost.cloudstream3.utils.DataStore
 import com.lagradost.cloudstream3.utils.Event
-import okhttp3.Cache
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request as NpRequest
+import org.schabi.newpipe.extractor.downloader.Response as NpResponse
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.TimeUnit
@@ -26,6 +38,11 @@ import java.util.concurrent.TimeUnit
  * Host-level compatibility shims matching CloudStream3's `:app` runtime API
  * (`CloudStreamApp.Companion`, `AcraApplication.Companion`, `CommonActivity`, `MainActivity`).
  * Compiled with Jetpack Compose enabled so `$stable` fields match `.cs3` expectations.
+ *
+ * CRITICAL FIX: `DisguisedHlsMediaInterceptor` is intentionally NOT installed on CloudStream's
+ * NiceHttp `OkHttpClient` — it belongs strictly on the ExoPlayer client inside
+ * `KestrelFastPlaybackHelper` so plugin HTML/JSON/embed requests are never corrupted before
+ * Cloudflare bypass runs.
  */
 open class CloudStreamApp : Application() {
     override fun attachBaseContext(base: Context?) {
@@ -35,7 +52,7 @@ open class CloudStreamApp : Application() {
 
     companion object {
         private const val BROWSER_UA =
-            "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+            "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36"
 
         @Volatile
         private var _context: WeakReference<Context>? = null
@@ -68,14 +85,99 @@ open class CloudStreamApp : Application() {
             val ctx = context.applicationContext
             appContext = ctx
             _context = WeakReference(ctx)
-            configureCloudStreamNetworking(ctx)
+            val tunedClient = configureCloudStreamNetworking(ctx)
+            ensureNewPipeInitialized(tunedClient)
         }
 
-        private fun configureCloudStreamNetworking(context: Context) {
+        @Volatile
+        private var newPipeInitialized = false
+
+        private fun ensureNewPipeInitialized(baseClient: OkHttpClient?) {
+            if (newPipeInitialized) return
+            synchronized(this) {
+                if (newPipeInitialized) return
+                runCatching {
+                    val npClient = (baseClient?.newBuilder() ?: OkHttpClient.Builder()
+                        .dns(KestrelDohDns)
+                        .cookieJar(KestrelCookieJar)
+                        .addInterceptor(KestrelGlobalInterceptors.acceptEncodingSanitizer)
+                        .addInterceptor(KestrelGlobalInterceptors.cloudflareBypass))
+                        .connectTimeout(15, TimeUnit.SECONDS)
+                        .readTimeout(30, TimeUnit.SECONDS)
+                        .writeTimeout(15, TimeUnit.SECONDS)
+                        .followRedirects(true)
+                        .followSslRedirects(true)
+                        .retryOnConnectionFailure(true)
+                        .build()
+                    NewPipe.init(KestrelNewPipeDownloader(npClient))
+                    newPipeInitialized = true
+                    Log.i("KestrelCS3", "NewPipeExtractor initialized for CloudStream YouTube/SmartTube plugins")
+                }.onFailure {
+                    Log.w("KestrelCS3", "NewPipeExtractor init failed: ${it.message}")
+                }
+            }
+        }
+
+        private class KestrelNewPipeDownloader(
+            private val client: OkHttpClient
+        ) : Downloader() {
+            override fun execute(request: NpRequest): NpResponse {
+                val httpMethod = request.httpMethod()
+                val url = request.url()
+                val headers = request.headers()
+                val dataToSend = request.dataToSend()
+                val requestBody: RequestBody? = dataToSend?.toRequestBody(null, 0, dataToSend.size)
+                val reqBuilder = okhttp3.Request.Builder()
+                    .method(httpMethod, requestBody)
+                    .url(url)
+                var hasUa = false
+                for ((headerName, headerValueList) in headers) {
+                    val cleanName = KestrelHeaderSanitizer.sanitizeName(headerName)
+                    if (cleanName.isEmpty()) continue
+                    if (cleanName.equals("user-agent", ignoreCase = true) && headerValueList.any { it.isNotBlank() }) {
+                        hasUa = true
+                    }
+                    if (headerValueList.size > 1) {
+                        reqBuilder.removeHeader(cleanName)
+                        for (headerValue in headerValueList) {
+                            val cleanVal = KestrelHeaderSanitizer.sanitizeValue(headerValue)
+                            if (cleanVal.isNotEmpty()) {
+                                reqBuilder.addHeader(cleanName, cleanVal)
+                            }
+                        }
+                    } else if (headerValueList.size == 1) {
+                        val cleanVal = KestrelHeaderSanitizer.sanitizeValue(headerValueList[0])
+                        if (cleanVal.isNotEmpty()) {
+                            reqBuilder.header(cleanName, cleanVal)
+                        }
+                    }
+                }
+                if (!hasUa) {
+                    reqBuilder.header("User-Agent", KestrelHeaderSanitizer.CHROME_DESKTOP_UA)
+                }
+                client.newCall(reqBuilder.build()).execute().use { response ->
+                    if (response.code == 429) {
+                        throw ReCaptchaException("reCaptcha Challenge requested", url)
+                    }
+                    val bodyString = response.body?.string().orEmpty()
+                    val latestUrl = response.request.url.toString()
+                    return NpResponse(
+                        response.code,
+                        response.message,
+                        response.headers.toMultimap(),
+                        bodyString,
+                        latestUrl
+                    )
+                }
+            }
+        }
+
+        private fun configureCloudStreamNetworking(context: Context): OkHttpClient? {
+            var updatedClient: OkHttpClient? = null
             runCatching {
                 val mainApiKt = Class.forName("com.lagradost.cloudstream3.MainAPIKt")
                 val getApp = mainApiKt.methods.firstOrNull { it.name == "getApp" && it.parameterCount == 0 }
-                val requestsObj = getApp?.invoke(null) ?: return
+                val requestsObj = getApp?.invoke(null) ?: return@runCatching
                 val reqClass = requestsObj.javaClass
 
                 runCatching {
@@ -98,28 +200,41 @@ open class CloudStreamApp : Application() {
                     val setBaseClient = reqClass.methods.firstOrNull {
                         it.name == "setBaseClient" && it.parameterCount == 1
                     }
-                    val client = getBaseClient?.invoke(requestsObj) as? okhttp3.OkHttpClient
+                    val client = getBaseClient?.invoke(requestsObj) as? OkHttpClient
                     if (client != null && setBaseClient != null) {
-                        val cacheDir = File(context.cacheDir, "cs3_http_cache").apply { mkdirs() }
-                        val updated = client.newBuilder()
+                        val csDispatcher = Dispatcher().apply {
+                            maxRequests = 96
+                            maxRequestsPerHost = 16
+                        }
+                        val builder = KestrelNetShieldRuntime.applyNetShield(client.newBuilder())
+                            .dispatcher(csDispatcher)
+                            .connectionPool(ConnectionPool(20, 5, TimeUnit.MINUTES))
                             .dns(KestrelDohDns)
                             .cookieJar(KestrelCookieJar)
-                            .addInterceptor(com.kestrel.core.network.KestrelGlobalInterceptors.acceptEncodingSanitizer)
-                            .addInterceptor(com.kestrel.core.network.KestrelGlobalInterceptors.cloudflareBypass)
-                            .connectTimeout(15, TimeUnit.SECONDS)
+                            .cache(null)
+                            .connectTimeout(14, TimeUnit.SECONDS)
                             .readTimeout(28, TimeUnit.SECONDS)
                             .writeTimeout(15, TimeUnit.SECONDS)
                             .retryOnConnectionFailure(true)
                             .followRedirects(true)
                             .followSslRedirects(true)
-                            .cache(Cache(cacheDir, 30L * 1024L * 1024L))
+                        builder.interceptors().removeAll {
+                            it === KestrelGlobalInterceptors.acceptEncodingSanitizer ||
+                                it === KestrelGlobalInterceptors.cloudflareBypass ||
+                                it.javaClass.simpleName == "DisguisedHlsMediaInterceptor"
+                        }
+                        val updated = builder
+                            .addInterceptor(KestrelGlobalInterceptors.acceptEncodingSanitizer)
+                            .addInterceptor(KestrelGlobalInterceptors.cloudflareBypass)
                             .build()
                         setBaseClient.invoke(requestsObj, updated)
+                        updatedClient = updated
                     }
                 }
             }.onFailure {
                 Log.w("KestrelCS3", "CloudStream NiceHttp tuning skipped: ${it.message}")
             }
+            return updatedClient
         }
 
         fun <T : Any> getKeyClass(path: String, valueType: Class<T>): T? =
@@ -171,7 +286,7 @@ open class CloudStreamApp : Application() {
 
         @Suppress("UNUSED_PARAMETER")
         fun openBrowser(url: String, fallbackWebView: Boolean = false, fragment: Fragment? = null) {
-            val ctx = CommonActivity.activity ?: context ?: return
+            val ctx = CommonActivity.activity ?: com.hikari.app.HikariApp.mainActivity ?: context ?: return
             runCatching {
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -183,7 +298,7 @@ open class CloudStreamApp : Application() {
         }
 
         fun openBrowser(url: String, activity: Activity?) {
-            val ctx = activity ?: CommonActivity.activity ?: context ?: return
+            val ctx = activity ?: CommonActivity.activity ?: com.hikari.app.HikariApp.mainActivity ?: context ?: return
             runCatching {
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
